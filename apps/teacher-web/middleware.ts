@@ -1,4 +1,5 @@
 import { authkitMiddleware } from '@workos-inc/authkit-nextjs';
+import { getWorkosRedirectUri } from '@flamelink/lib';
 import { NextResponse } from 'next/server';
 import type { NextRequest, NextFetchEvent } from 'next/server';
 
@@ -26,18 +27,6 @@ async function demoMiddleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-// WorkOS middleware - export directly for non-demo mode
-const workosRedirectUri =
-  process.env.WORKOS_REDIRECT_URI ?? process.env.NEXT_PUBLIC_WORKOS_REDIRECT_URI;
-
-const workosMiddleware = authkitMiddleware({
-  middlewareAuth: {
-    enabled: true,
-    unauthenticatedPaths: ['/', '/sign-in', '/sign-up', '/callback', '/login', '/manifest.json', '/sw.js'],
-  },
-  redirectUri: workosRedirectUri,
-});
-
 // Wrapper to catch and expose errors
 async function safeWorkosMiddleware(req: NextRequest, event: NextFetchEvent) {
   try {
@@ -45,7 +34,7 @@ async function safeWorkosMiddleware(req: NextRequest, event: NextFetchEvent) {
     const clientId = process.env.WORKOS_CLIENT_ID;
     const apiKey = process.env.WORKOS_API_KEY;
     const cookiePassword = process.env.WORKOS_COOKIE_PASSWORD;
-    const redirectUri = workosRedirectUri;
+    const redirectUri = getWorkosRedirectUri(req.nextUrl.origin);
     
     if (!clientId || !apiKey || !cookiePassword || !redirectUri) {
       console.error('WorkOS env check failed:', {
@@ -81,7 +70,15 @@ async function safeWorkosMiddleware(req: NextRequest, event: NextFetchEvent) {
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }
-    
+
+    const workosMiddleware = authkitMiddleware({
+      middlewareAuth: {
+        enabled: true,
+        unauthenticatedPaths: ['/', '/sign-in', '/sign-up', '/callback', '/login', '/manifest.json', '/sw.js'],
+      },
+      redirectUri,
+    });
+
     return await workosMiddleware(req, event);
   } catch (error) {
     console.error('WorkOS middleware error:', error);

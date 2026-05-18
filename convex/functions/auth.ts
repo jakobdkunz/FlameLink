@@ -2,6 +2,14 @@ import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { DEMO_STUDENTS, DEMO_INSTRUCTORS, seedDemoDataHandler } from "./seed";
+import {
+  assertIdentityEmailMatchesUser,
+  findUserByInstitutionEmail,
+  getUserByIdentityLink,
+  normalizeEmail,
+  resolveSsoIdentityParts,
+  upsertIdentityLink,
+} from "./_identity";
 
 // Build a set of valid demo emails for quick lookup
 const VALID_DEMO_EMAILS: Set<string> = new Set([
@@ -150,14 +158,16 @@ export const getCurrentUser = query({
     
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
+    const sso = resolveSsoIdentityParts(identity);
+    const email = normalizeEmail(identity.email);
+
+    if (sso.subject) {
+      const linked = await getUserByIdentityLink(ctx, "sso", sso.issuer, sso.subject);
+      if (linked) return linked.user;
+    }
     
-    // Try email first (standard OIDC claim)
-    const email = (identity.email ?? "").toString().trim().toLowerCase();
     if (email) {
-      const userByEmail = await ctx.db
-        .query("users")
-        .withIndex("by_email", (q) => q.eq("email", email))
-        .first();
+      const userByEmail = await findUserByInstitutionEmail(ctx, sso.institutionKey, email);
       if (userByEmail) return userByEmail;
     }
     
@@ -213,16 +223,17 @@ export const getCurrentStudent = query({
     
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
+    const sso = resolveSsoIdentityParts(identity);
+    const email = normalizeEmail(identity.email);
+
+    if (sso.subject) {
+      const linked = await getUserByIdentityLink(ctx, "sso", sso.issuer, sso.subject);
+      if (linked && linked.user.role === "STUDENT") return linked.user;
+    }
     
-    // Try email first (standard OIDC claim)
-    const email = (identity.email ?? "").toString().trim().toLowerCase();
     if (email) {
-      const userByEmail = await ctx.db
-        .query("users")
-        .withIndex("by_email", (q) => q.eq("email", email))
-        .filter((q) => q.eq(q.field("role"), "STUDENT"))
-        .first();
-      if (userByEmail) return userByEmail;
+      const userByEmail = await findUserByInstitutionEmail(ctx, sso.institutionKey, email);
+      if (userByEmail && userByEmail.role === "STUDENT") return userByEmail;
     }
     
     // Fall back to tokenIdentifier
@@ -251,30 +262,53 @@ export const upsertCurrentUser = mutation({
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null as unknown as Id<'users'>;
 
+    const sso = resolveSsoIdentityParts(identity);
+
     // Get tokenIdentifier for WorkOS/custom auth providers
     const tokenIdentifier = identity.tokenIdentifier;
     
     // Email: prefer JWT claim, fall back to passed argument
-    const email = (identity.email ?? args.email ?? "").toString().trim().toLowerCase();
-    if (!email && !tokenIdentifier) return null as unknown as Id<'users'>;
+    const email = normalizeEmail(identity.email ?? args.email);
+    const subject = sso.subject || tokenIdentifier || email;
+    if (!email && !subject) return null as unknown as Id<'users'>;
 
-    // First try to find by tokenIdentifier (most reliable for custom auth)
-    let existing = tokenIdentifier 
-      ? await ctx.db.query("users").withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", tokenIdentifier)).first()
+    let existing = subject
+      ? (await getUserByIdentityLink(ctx, "sso", sso.issuer, subject))?.user ?? null
       : null;
     
-    // If not found by tokenIdentifier, try by email
     if (!existing && email) {
-      existing = await ctx.db.query("users").withIndex("by_email", (q) => q.eq("email", email)).first();
+      existing = await findUserByInstitutionEmail(ctx, sso.institutionKey, email);
+    }
+
+    if (!existing && tokenIdentifier) {
+      existing = await ctx.db.query("users").withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", tokenIdentifier)).first();
+      if (existing && email) assertIdentityEmailMatchesUser(existing, email);
     }
 
     if (existing) {
-      // Update role if different, and ensure tokenIdentifier is stored
+      if (existing.role !== args.role) {
+        throw new Error(`Account is already registered as ${existing.role}`);
+      }
+
+      // Keep identity metadata fresh, but never silently change account role.
       const updates: Record<string, string> = {};
-      if (existing.role !== args.role) updates.role = args.role;
+      if (existing.institutionKey === undefined) updates.institutionKey = sso.institutionKey;
+      if (existing.institutionKey !== undefined && existing.institutionKey !== sso.institutionKey) {
+        throw new Error("SSO identity belongs to a different institution than the matched user account");
+      }
       if (tokenIdentifier && existing.tokenIdentifier !== tokenIdentifier) updates.tokenIdentifier = tokenIdentifier;
       if (Object.keys(updates).length > 0) {
         await ctx.db.patch(existing._id as Id<"users">, updates);
+      }
+      if (subject) {
+        await upsertIdentityLink(ctx, existing._id as Id<"users">, {
+          provider: "sso",
+          institutionKey: sso.institutionKey,
+          issuer: sso.issuer,
+          subject,
+          email,
+          emailVerified: identity.emailVerified,
+        });
       }
       return existing._id;
     }
@@ -289,8 +323,19 @@ export const upsertCurrentUser = mutation({
       firstName: args.firstName || firstNameFromToken || identity.givenName || "",
       lastName: args.lastName || rest.join(" ") || identity.familyName || "",
       role: args.role,
+      institutionKey: sso.institutionKey,
       tokenIdentifier: tokenIdentifier || undefined,
     });
+    if (subject) {
+      await upsertIdentityLink(ctx, created as Id<"users">, {
+        provider: "sso",
+        institutionKey: sso.institutionKey,
+        issuer: sso.issuer,
+        subject,
+        email,
+        emailVerified: identity.emailVerified,
+      });
+    }
     return created;
   },
 });

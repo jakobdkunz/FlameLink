@@ -264,6 +264,25 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
     sections.push({ id, teacherId: kimberlyId, pattern, enrolledStudentIndices: [] });
   }
 
+  // Seed a couple of co-instructor relationships so the demo environment
+  // exercises the shared-access model immediately.
+  if (sections[0]) {
+    await ctx.db.insert("sectionInstructors", {
+      sectionId: sections[0].id,
+      instructorId: kimberlyId,
+      createdAt: now,
+      source: "manual",
+    });
+  }
+  if (sections[4]) {
+    await ctx.db.insert("sectionInstructors", {
+      sectionId: sections[4].id,
+      instructorId: jamesId,
+      createdAt: now,
+      source: "manual",
+    });
+  }
+
   // -------------------------------------------------------------------------
   // Enroll students in sections
   // -------------------------------------------------------------------------

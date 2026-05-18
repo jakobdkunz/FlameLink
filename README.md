@@ -4,7 +4,7 @@ Attendance tracking and realtime student engagement for higher-ed. Optimized for
 
 ## Overview
 
-SnapRoll solves attendance and student engagement in large lecture halls. Instructors generate a code, and students type it in to prove their attendance. Real-time interactive features like polls, word clouds, and quizzes enable instructors to foster active participation.
+SnapRoll solves attendance and student engagement in large lecture halls. Instructors generate a code, and students type it in to prove their attendance. Real-time interactive features like polls, word clouds, and Bible passages help instructors keep class sessions active.
 
 The system supports multiple deployment models, from individual instructor use to institution-wide implementations, with role-based access control and comprehensive audit trails.
 
@@ -22,8 +22,7 @@ The system supports multiple deployment models, from individual instructor use t
 
 - **Real-time polls**: Create multiple-choice polls with live results display
 - **Word cloud sessions**: Collect and visualize student responses in real-time
-- **Synchronized slideshows**: Present slides with instructor-controlled navigation, optional drawing annotations, and device synchronization
-- **Participation credit system**: Track engagement through points-based participation opportunities
+- **Bible passage display**: Share and update Bible passages during class
 
 ### Multi-Platform Support
 
@@ -36,7 +35,7 @@ The system supports multiple deployment models, from individual instructor use t
 
 **Monorepo**: Turborepo + pnpm workspaces with `apps/` (teacher-web, student-web, student-mobile) and `packages/` (shared UI, utilities, Convex client, config).
 
-**Real-time**: Convex pushes updates via websockets—attendance codes, poll results, slideshow navigation, and word clouds all sync instantly across devices.
+**Real-time**: Convex pushes updates via websockets—attendance codes, poll results, Bible passages, and word clouds all sync instantly across devices.
 
 **Security**: Rate limiting on check-ins, role-based access control at the database level, automatic code expiration, and service worker caching for offline PWA support.
 
@@ -51,9 +50,8 @@ The system supports multiple deployment models, from individual instructor use t
 ### Medium-Term
 
 - Proper multi-institution support
-- Advanced gamification: Leaderboards, achievements, and games for participation credit
 - Enhanced screen reader support
-- Instructor dashboard that surfaces at-risk students (ones that have not attended class/participated in activities)
+- Instructor dashboard that surfaces at-risk students
 
 ### Down the road
 

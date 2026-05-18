@@ -21,8 +21,9 @@
       "@flamelink/convex-client": ["packages/convex-client/src"],
       "@flamelink/config": ["packages/config/src"],
       "@flamelink/ui-native": ["packages/ui-native/src"],
-      "@flamelink/student-core": ["packages/student-core/src"]
+      "@flamelink/student-core": ["packages/student-core/src"],
+      "@flamelink/lti-core": ["packages/lti-core/src"],
+      "@flamelink/lti-core/claims": ["packages/lti-core/src/claims.ts"]
     }
   }
 }
-

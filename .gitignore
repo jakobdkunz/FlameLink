@@ -8,9 +8,9 @@ dist
 build
 .env
 .env.*
+.lti/
 coverage
 public/*.generated.*
 .DS_Store
 **/*.tsbuildinfo
 **/.expo/**
-

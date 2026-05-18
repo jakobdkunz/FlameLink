@@ -41,10 +41,11 @@ export const getBySection = query({
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
-    return await ctx.db
+    const rows = await ctx.db
       .query("enrollments")
       .withIndex("by_section", (q) => q.eq("sectionId", args.sectionId))
       .collect();
+    return rows.filter((e) => e.removedAt === undefined);
   },
 });
 

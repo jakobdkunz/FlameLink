@@ -43,6 +43,7 @@ Usage:
   node scripts/dev-web.mjs teacher
   node scripts/dev-web.mjs teacher-demo
   node scripts/dev-web.mjs marketing
+  node scripts/dev-web.mjs lti
 
 Notes:
   - Reads root .env.* files (e.g. .env.student-demo) and injects them into each Next dev process.
@@ -86,8 +87,18 @@ function repoRoot() {
   return path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
 }
 
-function spawnNextDev({ name, cwd, port, env }) {
-  const child = spawn("pnpm", ["exec", "next", "dev", "-p", String(port)], {
+function spawnNextDev({ name, cwd, port, env, https }) {
+  const args = ["exec", "next", "dev", "-p", String(port)];
+  if (https) {
+    args.push(
+      "--experimental-https",
+      "--experimental-https-key",
+      https.key,
+      "--experimental-https-cert",
+      https.cert
+    );
+  }
+  const child = spawn("pnpm", args, {
     cwd,
     env,
     stdio: "inherit",
@@ -131,6 +142,18 @@ const PRESETS = {
   marketing: [
     { name: "marketing", appRel: "apps/marketing-web", envRel: ".env.local", port: 3004 },
   ],
+  lti: [
+    {
+      name: "lti-gateway",
+      appRel: "apps/lti-gateway",
+      envRel: ".env.lti",
+      port: 3005,
+      https: {
+        key: "../.certs/localhost-key.pem",
+        cert: "../.certs/localhost.pem",
+      },
+    },
+  ],
 };
 
 const config = PRESETS[preset];
@@ -160,7 +183,13 @@ for (const item of config) {
   console.log(
     `[${item.name}] starting: ${item.appRel} on :${item.port} using ${item.envRel} (distDir ${distDir})`
   );
-  children.push(spawnNextDev({ name: item.name, cwd, port: item.port, env: childEnv }));
+  const https = item.https
+    ? {
+        key: path.resolve(root, item.https.key),
+        cert: path.resolve(root, item.https.cert),
+      }
+    : undefined;
+  children.push(spawnNextDev({ name: item.name, cwd, port: item.port, env: childEnv, https }));
 }
 
 function shutdown(code = 0) {
@@ -176,4 +205,3 @@ function shutdown(code = 0) {
 
 process.on("SIGINT", () => shutdown(0));
 process.on("SIGTERM", () => shutdown(0));
-

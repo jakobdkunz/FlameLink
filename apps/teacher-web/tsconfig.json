@@ -17,7 +17,8 @@
     ".next/types/**/*.ts",
     ".next-*/types/**/*.ts",
     ".next-teacher-3000/types/**/*.ts",
-    ".next-teacher-demo-3002/types/**/*.ts"
+    ".next-teacher-demo-3002/types/**/*.ts",
+    ".next-teacher-3006/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

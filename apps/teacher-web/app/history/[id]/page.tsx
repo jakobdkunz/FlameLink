@@ -54,7 +54,6 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   const [offset, setOffset] = useState<number>(0);
   // Server-side window equals the number of columns that fit
   const [limit, setLimit] = useState<number>(12);
-  const [activeTab, setActiveTab] = useState<'attendance' | 'participation'>('attendance');
   const sectionId = params.id as unknown as Id<'sections'>;
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
   const demoArgs = useMemo(
@@ -71,19 +70,6 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
     authReady && params.id && sectionAccess?.status === "ok" ? { sectionId, offset, limit, ...demoArgs } : "skip"
   ) as any;
   const updateManualStatus = useMutation(api.functions.attendance.updateManualStatus);
-  const participation = useQuery(
-    api.functions.history.getParticipationBySection,
-    authReady && params.id && sectionAccess?.status === "ok" && activeTab === 'participation'
-      ? { sectionId, offset, limit, ...demoArgs }
-      : "skip"
-  ) as {
-    days: { id: string; date: string }[];
-    records: { studentId: string; rows: { classDayId: string; sharesEarned: number; sharesTotal: number; absent: boolean }[] }[];
-    totals: { studentId: string; points: number }[];
-    totalDays: number;
-    offset: number;
-    limit: number;
-  } | undefined;
   //
   const containerRef = useRef<HTMLDivElement | null>(null);
   const firstThRef = useRef<HTMLTableCellElement | null>(null);
@@ -527,14 +513,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
     <div className="space-y-6">
       <SectionHeader loaded={sectionLoaded} title={sectionTitle} gradient={sectionGradient} />
       <div className="-mx-4 sm:mx-0 px-[5px] sm:px-0">
-        {/* Tabs just above the card, visually attached */}
-        <div className="pl-2 sm:pl-4 mb-0">
-          <div className="inline-flex rounded-t-md overflow-hidden border border-b-0 border-slate-200 dark:border-neutral-800">
-            <button className={`px-3 py-1.5 text-sm ${activeTab==='attendance' ? 'bg-white dark:bg-neutral-900 font-medium' : 'bg-neutral-100 dark:bg-neutral-800'}`} onClick={() => setActiveTab('attendance')}>Attendance</button>
-            <button className={`px-3 py-1.5 text-sm ${activeTab==='participation' ? 'bg-white dark:bg-neutral-900 font-medium' : 'bg-neutral-100 dark:bg-neutral-800'}`} onClick={() => setActiveTab('participation')}>Participation</button>
-          </div>
-        </div>
-        <Card className="-mt-[1px] pt-4 pb-4 px-2 sm:px-4">
+        <Card className="pt-4 pb-4 px-2 sm:px-4">
       {process.env.NEXT_PUBLIC_DEBUG_HISTORY === 'true' && debug && (
         <div className={`mb-2 text-xs text-slate-500 dark:text-slate-400 ${isCompact ? 'pl-2' : 'pl-4'}`}>
           cw {debug.container}px · lw {debug.leftCol}px · pc {debug.perCol}px · vis {debug.computed} · off {debug.offset}
@@ -578,8 +557,6 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
         </div>
       ) : (
       <div ref={containerRef} className="relative overflow-hidden w-full">
-        {activeTab === 'attendance' ? (
-          // Attendance table (existing)
           <table className="border-separate border-spacing-0 table-fixed w-full">
             <colgroup>
               <col style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }} />
@@ -652,59 +629,6 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
               ))}
             </tbody>
           </table>
-        ) : (
-          // Participation table
-          <table className="border-separate border-spacing-0 table-fixed w-full">
-            <colgroup>
-              <col style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }} />
-              <col style={{ width: fillerWidth, minWidth: fillerWidth, maxWidth: fillerWidth }} />
-              {(participation?.days || []).map((day: any) => (
-                <col key={`colp-${day.id}`} style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }} />
-              ))}
-              <col style={{ width: 96, minWidth: 96, maxWidth: 96 }} />
-            </colgroup>
-            <thead>
-              <tr>
-                <th ref={firstThRef} className={`sticky left-0 z-0 bg-white dark:bg-neutral-900 ${isCompact ? 'pl-2' : 'pl-4'} pr-1 py-2 text-left`} style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }}>Student</th>
-                <th className="p-0 bg-white dark:bg-neutral-900" style={{ width: fillerWidth, minWidth: fillerWidth, maxWidth: fillerWidth }} aria-hidden />
-                {(participation?.days || []).map((day: any) => (
-                  <th key={`pth-${day.id}`} className="pl-1 pr-2 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 text-center whitespace-nowrap">{isCompact ? formatHeaderDateMDFromString(day.date) : formatDateMDYFromString(day.date)}</th>
-                ))}
-                <th className="pl-1 pr-2 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 text-center whitespace-nowrap">Total Points</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.map((student: Student, i: number) => {
-                const rec = (participation?.records || []).find(r => String(r.studentId) === String(student.id));
-                const total = (participation?.totals || []).find(t => String(t.studentId) === String(student.id))?.points ?? 0;
-                return (
-                  <tr key={`p-${student.id}`} className="odd:bg-slate-50 dark:odd:bg-neutral-900">
-                    <td className={`sticky left-0 z-0 bg-white dark:bg-neutral-900 ${isCompact ? 'pl-2' : 'pl-4'} pr-1 py-1 text-sm`} style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }}>
-                      <div className="font-medium truncate whitespace-nowrap overflow-hidden sr-student-name">{student.firstName} {student.lastName}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap overflow-hidden hidden sm:block">{student.email}</div>
-                    </td>
-                    <td className="p-0 bg-white dark:bg-neutral-900 odd:bg-slate-50 dark:odd:bg-neutral-800" style={{ width: fillerWidth, minWidth: fillerWidth, maxWidth: fillerWidth }} aria-hidden />
-                    {(participation?.days || []).map((day: any, j: number) => {
-                      const row = rec?.rows?.[j];
-                      return (
-                        <td key={`pc-${student.id}-${day.id}`} className="pl-1 pr-2 py-2 text-center" style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}>
-                          {!participation ? (
-                            hasRefreshDelayElapsed ? <Skeleton className="h-6 w-10 mx-auto rounded" /> : <span className="inline-block h-6 w-10" />
-                          ) : row ? (
-                            row.absent ? <Badge tone="red">Absent</Badge> : <span className="text-sm">{row.sharesEarned}/{Math.max(1, row.sharesTotal)}</span>
-                          ) : (
-                            <span className="text-slate-400">–</span>
-                          )}
-                        </td>
-                      );
-                    })}
-                    <td className="pl-1 pr-2 py-2 text-center font-medium">{total}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
         {isRefreshing && hasRefreshDelayElapsed && (
           <div className="absolute inset-0 pointer-events-none" />
         )}

@@ -10,7 +10,6 @@ import type { Id } from '@flamelink/convex-client';
 import type { Doc } from '../../../../convex/_generated/dataModel';
 import WordCloudStartModal from './_components/WordCloudStartModal';
 import PollStartModal from './_components/PollStartModal';
-import SlideshowPresentModal from './_components/SlideshowPresentModal';
 import BiblePassageStartModal from './_components/BiblePassageStartModal';
 import { useDemoUser } from '../_components/DemoUserContext';
 
@@ -59,17 +58,12 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
   const [createTitle, setCreateTitle] = useState('');
   const [createAbsences, setCreateAbsences] = useState<{ mode: 'not_set' | 'policy' | 'custom'; timesPerWeek: 1 | 2 | 3; duration: 'semester' | '8week'; custom?: string }>({ mode: 'not_set', timesPerWeek: 3, duration: 'semester', custom: '' });
   const [createError, setCreateError] = useState<string | null>(null);
-  // removed unused attendance points state
-  const [createParticipationPossible, setCreateParticipationPossible] = useState<string>('');
   const [createAbsencesEnabled, setCreateAbsencesEnabled] = useState<boolean>(false);
-  const [createParticipationEnabled, setCreateParticipationEnabled] = useState<boolean>(false);
   const [openMenuFor, setOpenMenuFor] = useState<Id<'sections'> | null>(null);
   const [wcOpen, setWcOpen] = useState(false);
   const [wcSectionId, setWcSectionId] = useState<Id<'sections'> | null>(null);
   const [pollOpen, setPollOpen] = useState(false);
   const [pollSectionId, setPollSectionId] = useState<Id<'sections'> | null>(null);
-  const [slideOpen, setSlideOpen] = useState(false);
-  const [slideSectionId, setSlideSectionId] = useState<Id<'sections'> | null>(null);
   const [bibleOpen, setBibleOpen] = useState(false);
   const [bibleSectionId, setBibleSectionId] = useState<Id<'sections'> | null>(null);
 
@@ -169,16 +163,13 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
     title: string,
     gradient: string,
     permittedAbsences?: number | null,
-    participationCreditPointsPossible?: number | null,
     permittedAbsencesMode?: 'policy' | 'custom',
     policyTimesPerWeek?: 1 | 2 | 3,
     policyDuration?: 'semester' | '8week'
   ) {
     if (!customizeModal.section || !title.trim()) return;
     const sid = customizeModal.section._id as Id<'sections'>;
-    const clearParticipation = participationCreditPointsPossible == null;
     type UpdateArgs = Parameters<typeof updateSection>[0] & {
-      clearParticipation?: boolean;
       permittedAbsencesMode?: 'policy' | 'custom';
       policyTimesPerWeek?: 1 | 2 | 3;
       policyDuration?: 'semester' | '8week';
@@ -192,8 +183,6 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
       permittedAbsencesMode: permittedAbsences == null ? undefined : permittedAbsencesMode,
       policyTimesPerWeek: permittedAbsences == null ? undefined : policyTimesPerWeek,
       policyDuration: permittedAbsences == null ? undefined : policyDuration,
-      participationCreditPointsPossible: participationCreditPointsPossible == null ? undefined : participationCreditPointsPossible,
-      clearParticipation: clearParticipation ? true : undefined,
       ...demoArgs,
     });
     handleCloseCustomize();
@@ -335,9 +324,6 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                               Bible Passage
                             </button>
                           )}
-                          {(process.env.NEXT_PUBLIC_ENABLE_SLIDESHOW ?? 'false') === 'true' && (
-                            <button className="w-full text-left px-3 py-2 hover:bg-neutral-50 dark:hover:bg-neutral-800" onClick={() => { setSlideSectionId(s._id as Id<'sections'>); setSlideOpen(true); setOpenMenuFor(null); }}>Present Slideshow</button>
-                          )}
                         </div>
                       )}
                       {/* Attendance button with responsive label */}
@@ -467,27 +453,6 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
               )}
             </div>
 
-            {/* Participation Credit */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <div className="inline-flex items-center gap-2">
-                  <span className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Participation Credit</span>
-                  <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-700 dark:text-neutral-300" title="Let students earn participation credit through activities, up to the maximum you set.">?</span>
-                </div>
-                <button onClick={() => setCreateParticipationEnabled(v => !v)} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${createParticipationEnabled ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`} aria-pressed={createParticipationEnabled} aria-label="Toggle participation credit">
-                  <span className={`inline-block h-5 w-5 transform rounded-full bg-white dark:bg-neutral-200 transition ${createParticipationEnabled ? 'translate-x-5' : 'translate-x-1'}`} />
-                </button>
-              </div>
-              {createParticipationEnabled && (
-              <div className="space-y-3 pl-3 border-l border-neutral-200 dark:border-neutral-800">
-                <div>
-                  <label className="block text-xs uppercase tracking-wide text-neutral-600 dark:text-neutral-400 mb-1">Total points available</label>
-                  <TextInput value={createParticipationPossible} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCreateParticipationPossible(e.target.value.replace(/[^0-9]/g, '').slice(0,5))} placeholder="e.g., 50" />
-                </div>
-              </div>
-              )}
-            </div>
-
             {/* Actions */}
             <div className="flex gap-2 pt-2 justify-end">
               <Button variant="ghost" onClick={() => setCreateModalOpen(false)}>Cancel</Button>
@@ -498,7 +463,6 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                 if (t.length > 200) { setCreateError('Title must be 1–200 characters.'); return; }
                 try {
                   const gradient = pickAutoGradient();
-                  const participationCreditPointsPossible = createParticipationEnabled ? (Number.isFinite(Number(createParticipationPossible)) ? Math.max(0, Math.min(10000, Math.floor(Number(createParticipationPossible)))) : undefined) : undefined;
                   const permittedAbsences = createAbsencesEnabled ? (createAbsences.mode === 'policy' ? (() => { const tw = createAbsences.timesPerWeek; const d = createAbsences.duration; return tw === 3 ? (d === 'semester' ? 4 : 2) : tw === 2 ? (d === 'semester' ? 3 : 1) : 1; })() : (() => { const n = Number(createAbsences.custom); return Number.isFinite(n) ? Math.max(0, Math.min(60, Math.floor(n))) : undefined; })()) : undefined;
                   const permittedAbsencesMode = createAbsencesEnabled
                     ? (createAbsences.mode === 'policy' || createAbsences.mode === 'custom' ? createAbsences.mode : undefined)
@@ -513,7 +477,6 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                   await (createSection as unknown as (args: CreateArgs) => Promise<unknown>)({
                     title: t,
                     gradient,
-                    participationCreditPointsPossible,
                     permittedAbsences,
                     permittedAbsencesMode,
                     policyTimesPerWeek,
@@ -524,8 +487,6 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                   setCreateTitle('');
                   setCreateAbsences({ mode: 'not_set', timesPerWeek: 3, duration: 'semester', custom: '' });
                   setCreateAbsencesEnabled(false);
-                  setCreateParticipationEnabled(false);
-                  setCreateParticipationPossible('');
                   setCreateError(null);
                 } catch (e: unknown) {
                   const msg = e instanceof Error ? e.message : 'Failed to create section.';
@@ -540,7 +501,6 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
       {/* Activity modals */}
       <WordCloudStartModal open={wcOpen} onClose={() => setWcOpen(false)} sectionId={wcSectionId} demoUserEmail={demoUserEmail} />
       <PollStartModal open={pollOpen} onClose={() => setPollOpen(false)} sectionId={pollSectionId} demoUserEmail={demoUserEmail} />
-      <SlideshowPresentModal open={slideOpen} onClose={() => setSlideOpen(false)} sectionId={slideSectionId} teacherId={teacherId} demoUserEmail={demoUserEmail} />
       <BiblePassageStartModal open={bibleOpen} onClose={() => setBibleOpen(false)} sectionId={bibleSectionId} demoUserEmail={demoUserEmail} />
     </div>
   );
@@ -559,7 +519,6 @@ function CustomizeModal({
     title: string,
     gradient: string,
     permittedAbsences?: number | null,
-    participationCreditPointsPossible?: number | null,
     permittedAbsencesMode?: 'policy' | 'custom',
     policyTimesPerWeek?: 1 | 2 | 3,
     policyDuration?: 'semester' | '8week'
@@ -577,15 +536,6 @@ function CustomizeModal({
   const [timesPerWeek, setTimesPerWeek] = useState<1|2|3>(initialTimes as 1|2|3);
   const [duration, setDuration] = useState<'semester' | '8week'>(initialDuration as 'semester' | '8week');
   const [customAbsences, setCustomAbsences] = useState<string>(absencesEnabled ? String((section as unknown as { permittedAbsences?: number }).permittedAbsences || '') : '');
-  const [participationEnabled, setParticipationEnabled] = useState<boolean>(
-    typeof (section as unknown as { participationCreditPointsPossible?: number }).participationCreditPointsPossible === 'number'
-  );
-  // Legacy attendance points removed; attendance contribution now a boolean flag
-  const [participationPossible, setParticipationPossible] = useState<string>(
-    typeof (section as unknown as { participationCreditPointsPossible?: number }).participationCreditPointsPossible === 'number'
-      ? String((section as unknown as { participationCreditPointsPossible?: number }).participationCreditPointsPossible)
-      : ''
-  );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // Preview metrics derived from an on-page card so wrapping matches exactly
@@ -756,27 +706,6 @@ function CustomizeModal({
         )}
       </div>
 
-      {/* Participation Credit */}
-      <div>
-        <div className="flex items-center justify-between mb-1">
-          <div className="inline-flex items-center gap-2">
-            <span className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Participation Credit</span>
-            <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-700 dark:text-neutral-300" title="Let students earn participation credit through activities, up to the maximum you set.">?</span>
-          </div>
-          <button onClick={() => setParticipationEnabled(v => !v)} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${participationEnabled ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`} aria-pressed={participationEnabled} aria-label="Toggle participation credit">
-            <span className={`inline-block h-5 w-5 transform rounded-full bg-white dark:bg-neutral-200 transition ${participationEnabled ? 'translate-x-5' : 'translate-x-1'}`} />
-          </button>
-        </div>
-        {participationEnabled && (
-        <div className="space-y-3 pl-3 border-l border-neutral-200 dark:border-neutral-800">
-          <div>
-            <label className="block text-xs uppercase tracking-wide text-neutral-600 dark:text-neutral-400 mb-1">Total points available</label>
-            <TextInput value={participationPossible} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setParticipationPossible(e.target.value.replace(/[^0-9]/g, '').slice(0,5))} placeholder="e.g., 50" />
-          </div>
-        </div>
-        )}
-      </div>
-
       <div className="flex gap-2 pt-4 justify-end">
         <Button variant="ghost" onClick={onCancel}>Cancel</Button>
         <Button onClick={() => {
@@ -791,12 +720,10 @@ function CustomizeModal({
           } else {
             permitted = null;
           }
-          const pp = Number(participationPossible);
-          const participationCreditPointsPossible = participationEnabled && Number.isFinite(pp) ? Math.max(0, Math.min(10000, Math.floor(pp))) : null;
           const absMode = !absencesEnabled ? undefined : permMode;
           const policyTPW = !absencesEnabled || permMode !== 'policy' ? undefined : timesPerWeek;
           const policyDur = !absencesEnabled || permMode !== 'policy' ? undefined : duration;
-          onSave(title, gradient, permitted, participationCreditPointsPossible, absMode, policyTPW, policyDur);
+          onSave(title, gradient, permitted, absMode, policyTPW, policyDur);
         }} disabled={!title.trim()}>
           Save Changes
         </Button>

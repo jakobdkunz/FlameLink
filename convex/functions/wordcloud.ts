@@ -10,7 +10,6 @@ export const startWordCloud = mutation({
     prompt: v.string(),
     showPromptToStudents: v.optional(v.boolean()),
     allowMultipleAnswers: v.optional(v.boolean()),
-    countForParticipationCredit: v.optional(v.boolean()),
     demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -34,7 +33,6 @@ export const startWordCloud = mutation({
       showPromptToStudents: args.showPromptToStudents ?? true,
       allowMultipleAnswers: args.allowMultipleAnswers ?? false,
       createdAt: Date.now(),
-      countsForParticipation: !!args.countForParticipationCredit,
     });
     return id;
   },

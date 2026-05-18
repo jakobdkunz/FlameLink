@@ -1,6 +1,12 @@
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import { DEMO_STUDENTS, DEMO_INSTRUCTORS } from "./seed";
+import {
+  findUserByInstitutionEmail,
+  getUserByIdentityLink,
+  normalizeEmail,
+  resolveSsoIdentityParts,
+} from "./_identity";
 
 type Role = "TEACHER" | "STUDENT";
 
@@ -109,14 +115,16 @@ export async function requireCurrentUser(
   
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new Error("Unauthenticated");
+  const sso = resolveSsoIdentityParts(identity);
+  const email = normalizeEmail(identity.email);
+
+  if (sso.subject) {
+    const linked = await getUserByIdentityLink(ctx, "sso", sso.issuer, sso.subject);
+    if (linked) return linked.user as AuthenticatedUser;
+  }
   
-  // Try to find user by email first (standard OIDC)
-  const email = (identity.email ?? "").toString().trim().toLowerCase();
   if (email) {
-    const userByEmail = await ctx.db
-      .query("users")
-      .withIndex("by_email", (q) => q.eq("email", email))
-      .first();
+    const userByEmail = await findUserByInstitutionEmail(ctx, sso.institutionKey, email);
     if (userByEmail) return userByEmail as AuthenticatedUser;
   }
   
@@ -179,8 +187,58 @@ export async function requireTeacherOwnsSection(
   const section = await ctx.db.get(sectionId);
   if (!section) throw new Error("Forbidden");
   const teacherIdToCheck = teacherUserId ?? (await requireTeacher(ctx))._id;
-  if (section.teacherId !== teacherIdToCheck) throw new Error("Forbidden");
+  if (section.teacherId === teacherIdToCheck) return section;
+
+  const membership = await ctx.db
+    .query("sectionInstructors")
+    .withIndex("by_section_instructor", (q) =>
+      q.eq("sectionId", sectionId).eq("instructorId", teacherIdToCheck)
+    )
+    .first();
+  if (!membership || membership.removedAt !== undefined) throw new Error("Forbidden");
   return section;
+}
+
+export async function teacherCanAccessSection(
+  ctx: QueryCtx | MutationCtx,
+  sectionId: Id<"sections">,
+  teacherUserId: Id<"users">
+): Promise<boolean> {
+  const section = await ctx.db.get(sectionId);
+  if (!section) return false;
+  if (section.teacherId === teacherUserId) return true;
+  const membership = await ctx.db
+    .query("sectionInstructors")
+    .withIndex("by_section_instructor", (q) =>
+      q.eq("sectionId", sectionId).eq("instructorId", teacherUserId)
+    )
+    .first();
+  return !!membership && membership.removedAt === undefined;
+}
+
+export async function getTeacherAccessibleSections(
+  ctx: QueryCtx | MutationCtx,
+  teacherUserId: Id<"users">
+): Promise<Doc<"sections">[]> {
+  const owned = await ctx.db
+    .query("sections")
+    .withIndex("by_teacher", (q) => q.eq("teacherId", teacherUserId))
+    .collect();
+
+  const memberships = await ctx.db
+    .query("sectionInstructors")
+    .withIndex("by_instructor", (q) => q.eq("instructorId", teacherUserId))
+    .collect();
+
+  const sectionIds = new Set<Id<"sections">>(owned.map((s) => s._id as Id<"sections">));
+  for (const membership of memberships) {
+    if (membership.removedAt === undefined) {
+      sectionIds.add(membership.sectionId as Id<"sections">);
+    }
+  }
+
+  const sections = await Promise.all(Array.from(sectionIds).map((id) => ctx.db.get(id)));
+  return sections.filter((section): section is Doc<"sections"> => Boolean(section));
 }
 
 export async function requireStudentEnrollment(

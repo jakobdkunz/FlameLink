@@ -45,7 +45,10 @@ export default function SectionsPage() {
       })();
     }
   }, [isLoaded, isSignedIn, currentUser, upsertUser]);
-  const effectiveUserId = (currentUser?._id as Id<'users'> | undefined);
+  const currentUserRole = (currentUser as { role?: string } | null | undefined)?.role;
+  const effectiveUserId = currentUserRole === 'STUDENT'
+    ? (currentUser?._id as Id<'users'> | undefined)
+    : undefined;
 
   // Get student's enrolled sections
   const enrollments = useQuery(
@@ -200,7 +203,6 @@ export default function SectionsPage() {
     | undefined
     | { kind: 'wordcloud'; sessionId: string; sectionId?: string; prompt?: string; showPromptToStudents?: boolean; allowMultipleAnswers?: boolean; hasSubmitted?: boolean }
     | { kind: 'poll'; sessionId: string; sectionId?: string; prompt?: string; options: string[]; hasSubmitted?: boolean }
-    | { kind: 'slideshow'; sessionId: string; sectionId?: string; showOnDevices?: boolean }
     | { kind: 'bible'; sessionId: string; sectionId?: string; reference?: string; translationId?: string; translationName?: string; text?: string; versesJson?: string | null }
   >(undefined);
   useEffect(() => {
@@ -234,15 +236,6 @@ export default function SectionsPage() {
           prompt: typeof anyInt['prompt'] === 'string' ? (anyInt['prompt'] as string) : undefined,
           options: Array.isArray(anyInt['options']) ? (anyInt['options'] as unknown[]).map((o: unknown) => String(o)) : [],
           hasSubmitted: typeof anyInt['hasSubmitted'] === 'boolean' ? (anyInt['hasSubmitted'] as boolean) : undefined,
-        });
-        return;
-      }
-      if (anyInt['kind'] === 'slideshow') {
-        setRenderInteractive({
-          kind: 'slideshow',
-          sessionId: String(anyInt['sessionId']),
-          sectionId: anyInt['sectionId'] ? String(anyInt['sectionId']) : undefined,
-          showOnDevices: typeof anyInt['showOnDevices'] === 'boolean' ? (anyInt['showOnDevices'] as boolean) : undefined,
         });
         return;
       }
@@ -526,18 +519,6 @@ export default function SectionsPage() {
               <div className="text-green-700 bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-center w-full dark:text-green-200 dark:bg-green-900/30 dark:border-green-800">{submitMsg}</div>
             )}
           </div>
-        ) : renderInteractive.kind === 'slideshow' ? (
-          <div className="space-y-3">
-            <div className="text-center">
-              <div className="font-medium">Activities</div>
-              <div className="text-slate-500 text-sm">Your instructor is presenting a slideshow.</div>
-            </div>
-            {((renderInteractive as unknown as { showOnDevices?: boolean }).showOnDevices ?? false) ? (
-              <Button className="w-full" onClick={() => { window.location.href = `/slideshow/view/${renderInteractive.sessionId}`; }}>View Slides Live →</Button>
-            ) : (
-              <div className="text-slate-600 text-sm text-center">Viewing on your device is disabled.</div>
-            )}
-          </div>
         ) : renderInteractive.kind === 'bible' ? (
           <BibleStudentWidget
             interactive={renderInteractive}
@@ -553,7 +534,7 @@ export default function SectionsPage() {
         <div className="text-slate-600 dark:text-slate-300 text-sm">My courses</div>
         <button className="text-blue-500 text-sm font-medium hover:underline" onClick={() => { setJoinOpen(true); setJoinCode(''); setJoinError(null); }}>+ Enter Join Code</button>
       </div>
-      {!enrollments || !sectionsData ? (
+      {enrollments === undefined || (sectionIds !== null && sectionIds.length > 0 && sectionsData === undefined) ? (
         <div className="text-center text-slate-600">Loading sections...</div>
       ) : sections.length === 0 ? (
         <Card className="p-8 text-center">

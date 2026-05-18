@@ -13,7 +13,7 @@ This directory contains the Convex backend for FlameLink, providing real-time da
   - `history.ts` - Historical data queries
   - `polls.ts` - Poll functionality
   - `wordcloud.ts` - Word cloud sessions
-  - `slideshow.ts` - Slideshow management
+  - `bible.ts` - Bible passage sessions
   - `seed.ts` - Demo data seeding
   - `demo.ts` - Simple test function
 
@@ -57,7 +57,7 @@ const createUser = useMutation(api.users.create);
 3. **Type-safe queries** with automatic joins
 4. **Built-in optimistic updates**
 5. **Complete CRUD operations** for all entities
-6. **Interactive features** (polls, word clouds, slideshows)
+6. **Interactive features** (polls, word clouds, Bible passages)
 
 ## Current Status
 

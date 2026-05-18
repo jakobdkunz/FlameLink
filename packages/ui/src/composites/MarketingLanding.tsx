@@ -36,11 +36,11 @@ const DEFAULT_FEATURES: Feature[] = [
   },
   {
     title: "Engage with polls and more",
-    description: "Run polls, word clouds, and slides in seconds without extra setup.",
+    description: "Run polls, word clouds, and Bible passages in seconds without extra setup.",
     bullets: [
       "Launch interactions from the same instructor dashboard",
       "Collect live responses during class discussion",
-      "Use activity data as lightweight participation signals",
+      "Keep live classroom moments connected to attendance",
     ],
   },
   {
@@ -97,7 +97,7 @@ export function MarketingLanding({
   title = "A better Top Hat alternative for classroom response",
   description = (
     <>
-      Take attendance in seconds, engage students with polls, word clouds, and slides all at{" "}
+      Take attendance in seconds, engage students with polls, word clouds, and Bible passages all at{" "}
       <span className="font-semibold text-neutral-900 dark:text-neutral-100">half the price of Top Hat</span>.
     </>
   ),

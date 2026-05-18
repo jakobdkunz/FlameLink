@@ -51,6 +51,13 @@ export const convexApi = {
     list: api.functions.sections.list,
     backfillJoinCodesForTeacher: api.functions.sections.backfillJoinCodesForTeacher,
   },
+
+  // Canvas / LTI gateway functions
+  canvas: {
+    upsertCanvasLaunchSection: api.functions.canvas.upsertCanvasLaunchSection,
+    syncCanvasRoster: api.functions.canvas.syncCanvasRoster,
+    getCanvasCourseSnapshot: api.functions.canvas.getCanvasCourseSnapshot,
+  },
   
   // Attendance functions
   attendance: {
@@ -80,11 +87,6 @@ export const convexApi = {
     getSectionHistory: api.functions.history.getSectionHistory,
     getStudentHistory: api.functions.history.getStudentHistory,
     exportSectionHistory: api.functions.history.exportSectionHistory,
-    getPointsOpportunities: api.functions.history.getPointsOpportunities,
-    toggleOpportunityUndone: api.functions.history.toggleOpportunityUndone,
-    getStudentPointsBySection: api.functions.history.getStudentPointsBySection,
-    getStudentPointsSummary: api.functions.history.getStudentPointsSummary,
-    getParticipationBySection: api.functions.history.getParticipationBySection,
   },
   
   // Poll functions
@@ -108,19 +110,6 @@ export const convexApi = {
     heartbeat: api.functions.wordcloud.heartbeat,
   },
   
-  // Slideshow functions
-  slideshow: {
-    createAsset: api.functions.slideshow.createAsset,
-    getAssetsByTeacher: api.functions.slideshow.getAssetsByTeacher,
-    startSlideshow: api.functions.slideshow.startSlideshow,
-    getActiveSlideshow: api.functions.slideshow.getActiveSlideshow,
-    closeSlideshow: api.functions.slideshow.closeSession,
-    gotoSlide: api.functions.slideshow.gotoSlide,
-    heartbeat: api.functions.slideshow.heartbeat,
-    addSlide: api.functions.slideshow.addSlide,
-    getSlides: api.functions.slideshow.getSlides,
-  },
-
   bible: {
     startBiblePassage: api.functions.bible.startBiblePassage,
     updateBiblePassage: api.functions.bible.updateBiblePassage,

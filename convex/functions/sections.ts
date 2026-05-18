@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
-import { isDemoMode, requireCurrentUser } from "./_auth";
+import { requireCurrentUser, teacherCanAccessSection, getTeacherAccessibleSections, requireTeacherOwnsSection } from "./_auth";
 
 export const get = query({
   args: { id: v.id("sections"), demoUserEmail: v.optional(v.string()) },
@@ -9,8 +9,8 @@ export const get = query({
     const section = await ctx.db.get(args.id);
     if (!section) return null;
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
-    // Allow teachers to fetch their own section; allow students if enrolled
-    if (user.role === "TEACHER" && section.teacherId === user._id) return section;
+    // Allow teachers who own or co-instruct the section; allow students if enrolled
+    if (user.role === "TEACHER" && await teacherCanAccessSection(ctx, args.id, user._id)) return section;
     if (user.role === "STUDENT") {
       const enrollment = await ctx.db
         .query("enrollments")
@@ -39,7 +39,7 @@ export const getAccessStatus = query({
     }
     if (!user) return { status: "forbidden" as const };
 
-    if (user.role === "TEACHER" && section.teacherId === user._id) {
+    if (user.role === "TEACHER" && await teacherCanAccessSection(ctx, normalizedId, user._id)) {
       return { status: "ok" as const, section };
     }
     if (user.role === "STUDENT") {
@@ -59,11 +59,8 @@ export const getByTeacher = query({
   args: { teacherId: v.id("users"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
-    if (user.role !== "TEACHER" || user._id !== args.teacherId) throw new Error("Forbidden");
-    return await ctx.db
-      .query("sections")
-      .withIndex("by_teacher", (q) => q.eq("teacherId", args.teacherId))
-      .collect();
+    if (user.role !== "TEACHER") throw new Error("Forbidden");
+    return await getTeacherAccessibleSections(ctx, user._id);
   },
 });
 
@@ -75,7 +72,6 @@ export const create = mutation({
     permittedAbsencesMode: v.optional(v.union(v.literal("policy"), v.literal("custom"))),
     policyTimesPerWeek: v.optional(v.number()),
     policyDuration: v.optional(v.union(v.literal("semester"), v.literal("8week"))),
-    participationCreditPointsPossible: v.optional(v.number()),
     demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -103,12 +99,12 @@ export const create = mutation({
       title,
       gradient: args.gradient ?? "gradient-1",
       teacherId: user._id,
+      source: "manual",
       joinCode,
       permittedAbsences: args.permittedAbsences,
       permittedAbsencesMode: args.permittedAbsencesMode,
       policyTimesPerWeek: args.policyTimesPerWeek,
       policyDuration: args.policyDuration,
-      participationCreditPointsPossible: typeof args.participationCreditPointsPossible === 'number' ? Math.max(0, Math.floor(args.participationCreditPointsPossible)) : undefined,
     });
   },
 });
@@ -132,10 +128,7 @@ export const backfillJoinCodesForTeacher = mutation({
       }
       throw new Error("Failed to generate join code.");
     }
-    const teacherSections = await ctx.db
-      .query("sections")
-      .withIndex("by_teacher", (q) => q.eq("teacherId", user._id as Id<'users'>))
-      .collect();
+    const teacherSections = await getTeacherAccessibleSections(ctx, user._id as Id<'users'>);
     let updated = 0;
     for (const s of teacherSections) {
       const hasCode = typeof (s as { joinCode?: unknown }).joinCode === 'string' && ((s as { joinCode?: string }).joinCode || '').length > 0;
@@ -154,10 +147,7 @@ export const list = query({
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
-    return await ctx.db
-      .query("sections")
-      .withIndex("by_teacher", (q) => q.eq("teacherId", user._id))
-      .collect();
+    return await getTeacherAccessibleSections(ctx, user._id);
   },
 });
 
@@ -171,8 +161,6 @@ export const update = mutation({
     permittedAbsencesMode: v.optional(v.union(v.literal("policy"), v.literal("custom"))),
     policyTimesPerWeek: v.optional(v.number()),
     policyDuration: v.optional(v.union(v.literal("semester"), v.literal("8week"))),
-    participationCreditPointsPossible: v.optional(v.number()),
-    clearParticipation: v.optional(v.boolean()),
     demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -180,7 +168,7 @@ export const update = mutation({
     if (user.role !== "TEACHER") throw new Error("Forbidden");
     const { id, ...updates } = args;
     const section = await ctx.db.get(id);
-    if (!section || section.teacherId !== user._id) throw new Error("Forbidden");
+    if (!section || !(await teacherCanAccessSection(ctx, id, user._id))) throw new Error("Forbidden");
     const safe: {
       title?: string;
       gradient?: string;
@@ -188,7 +176,6 @@ export const update = mutation({
       permittedAbsencesMode?: "policy" | "custom";
       policyTimesPerWeek?: number;
       policyDuration?: "semester" | "8week";
-      participationCreditPointsPossible?: number;
     } = {};
     if (updates.title !== undefined) {
       const t = (updates.title || "").trim();
@@ -216,11 +203,6 @@ export const update = mutation({
     if (updates.policyDuration !== undefined) {
       safe.policyDuration = updates.policyDuration;
     }
-    if (updates.participationCreditPointsPossible !== undefined) {
-      const n = Number(updates.participationCreditPointsPossible);
-      if (!Number.isFinite(n) || n < 0 || n > 10000) throw new Error("Participation credit points must be 0-10000");
-      safe.participationCreditPointsPossible = Math.floor(n);
-    }
     // If explicitly clearing permitted absences, unset the optional field
     if (args.clearPermittedAbsences) {
       const patchAny: any = {
@@ -230,11 +212,6 @@ export const update = mutation({
         policyTimesPerWeek: undefined,
         policyDuration: undefined,
       };
-      return await ctx.db.patch(id, patchAny);
-    }
-    // If explicitly clearing participation config, unset both optional fields
-    if (args.clearParticipation) {
-      const patchAny: any = { ...safe, participationCreditPointsPossible: undefined };
       return await ctx.db.patch(id, patchAny);
     }
     return await ctx.db.patch(id, safe);
@@ -247,7 +224,7 @@ export const deleteSection = mutation({
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
     const section = await ctx.db.get(args.id);
-    if (!section || section.teacherId !== user._id) throw new Error("Forbidden");
+    if (!section || !(await teacherCanAccessSection(ctx, args.id, user._id))) throw new Error("Forbidden");
     return await ctx.db.delete(args.id);
   },
 });
@@ -259,7 +236,13 @@ export const getByIds = query({
     const docs = await Promise.all(args.ids.map((id) => ctx.db.get(id)));
     const sections = docs.filter(Boolean) as Array<{ _id: Id<'sections'>; teacherId: Id<'users'>; title: string; gradient?: string; permittedAbsences?: number | null }>;
     if (user.role === "TEACHER") {
-      return sections.filter((s) => s.teacherId === user._id);
+      const allowed = new Set<Id<'sections'>>();
+      await Promise.all(sections.map(async (s) => {
+        if (await teacherCanAccessSection(ctx, s._id, user._id)) {
+          allowed.add(s._id);
+        }
+      }));
+      return sections.filter((s) => allowed.has(s._id));
     }
     // Student: return only sections where the student is enrolled
     const enrollments = await ctx.db
@@ -290,8 +273,11 @@ export const getDetailsByIds = query({
     }>);
 
     if (user.role === "TEACHER") {
-      // Teachers can only view their own sections
-      const own = sections.filter((s) => s.teacherId === user._id);
+      // Teachers can view sections they own or co-instruct
+      const own = [];
+      for (const s of sections) {
+        if (await teacherCanAccessSection(ctx, s._id, user._id)) own.push(s);
+      }
       const teacher = await ctx.db.get(user._id as Id<'users'>);
       return own.map((s) => ({
         id: s._id,
@@ -340,5 +326,108 @@ export const getDetailsByIds = query({
         email: teacherById.get(s.teacherId)?.email || "",
       },
     }));
+  },
+});
+
+export const getInstructors = query({
+  args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx, args.demoUserEmail);
+    if (user.role !== "TEACHER") throw new Error("Forbidden");
+    await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
+    const section = await ctx.db.get(args.sectionId);
+    if (!section) throw new Error("Forbidden");
+
+    const coInstructors = await ctx.db
+      .query("sectionInstructors")
+      .withIndex("by_section", (q) => q.eq("sectionId", args.sectionId))
+      .collect();
+
+    const instructorIds = Array.from(
+      new Set([
+        section.teacherId,
+        ...coInstructors.filter((row) => row.removedAt === undefined).map((row) => row.instructorId),
+      ])
+    );
+    const docs = await Promise.all(instructorIds.map((id) => ctx.db.get(id)));
+    const teacherDocs = docs.filter(Boolean) as Array<NonNullable<(typeof docs)[number]>>;
+    return teacherDocs.map((doc) => ({
+        id: doc._id,
+        firstName: doc.firstName,
+        lastName: doc.lastName,
+        email: doc.email,
+        isPrimary: doc._id === section.teacherId,
+      }));
+  },
+});
+
+export const addInstructor = mutation({
+  args: {
+    sectionId: v.id("sections"),
+    instructorId: v.id("users"),
+    source: v.optional(v.union(v.literal("manual"), v.literal("canvas"))),
+    demoUserEmail: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx, args.demoUserEmail);
+    if (user.role !== "TEACHER") throw new Error("Forbidden");
+    await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
+    const section = await ctx.db.get(args.sectionId);
+    if (!section) throw new Error("Forbidden");
+    if (section.teacherId === args.instructorId) {
+      return { ok: true as const, alreadyPrimary: true as const };
+    }
+    const instructor = await ctx.db.get(args.instructorId);
+    if (!instructor || instructor.role !== "TEACHER") throw new Error("Instructor must be a teacher");
+    const existing = await ctx.db
+      .query("sectionInstructors")
+      .withIndex("by_section_instructor", (q) =>
+        q.eq("sectionId", args.sectionId).eq("instructorId", args.instructorId)
+      )
+      .first();
+    if (existing) {
+      if (existing.removedAt !== undefined) {
+        await ctx.db.patch(existing._id, {
+          removedAt: undefined,
+          source: args.source ?? existing.source ?? "manual",
+        });
+      }
+      return { ok: true as const, instructorId: existing.instructorId };
+    }
+    const id = await ctx.db.insert("sectionInstructors", {
+      sectionId: args.sectionId,
+      instructorId: args.instructorId,
+      createdAt: Date.now(),
+      source: args.source ?? "manual",
+    });
+    return { ok: true as const, instructorId: args.instructorId, id };
+  },
+});
+
+export const removeInstructor = mutation({
+  args: {
+    sectionId: v.id("sections"),
+    instructorId: v.id("users"),
+    demoUserEmail: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx, args.demoUserEmail);
+    if (user.role !== "TEACHER") throw new Error("Forbidden");
+    await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
+    const section = await ctx.db.get(args.sectionId);
+    if (!section) throw new Error("Forbidden");
+    if (section.teacherId === args.instructorId) {
+      throw new Error("Cannot remove the primary instructor");
+    }
+    const existing = await ctx.db
+      .query("sectionInstructors")
+      .withIndex("by_section_instructor", (q) =>
+        q.eq("sectionId", args.sectionId).eq("instructorId", args.instructorId)
+      )
+      .first();
+    if (existing) {
+      await ctx.db.patch(existing._id, { removedAt: Date.now() });
+    }
+    return { ok: true as const };
   },
 });

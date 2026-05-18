@@ -10,7 +10,6 @@ export const startPoll = mutation({
     prompt: v.string(),
     options: v.array(v.string()),
     showResults: v.optional(v.boolean()),
-    countForParticipationCredit: v.optional(v.boolean()),
     demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -44,7 +43,6 @@ export const startPoll = mutation({
       optionsJson: JSON.stringify(options),
       showResults: args.showResults ?? true,
       createdAt: Date.now(),
-      countsForParticipation: !!args.countForParticipationCredit,
     });
     return sessionId;
   },

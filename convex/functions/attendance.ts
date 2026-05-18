@@ -3,7 +3,7 @@ import { mutation, query } from "../_generated/server";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
 import { getEasternDayBounds, getEasternStartOfDay } from "./_tz";
 import type { Id } from "../_generated/dataModel";
-import { isDemoMode, requireCurrentUser } from "./_auth";
+import { requireCurrentUser, requireTeacherOwnsSection } from "./_auth";
 
 type RateLimitBucket = {
   _id: Id<'rateLimits'>;
@@ -13,13 +13,6 @@ type RateLimitBucket = {
   count: number;
   blockedUntil?: number;
 };
-
-async function requireTeacherOwnsSection(ctx: QueryCtx | MutationCtx, sectionId: Id<'sections'>, teacherUserId: Id<'users'>) {
-  const section = await ctx.db.get(sectionId);
-  if (!section) throw new Error("Forbidden");
-  if (section.teacherId !== teacherUserId) throw new Error("Forbidden");
-  return section;
-}
 
 async function requireTeacherOwnershipForClassDay(ctx: QueryCtx | MutationCtx, classDayId: Id<'classDays'>, teacherUserId: Id<'users'>) {
   const classDay = await ctx.db.get(classDayId);
@@ -185,7 +178,6 @@ export const checkIn = mutation({
       await ctx.db.patch(bucket!._id, { count: 0, windowStart: now, blockedUntil: undefined });
       // Mark class day as active on any successful check-in
       try { await ctx.db.patch(classDay._id, { hasActivity: true }); } catch (err) { void err; }
-      // No direct points awarded for attendance; handled by participation system
       return { ok: true, recordId: existingRecord._id };
     } else {
       // Create new record (success)
@@ -208,7 +200,6 @@ export const checkIn = mutation({
       await ctx.db.patch(bucket!._id, { count: 0, windowStart: now, blockedUntil: undefined });
       // Mark class day as active on first successful check-in
       try { await ctx.db.patch(classDay._id, { hasActivity: true }); } catch (err) { void err; }
-      // No direct points awarded for attendance; handled by participation system
       return { ok: true, recordId: id };
     }
   },

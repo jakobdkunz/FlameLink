@@ -101,13 +101,17 @@ export default function MyAttendancePage() {
   );
   const currentUser = (isDemoMode ? currentDemoStudent : currentUserAuthed) as typeof currentUserAuthed;
   const demoArgs = isDemoMode ? { demoUserEmail } : {};
+  const currentUserRole = (currentUser as { role?: string } | null | undefined)?.role;
+  const effectiveStudentId = currentUserRole === 'STUDENT'
+    ? (currentUser?._id as Id<"users"> | undefined)
+    : undefined;
   const history = useQuery(
     api.functions.history.getStudentHistory,
-    currentUser?._id ? { studentId: currentUser._id as Id<"users">, offset, limit, ...demoArgs } : "skip"
+    effectiveStudentId ? { studentId: effectiveStudentId, offset, limit, ...demoArgs } : "skip"
   );
   const enrollments = useQuery(
     api.functions.enrollments.getByStudent,
-    currentUser?._id ? { studentId: currentUser._id as Id<"users">, ...demoArgs } : "skip"
+    effectiveStudentId ? { studentId: effectiveStudentId, ...demoArgs } : "skip"
   );
 
   // Column width calculations

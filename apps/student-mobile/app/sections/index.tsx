@@ -153,19 +153,6 @@ export default function SectionsScreen() {
                 Your instructors have not started any live activities yet...
               </Text>
             </View>
-          ) : interactive.kind === 'slideshow' ? (
-            <View style={{ gap: 8 }}>
-              <Text style={{ fontWeight: '600', textAlign: 'center' }}>Activities</Text>
-              {(interactive.showOnDevices ?? false) ? (
-                <Button onPress={() => router.push(`/slideshow/view/${interactive.sessionId}`)}>
-                  View Slides Live →
-                </Button>
-              ) : (
-                <Text style={{ textAlign: 'center', color: '#6B7280' }}>
-                  Viewing on your device is disabled.
-                </Text>
-              )}
-            </View>
           ) : interactive.kind === 'wordcloud' ? (
             <View style={{ gap: 8 }}>
               <Text style={{ fontWeight: '600', textAlign: 'center' }}>Word Cloud</Text>
@@ -442,5 +429,4 @@ function BibleMobileWidget({
     </>
   );
 }
-
 

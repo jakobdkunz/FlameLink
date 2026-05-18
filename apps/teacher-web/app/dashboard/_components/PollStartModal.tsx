@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Modal, Button, TextInput } from '@flamelink/ui';
-import { useMutation, useQuery } from 'convex/react';
+import { useMutation } from 'convex/react';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 
@@ -12,11 +12,8 @@ export default function PollStartModal({ open, onClose, sectionId, demoUserEmail
   const demoArgs = isDemoMode && demoUserEmail ? { demoUserEmail } : {};
   const [prompt, setPrompt] = useState('');
   const [options, setOptions] = useState<string[]>(['', '']);
-  const [countForCredit, setCountForCredit] = useState(false);
   const [working, setWorking] = useState(false);
   const startPollMutation = useMutation(api.functions.polls.startPoll);
-  const section = useQuery(api.functions.sections.get, sectionId ? { id: sectionId as Id<'sections'>, ...demoArgs } : 'skip') as any;
-  const participationEnabled = !!(section && (typeof section.participationCreditPointsPossible === 'number'));
   function setOptionAt(i: number, val: string) {
     setOptions((prev: string[]) => prev.map((v, idx) => (idx === i ? val : v)));
   }
@@ -58,14 +55,6 @@ export default function PollStartModal({ open, onClose, sectionId, demoUserEmail
               />
             </div>
           </div>
-          {participationEnabled && (
-            <div className="flex items-center justify-between">
-              <span>Count for Participation Credit</span>
-              <button onClick={() => setCountForCredit(v => !v)} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${countForCredit ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`} aria-pressed={countForCredit} aria-label="Toggle count for participation credit">
-                <span className={`inline-block h-5 w-5 transform rounded-full bg-white dark:bg-neutral-200 transition ${countForCredit ? 'translate-x-5' : 'translate-x-1'}`} />
-              </button>
-            </div>
-          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="ghost" onClick={onClose}>Cancel</Button>
             <Button disabled={working || !sectionId || !prompt.trim() || options.filter((o) => o.trim()).length < 2} onClick={async () => {
@@ -73,7 +62,7 @@ export default function PollStartModal({ open, onClose, sectionId, demoUserEmail
               try {
                 setWorking(true);
                 const opts = options.map((o) => o.trim()).filter(Boolean);
-                const sessionId = await (startPollMutation as unknown as (args: any) => Promise<unknown>)({ sectionId: sectionId as Id<'sections'>, prompt: prompt.trim(), options: opts, countForParticipationCredit: participationEnabled ? countForCredit : false, ...demoArgs });
+                const sessionId = await (startPollMutation as unknown as (args: any) => Promise<unknown>)({ sectionId: sectionId as Id<'sections'>, prompt: prompt.trim(), options: opts, ...demoArgs });
                 onClose();
                 const sessionIdStr = typeof sessionId === 'string' ? sessionId : String((sessionId as unknown as { _id?: string })._id ?? sessionId);
                 setTimeout(() => router.push(`/poll/live/${sessionIdStr}`), 120);
@@ -87,4 +76,3 @@ export default function PollStartModal({ open, onClose, sectionId, demoUserEmail
     </Modal>
   );
 }
-

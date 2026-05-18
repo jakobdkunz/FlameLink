@@ -7,17 +7,46 @@ export default defineSchema({
     firstName: v.string(),
     lastName: v.string(),
     role: v.union(v.literal("TEACHER"), v.literal("STUDENT")),
+    institutionKey: v.optional(v.string()),
     // External auth provider token identifier (e.g., WorkOS user ID)
     tokenIdentifier: v.optional(v.string()),
   })
     .index("by_email", ["email"])
+    .index("by_institution_email", ["institutionKey", "email"])
     .index("by_role", ["role"])
     .index("by_tokenIdentifier", ["tokenIdentifier"]),
+
+  identityLinks: defineTable({
+    userId: v.id("users"),
+    provider: v.union(v.literal("canvas"), v.literal("sso")),
+    institutionKey: v.string(),
+    issuer: v.string(),
+    subject: v.string(),
+    email: v.optional(v.string()),
+    emailVerified: v.optional(v.boolean()),
+    canvasDeploymentId: v.optional(v.string()),
+    canvasCourseId: v.optional(v.string()),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    lastSeenAt: v.optional(v.number()),
+  })
+    .index("by_user", ["userId"])
+    .index("by_provider_issuer_subject", ["provider", "issuer", "subject"])
+    .index("by_institution_email", ["institutionKey", "email"]),
 
   sections: defineTable({
     title: v.string(),
     gradient: v.optional(v.string()),
     teacherId: v.id("users"),
+    source: v.optional(v.union(v.literal("manual"), v.literal("canvas"))),
+    canvasIssuer: v.optional(v.string()),
+    canvasInstitutionKey: v.optional(v.string()),
+    canvasCourseId: v.optional(v.string()),
+    canvasCourseLabel: v.optional(v.string()),
+    canvasCourseCode: v.optional(v.string()),
+    canvasDeploymentId: v.optional(v.string()),
+    canvasContextMembershipsUrl: v.optional(v.string()),
+    canvasRosterSyncedAt: v.optional(v.number()),
     joinCode: v.optional(v.string()),
     // Optional permitted elective absences for the section
     permittedAbsences: v.optional(v.number()),
@@ -26,15 +55,22 @@ export default defineSchema({
     // If policy mode, capture the policy parameters used
     policyTimesPerWeek: v.optional(v.number()),
     policyDuration: v.optional(v.union(v.literal("semester"), v.literal("8week"))),
-    // Participation configuration
-    participationCountsAttendance: v.optional(v.boolean()),
-    // Back-compat: keep this optional field to allow deployment with existing data; not used anymore
-    attendanceCheckinPoints: v.optional(v.number()),
-    participationCreditPointsPossible: v.optional(v.number()),
   })
     .index("by_teacher", ["teacherId"])
+    .index("by_canvasCourseId", ["canvasCourseId"])
     .index("by_title", ["title"]) 
     .index("by_joinCode", ["joinCode"]),
+
+  sectionInstructors: defineTable({
+    sectionId: v.id("sections"),
+    instructorId: v.id("users"),
+    createdAt: v.number(),
+    removedAt: v.optional(v.number()),
+    source: v.optional(v.union(v.literal("manual"), v.literal("canvas"))),
+  })
+    .index("by_section", ["sectionId"])
+    .index("by_instructor", ["instructorId"])
+    .index("by_section_instructor", ["sectionId", "instructorId"]),
 
   enrollments: defineTable({
     sectionId: v.id("sections"),
@@ -100,11 +136,6 @@ export default defineSchema({
     createdAt: v.number(),
     closedAt: v.optional(v.number()),
     instructorLastSeenAt: v.optional(v.number()),
-    // Legacy field from earlier participation design; kept optional for back-compat
-    points: v.optional(v.number()),
-    // Whether this session should count toward Participation Credit
-    // Back-compat: make optional so older sessions without this field remain valid
-    countsForParticipation: v.optional(v.boolean()),
   })
     .index("by_section", ["sectionId"])
     .index("by_section_active", ["sectionId", "closedAt"]),
@@ -128,11 +159,6 @@ export default defineSchema({
     createdAt: v.number(),
     closedAt: v.optional(v.number()),
     instructorLastSeenAt: v.optional(v.number()),
-    // Legacy field from earlier participation design; kept optional for back-compat
-    points: v.optional(v.number()),
-    // Whether this session should count toward Participation Credit
-    // Back-compat: make optional so older sessions without this field remain valid
-    countsForParticipation: v.optional(v.boolean()),
   })
     .index("by_section", ["sectionId"])
     .index("by_section_active", ["sectionId", "closedAt"]),
@@ -146,47 +172,6 @@ export default defineSchema({
     .index("by_session", ["sessionId"])
     .index("by_student", ["studentId"])
     .index("by_session_student", ["sessionId", "studentId"]),
-
-  slideshowAssets: defineTable({
-    teacherId: v.id("users"),
-    title: v.string(),
-    filePath: v.string(),
-    mimeType: v.string(),
-    totalSlides: v.optional(v.number()),
-    createdAt: v.number(),
-  })
-    .index("by_teacher", ["teacherId"]),
-
-  slideshowSessions: defineTable({
-    sectionId: v.id("sections"),
-    assetId: v.id("slideshowAssets"),
-    currentSlide: v.number(),
-    showOnDevices: v.boolean(),
-    allowDownload: v.boolean(),
-    requireStay: v.boolean(),
-    preventJump: v.boolean(),
-    officeMode: v.boolean(),
-    createdAt: v.number(),
-    closedAt: v.optional(v.number()),
-    instructorLastSeenAt: v.optional(v.number()),
-  })
-    .index("by_section", ["sectionId"])
-    .index("by_asset", ["assetId"])
-    .index("by_section_active", ["sectionId", "closedAt"]),
-
-  slideshowSlides: defineTable({
-    sessionId: v.optional(v.id("slideshowSessions")),
-    assetId: v.optional(v.id("slideshowAssets")),
-    index: v.number(),
-    imageUrl: v.string(),
-    width: v.optional(v.number()),
-    height: v.optional(v.number()),
-    createdAt: v.number(),
-  })
-    .index("by_session", ["sessionId"])
-    .index("by_asset", ["assetId"])
-    .index("by_session_index", ["sessionId", "index"])
-    .index("by_asset_index", ["assetId", "index"]),
 
   // Simple rate limiter buckets per user + key
   rateLimits: defineTable({
@@ -214,31 +199,4 @@ export default defineSchema({
     .index("by_section", ["sectionId"])
     .index("by_section_active", ["sectionId", "closedAt"]),
 
-  // Gamification: Points opportunities (attendance day, poll session, word cloud session)
-  pointsOpportunities: defineTable({
-    sectionId: v.id("sections"),
-    // 'attendance' | 'poll' | 'wordcloud'
-    kind: v.union(v.literal("attendance"), v.literal("poll"), v.literal("wordcloud")),
-    // Store the target entity id as string to avoid schema unions
-    targetId: v.string(),
-    // Optional source date in ms, when applicable (e.g., class day date)
-    sourceDate: v.optional(v.number()),
-    points: v.number(),
-    createdAt: v.number(),
-    undone: v.boolean(),
-  })
-    .index("by_section", ["sectionId"]) 
-    .index("by_kind_target", ["kind", "targetId"]) 
-    .index("by_section_createdAt", ["sectionId", "createdAt"]),
-
-  // Gamification: Individual student awards for a given opportunity
-  pointsAssignments: defineTable({
-    opportunityId: v.id("pointsOpportunities"),
-    sectionId: v.id("sections"),
-    studentId: v.id("users"),
-    createdAt: v.number(),
-  })
-    .index("by_opportunity", ["opportunityId"]) 
-    .index("by_section_student", ["sectionId", "studentId"]) 
-    .index("by_student", ["studentId"]),
 });

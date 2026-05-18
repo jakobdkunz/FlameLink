@@ -184,12 +184,7 @@ export const resetDemoData = mutation({
     
     // Delete all child records first
     const tablesToClear = [
-      "pointsAssignments",
-      "pointsOpportunities",
       "biblePassageSessions",
-      "slideshowSlides",
-      "slideshowSessions",
-      "slideshowAssets",
       "pollAnswers",
       "pollSessions",
       "wordCloudAnswers",

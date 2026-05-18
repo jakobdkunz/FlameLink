@@ -49,18 +49,6 @@ export const getActiveInteractive = query({
       return all;
     })();
 
-    const slideshows = await (async () => {
-      const all: Array<{ _id: Id<"slideshowSessions">; sectionId: Id<"sections">; assetId: Id<"slideshowAssets">; showOnDevices: boolean; createdAt: number; instructorLastSeenAt?: number } & Record<string, unknown>> = [];
-      for (const sid of sectionIds) {
-        const row = await ctx.db
-          .query("slideshowSessions")
-          .withIndex("by_section_active", (q) => q.eq("sectionId", sid).eq("closedAt", undefined))
-          .first();
-        if (row) all.push(row as any);
-      }
-      return all;
-    })();
-
     const biblePassages = await (async () => {
       const all: Array<{ _id: Id<"biblePassageSessions">; sectionId: Id<"sections">; reference: string; translationId: string; translationName: string; text: string; createdAt: number; instructorLastSeenAt?: number } & Record<string, unknown>> = [];
       for (const sid of sectionIds) {
@@ -73,37 +61,14 @@ export const getActiveInteractive = query({
       return all;
     })();
 
-    type SessionTable = "wordCloudSessions" | "pollSessions" | "slideshowSessions" | "biblePassageSessions";
+    type SessionTable = "wordCloudSessions" | "pollSessions" | "biblePassageSessions";
     type AnySession = { _id: Id<SessionTable>; sectionId: Id<"sections">; createdAt: number; instructorLastSeenAt?: number } & Record<string, unknown>;
     const toLastSeen = (s: AnySession) => (s.instructorLastSeenAt ?? s.createdAt);
     const notStale = (s: AnySession) => (now - toLastSeen(s)) <= STALE_MS;
 
-    const candidates: Array<{ kind: 'wordcloud'|'poll'|'slideshow'|'bible'; session: AnySession }> = [];
+    const candidates: Array<{ kind: 'wordcloud'|'poll'|'bible'; session: AnySession }> = [];
     for (const wc of wordClouds) if (notStale(wc)) candidates.push({ kind: 'wordcloud', session: wc as AnySession });
     for (const p of polls) if (notStale(p)) candidates.push({ kind: 'poll', session: p as AnySession });
-    for (const ss of slideshows) {
-      if (!notStale(ss)) continue;
-      // Gate visibility until instructor opts to show and rendering is ready
-      if ((ss as any).showOnDevices !== true) continue;
-      // Determine readiness: if asset.totalSlides is known, require that many slides uploaded; otherwise require at least one slide
-      const asset = await ctx.db.get((ss as any).assetId as Id<'slideshowAssets'>);
-      const firstSlide = await ctx.db
-        .query('slideshowSlides')
-        .withIndex('by_session', (q) => q.eq('sessionId', ss._id as unknown as Id<'slideshowSessions'>))
-        .first();
-      if (!firstSlide) continue; // no slides yet
-      const totalSlides = (asset as any)?.totalSlides as number | undefined;
-      if (typeof totalSlides === 'number' && totalSlides > 0) {
-        // Check existence of the last expected slide via compound index instead of collecting all
-        const lastSlide = await ctx.db
-          .query('slideshowSlides')
-          .withIndex('by_session_index', (q) => q.eq('sessionId', ss._id as unknown as Id<'slideshowSessions'>).eq('index', totalSlides))
-          .first();
-        if (!lastSlide) continue;
-      }
-      candidates.push({ kind: 'slideshow', session: ss as AnySession });
-    }
-
     for (const bp of biblePassages) {
       if (!notStale(bp)) continue;
       candidates.push({ kind: 'bible', session: bp as AnySession });
@@ -161,15 +126,6 @@ export const getActiveInteractive = query({
         sectionId: pollSession.sectionId,
         hasSubmitted: Boolean(existingPoll),
       } as const;
-    }
-    if (top.kind === 'slideshow') {
-      return {
-        kind: 'slideshow' as const,
-        sessionId: top.session._id,
-        currentSlide: top.session.currentSlide,
-        showOnDevices: top.session.showOnDevices,
-        sectionId: top.session.sectionId,
-      };
     }
     // bible passage
     return {
