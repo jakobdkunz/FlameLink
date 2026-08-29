@@ -9,6 +9,7 @@ import { useMutation } from 'convex/react';
 import { HiOutlineUserGroup } from 'react-icons/hi2';
 import { useLtiClientSession } from '../../../_components/lti-convex-provider';
 import { StudentCanvasActivities } from './StudentCanvasActivities';
+import { StudentCanvasAttendanceHistory } from './StudentCanvasAttendanceHistory';
 
 type CheckInResult = {
   ok?: boolean;
@@ -43,13 +44,9 @@ function BlockedBanner({ blockedUntil, onUnblock }: { blockedUntil: number; onUn
 export function StudentCanvasCourse({
   courseId,
   studentName,
-  courseTitle,
-  activeGradient,
 }: {
   courseId: string;
   studentName: string;
-  courseTitle: string;
-  activeGradient?: string;
 }) {
   const input0Ref = useRef<HTMLInputElement>(null);
   const input1Ref = useRef<HTMLInputElement>(null);
@@ -151,7 +148,6 @@ export function StudentCanvasCourse({
   }
 
   const blocked = Boolean(blockedUntil && blockedUntil > Date.now());
-  const gradientClass = activeGradient || 'gradient-1';
 
   return (
     <div className="space-y-6">
@@ -198,32 +194,11 @@ export function StudentCanvasCourse({
         {(errorMessage || sessionError) && !blocked && (
           <div className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 dark:text-red-200 dark:bg-red-900/30 dark:border-red-800">{errorMessage || sessionError}</div>
         )}
-        <div className="flex items-center justify-center">
-          <button className="text-blue-500 dark:text-blue-400 font-medium hover:underline" onClick={() => { window.location.href = `/course/${encodeURIComponent(courseId)}/student/my-attendance`; }}>
-            My attendance →
-          </button>
-        </div>
       </Card>
 
       <StudentCanvasActivities />
 
-      <div className="flex items-center justify-between">
-        <div className="text-slate-600 dark:text-slate-300 text-sm">My courses</div>
-        <button className="text-blue-500 text-sm font-medium hover:underline">+ Enter Join Code</button>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-        <Card className="p-3 sm:p-4 flex flex-col overflow-hidden group">
-          <div className={`aspect-[3/2] rounded-lg ${gradientClass} mb-3 sm:mb-4 text-white relative overflow-hidden grid place-items-center`}>
-            <div className="absolute inset-0 bg-black/10"></div>
-            <div className="relative z-10 text-center">
-              <div className="font-bold text-lg leading-tight px-2">{courseTitle}</div>
-            </div>
-            <div className="absolute top-2 left-2 w-3 h-3 bg-white/20 rounded-full"></div>
-            <div className="absolute bottom-2 right-2 w-2 h-2 bg-white/30 rounded-full"></div>
-          </div>
-          <div className="font-medium mb-2 text-slate-700 dark:text-slate-200 truncate">{courseTitle}</div>
-        </Card>
-      </div>
+      <StudentCanvasAttendanceHistory />
     </div>
   );
 }

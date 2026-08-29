@@ -13,7 +13,7 @@ export default async function StudentCoursePage({
   params: { courseId: string };
 }) {
   const { courseId } = params;
-  const { session, snapshot } = await fetchCanvasCourseSnapshot(courseId);
+  const { session } = await fetchCanvasCourseSnapshot(courseId);
   if (!session || session.role !== 'student') {
     if (process.env.NODE_ENV !== 'production') {
       redirect(devPreviewHref(courseId));
@@ -21,14 +21,10 @@ export default async function StudentCoursePage({
     redirect(courseRootHref(courseId));
   }
 
-  const courseTitle = snapshot?.section.title || session.courseTitle || session.courseLabel || `Canvas course ${courseId}`;
-
   return (
     <StudentCanvasCourse
       courseId={courseId}
       studentName={session.name ?? 'student'}
-      courseTitle={courseTitle}
-      activeGradient={snapshot?.section.gradient}
     />
   );
 }

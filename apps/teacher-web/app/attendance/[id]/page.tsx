@@ -314,7 +314,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
                   <div className="mt-6 text-slate-600 dark:text-slate-300 text-base flex items-center justify-center gap-6">
                   <span className="inline-flex items-center gap-2">
                     <HiOutlineGlobeAlt className="h-6 w-6" />
-                    <span>Enter at&nbsp;<span className="font-medium">FlameLink.org</span></span>
+                    <span>Enter at&nbsp;<span className="font-medium">FlameLink.app</span></span>
                   </span>
                   <span className="inline-flex items-center gap-2"><HiOutlineDevicePhoneMobile className="h-6 w-6" /> or use the FlameLink app</span>
                 </div>

@@ -139,7 +139,7 @@ export function TeacherCanvasCourse({
                   </button>
                 </div>
               )}
-              <Button className="flex-1 truncate" onClick={startAttendance} disabled={starting}>
+              <Button className="flex-1 whitespace-nowrap sm:flex-[1.15]" onClick={startAttendance} disabled={starting}>
                 <span className="hidden sm:inline">Take Attendance</span>
                 <span className="sm:hidden">Attendance</span>
               </Button>
