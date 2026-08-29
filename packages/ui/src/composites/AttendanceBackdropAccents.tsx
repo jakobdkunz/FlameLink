@@ -67,22 +67,22 @@ export function AttendanceBackdropAccents() {
           margin-top: clamp(0.75rem, 2vh, 1rem);
         }
         .attendance-code-icon {
-          width: clamp(3rem, 9vw, 6rem);
-          height: clamp(3rem, 9vw, 6rem);
+          width: clamp(3rem, min(9vw, 12vh), 6rem);
+          height: clamp(3rem, min(9vw, 12vh), 6rem);
           margin-right: clamp(0.5rem, 3vw, 2rem);
         }
         .attendance-code-digits,
         .attendance-code-skeleton {
-          gap: clamp(0.4rem, 1.5vw, 1rem);
+          gap: clamp(0.4rem, min(1.5vw, 2vh), 1rem);
         }
         .attendance-code-digit,
         .attendance-code-skeleton > * {
-          width: clamp(2.55rem, 12vw, 5.5rem);
-          height: clamp(4rem, 16vw, 7.5rem);
+          width: clamp(2.55rem, min(12vw, 11vh), 5.5rem);
+          height: clamp(4rem, min(16vw, 15vh), 7.5rem);
           border-radius: clamp(0.75rem, 2vw, 1rem);
         }
         .attendance-code-digit {
-          font-size: clamp(2.5rem, 9vw, 5rem);
+          font-size: clamp(2.5rem, min(9vw, 10vh), 5rem);
         }
         .attendance-code-directions {
           margin-top: clamp(0.75rem, 2.5vh, 1.5rem);
@@ -162,45 +162,6 @@ export function AttendanceBackdropAccents() {
           }
           .attendance-actions > button {
             flex: 1 1 11rem;
-          }
-        }
-        @media (max-height: 760px) {
-          .attendance-stage {
-            min-height: calc(100vh - 7rem);
-            min-height: calc(100dvh - 7rem);
-          }
-          .attendance-layout {
-            gap: 0.625rem;
-          }
-          .attendance-code-region {
-            flex: 0 0 auto;
-          }
-          .attendance-code-panel {
-            padding-block: 0.875rem;
-          }
-          .attendance-state-notice {
-            padding-block: 0.625rem;
-          }
-          .attendance-code-icon {
-            width: 3.5rem;
-            height: 3.5rem;
-          }
-          .attendance-code-digit,
-          .attendance-code-skeleton > * {
-            width: clamp(2.75rem, 8vw, 3.75rem);
-            height: clamp(4rem, 12vh, 5rem);
-          }
-          .attendance-code-digit {
-            font-size: clamp(2.75rem, 9vh, 3.5rem);
-          }
-          .attendance-code-directions {
-            margin-top: 0.625rem;
-          }
-          .attendance-progress-panel {
-            padding-block: 0.75rem;
-          }
-          .attendance-progress-summary {
-            margin-bottom: 0.375rem;
           }
         }
         @media (prefers-reduced-motion: reduce) {
