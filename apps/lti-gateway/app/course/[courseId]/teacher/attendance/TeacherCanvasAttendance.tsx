@@ -228,7 +228,7 @@ export function TeacherCanvasAttendance({
               )}
               <div className="text-sm text-slate-500 dark:text-slate-400">students checked in</div>
             </div>
-            <div className="mb-1 h-5 w-full overflow-hidden rounded-full bg-slate-400/70 shadow-[inset_0_1px_3px_rgba(15,23,42,0.15)] dark:bg-slate-600/70">
+            <div className="attendance-progress-track mb-1 h-5 w-full overflow-hidden rounded-full bg-slate-400/70 shadow-[inset_0_1px_3px_rgba(15,23,42,0.15)] dark:bg-slate-600/70">
               <div
                 className="h-5 rounded-full bg-blue-500 transition-all duration-300 dark:bg-blue-400"
                 style={{ width: `${status?.progress ?? 0}%` }}

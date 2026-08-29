@@ -60,6 +60,18 @@ html, body {
   .min-h-dvh { min-height: 100dvh; }
 }
 
+@media (max-height: 650px) and (min-width: 700px) {
+  .lti-course-header-inner {
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .lti-course-main {
+    padding-top: 0.75rem;
+    padding-bottom: 0.75rem;
+  }
+}
+
 @layer utilities {
   .font-futuristic {
     font-family: var(--font-orbitron), monospace;

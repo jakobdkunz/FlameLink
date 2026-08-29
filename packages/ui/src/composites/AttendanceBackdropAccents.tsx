@@ -107,6 +107,29 @@ export function AttendanceBackdropAccents() {
         .attendance-progress-summary {
           margin-bottom: clamp(0.5rem, 1.5vh, 1rem);
         }
+        @media (max-height: 650px) and (min-width: 700px) {
+          .lti-course-chrome .attendance-stage {
+            min-height: calc(100vh - 5rem);
+            min-height: calc(100dvh - 5rem);
+          }
+          .attendance-code-panel {
+            max-width: 52rem;
+          }
+          .attendance-progress-panel {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            align-items: center;
+            column-gap: clamp(1rem, 3vw, 2rem);
+            padding-block: 0.75rem;
+          }
+          .attendance-progress-summary {
+            min-width: 9rem;
+            margin-bottom: 0;
+          }
+          .attendance-progress-track {
+            margin-bottom: 0;
+          }
+        }
         .attendance-actions {
           position: sticky;
           bottom: max(0.75rem, env(safe-area-inset-bottom));
