@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { Card, Badge, Button, Skeleton, Modal } from '@flamelink/ui';
 import { HiOutlineDocumentArrowDown } from 'react-icons/hi2';
-import { formatDateMDY } from '@flamelink/lib';
+import { formatDateMDY, getEasternDayBounds, getEasternStartOfDay } from '@flamelink/lib';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 import { useQuery, useMutation, useConvex } from 'convex/react';
@@ -72,11 +72,22 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   const [visibleStudentLimit, setVisibleStudentLimit] = useState(STUDENT_PAGE_SIZE);
   const [showAbsenceTotals, setShowAbsenceTotals] = useState(false);
   const [warmingAbsenceTotals, setWarmingAbsenceTotals] = useState(false);
+  const [absenceSummaryDayStart, setAbsenceSummaryDayStart] = useState(() => getEasternStartOfDay());
   const [initialized, setInitialized] = useState(false);
   const [hasCompleteUnfilteredRoster, setHasCompleteUnfilteredRoster] = useState(false);
   const [loadedStudentSearch, setLoadedStudentSearch] = useState('');
   const historyCacheRef = useRef<Map<string, { value: any; cachedAt: number }>>(new Map());
   const [historyCacheRevision, setHistoryCacheRevision] = useState(0);
+  useEffect(() => {
+    if (!showAbsenceTotals) return;
+    const now = Date.now();
+    const { nextStartMs } = getEasternDayBounds(now);
+    const timeout = window.setTimeout(() => {
+      setAbsenceSummaryDayStart(getEasternStartOfDay());
+      lastWarmedAbsenceTotalsKeyRef.current = '';
+    }, Math.max(1_000, nextStartMs - now + 1_000));
+    return () => window.clearTimeout(timeout);
+  }, [absenceSummaryDayStart, showAbsenceTotals]);
   useEffect(() => {
     const timeout = window.setTimeout(() => {
       setDebouncedStudentSearch(studentSearchInput.trim());
@@ -413,7 +424,12 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   const attendanceSummaryResult = useQuery(
     api.functions.history.getSectionAttendanceSummaries,
     showAbsenceTotals && authReady && params.id && sectionAccess?.status === "ok" && displayedStudentIds.length > 0
-      ? { sectionId, studentIds: displayedStudentIds, ...demoArgs }
+      ? {
+          sectionId,
+          studentIds: displayedStudentIds,
+          currentDayStart: absenceSummaryDayStart,
+          ...demoArgs,
+        }
       : "skip"
   ) as AttendanceSummaryResult | undefined;
   const absenceTotalsByStudent = useMemo(() => {
@@ -555,20 +571,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
     // Only show manual indicators if the status is actually different from original
     const showManualIndicators = isManual && status !== originalStatus;
     
-    // Disable selecting BLANK for previous days using Eastern Time boundary
-    const now = new Date();
-    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' });
-    const partsNow = fmt.formatToParts(now);
-    const y = Number(partsNow.find(p => p.type === 'year')!.value);
-    const m = Number(partsNow.find(p => p.type === 'month')!.value);
-    const d = Number(partsNow.find(p => p.type === 'day')!.value);
-    const guessUtc = Date.UTC(y, m - 1, d, 5, 0, 0, 0);
-    const hms = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(guessUtc);
-    const hh = Number(hms.find(p => p.type === 'hour')!.value);
-    const mm = Number(hms.find(p => p.type === 'minute')!.value);
-    const ss = Number(hms.find(p => p.type === 'second')!.value);
-    const startOfTodayEt = guessUtc - (((hh * 60 + mm) * 60 + ss) * 1000);
-    const isPastDay = new Date(date).getTime() < startOfTodayEt;
+    const isPastDay = new Date(date).getTime() < getEasternStartOfDay();
 
     const statusOptions: { value: Status; label: string; disabled?: boolean }[] = [
       { value: 'PRESENT', label: 'P' },
@@ -777,6 +780,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
                     if (showAbsenceTotals) {
                       setShowAbsenceTotals(false);
                     } else {
+                      setAbsenceSummaryDayStart(getEasternStartOfDay());
                       setShowAbsenceTotals(true);
                       void warmVisibleAbsenceTotals();
                     }

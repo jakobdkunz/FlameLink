@@ -6,6 +6,7 @@ import {
   rebuildAttendanceCountersForClassDay,
   refreshActiveEnrollmentCount,
 } from "./_attendanceAggregates";
+import { advanceAttendanceSummaryRevision } from "./_attendanceSummaries";
 import { getEasternDayBounds } from "./_tz";
 
 export const ATTENDANCE_CODE_LENGTH = 4;
@@ -181,9 +182,15 @@ export async function startOrRotateAttendanceForSection(
   await refreshActiveEnrollmentCount(ctx, args.sectionId);
 
   const attendanceCode = await allocateAttendanceCode(ctx, now);
-  const attendanceCodeExpiresAt = now + (args.expiresInMs ?? DEFAULT_CODE_EXPIRY_MS);
+  const requestedExpiry = now + (args.expiresInMs ?? DEFAULT_CODE_EXPIRY_MS);
+  const attendanceCodeExpiresAt = args.date === undefined
+    ? Math.min(requestedExpiry, nextStartMs)
+    : requestedExpiry;
 
   if (existingClassDay) {
+    if (existingClassDay.hasActivity !== true) {
+      await advanceAttendanceSummaryRevision(ctx, args.sectionId);
+    }
     await ctx.db.patch(existingClassDay._id, {
       attendanceCode,
       attendanceCodeExpiresAt,
@@ -206,6 +213,7 @@ export async function startOrRotateAttendanceForSection(
     return classDay;
   }
 
+  await advanceAttendanceSummaryRevision(ctx, args.sectionId);
   const classDayId = await ctx.db.insert("classDays", {
     sectionId: args.sectionId,
     date: startMs,
@@ -252,14 +260,18 @@ export async function createOrRotateClassDayWithCode(
       .first();
 
   const now = Date.now();
+  const nextHasActivity = Boolean(args.attendanceCodeExpiresAt && args.attendanceCodeExpiresAt > now);
   await archiveActiveAttendanceCodesForSection(ctx, args.sectionId, now);
   await refreshActiveEnrollmentCount(ctx, args.sectionId);
 
   if (existing) {
+    if (existing.hasActivity !== true && nextHasActivity) {
+      await advanceAttendanceSummaryRevision(ctx, args.sectionId);
+    }
     await ctx.db.patch(existing._id, {
       attendanceCode: code,
       attendanceCodeExpiresAt: args.attendanceCodeExpiresAt,
-      hasActivity: Boolean(args.attendanceCodeExpiresAt && args.attendanceCodeExpiresAt > now) || existing.hasActivity,
+      hasActivity: nextHasActivity || existing.hasActivity,
     });
     await rebuildAttendanceCountersForClassDay(ctx, existing._id);
     if (args.attendanceCodeExpiresAt && args.attendanceCodeExpiresAt > now) {
@@ -274,12 +286,15 @@ export async function createOrRotateClassDayWithCode(
     return existing._id;
   }
 
+  if (nextHasActivity) {
+    await advanceAttendanceSummaryRevision(ctx, args.sectionId);
+  }
   const classDayId = await ctx.db.insert("classDays", {
     sectionId: args.sectionId,
     date: startMs,
     attendanceCode: code,
     attendanceCodeExpiresAt: args.attendanceCodeExpiresAt,
-    hasActivity: Boolean(args.attendanceCodeExpiresAt && args.attendanceCodeExpiresAt > now),
+    hasActivity: nextHasActivity,
     attendanceCountersInitialized: true,
   });
   if (args.attendanceCodeExpiresAt && args.attendanceCodeExpiresAt > now) {
@@ -505,7 +520,10 @@ export async function checkInStudentWithAttendanceCode(
 
   if (existingRecord) {
     await ensureAttendanceCountersInitialized(ctx, resolved.target.classDayId);
-    await ctx.db.patch(existingRecord._id, { status: "PRESENT" });
+    await ctx.db.patch(existingRecord._id, {
+      sectionId: resolved.target.sectionId,
+      status: "PRESENT",
+    });
     await adjustAttendanceCheckedInCounter(ctx, resolved.target.classDayId, args.studentId, 1);
     if (bucket && (bucket.count > 0 || bucket.blockedUntil !== undefined)) {
       await ctx.db.patch(bucket._id, { count: 0, windowStart: now, blockedUntil: undefined });
@@ -515,6 +533,7 @@ export async function checkInStudentWithAttendanceCode(
 
   await ensureAttendanceCountersInitialized(ctx, resolved.target.classDayId);
   const recordId = await ctx.db.insert("attendanceRecords", {
+    sectionId: resolved.target.sectionId,
     classDayId: resolved.target.classDayId,
     studentId: args.studentId,
     status: "PRESENT",

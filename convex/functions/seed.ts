@@ -1,4 +1,4 @@
-import { mutation, type MutationCtx } from "../_generated/server";
+import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 
 // ============================================================================
@@ -376,6 +376,7 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
         if (status === "PRESENT" && !isManualChange) {
           // Student checked in via code
           await ctx.db.insert("attendanceRecords", {
+            sectionId: section.id,
             classDayId,
             studentId: studentIds[studentIdx],
             status: "PRESENT",
@@ -383,6 +384,7 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
         } else if (status === "EXCUSED" || isManualChange) {
           // Manual status change by teacher
           await ctx.db.insert("manualStatusChanges", {
+            sectionId: section.id,
             classDayId,
             studentId: studentIds[studentIdx],
             teacherId: section.teacherId,
@@ -394,6 +396,7 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
           if (Math.sin(seed * 5555) > 0.5) {
             // Explicitly marked absent
             await ctx.db.insert("manualStatusChanges", {
+              sectionId: section.id,
               classDayId,
               studentId: studentIds[studentIdx],
               teacherId: section.teacherId,
@@ -420,9 +423,12 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
   };
 }
 
-export const seedDemoData = mutation({
+export const seedDemoData = internalMutation({
   args: {},
   handler: async (ctx) => {
+    if (process.env.DEMO_MODE !== "true" && process.env.ALLOW_DEV_UTILITIES !== "true") {
+      throw new Error("Demo seeding is disabled");
+    }
     return await seedDemoDataHandler(ctx);
   },
 });

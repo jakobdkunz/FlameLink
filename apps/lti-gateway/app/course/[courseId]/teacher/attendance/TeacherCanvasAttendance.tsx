@@ -19,15 +19,6 @@ type AttendanceStatus = {
   codeExpired: boolean;
 };
 
-function isAttendanceStatus(value: AttendanceStatus | { error?: string }): value is AttendanceStatus {
-  return (
-    'hasActiveAttendance' in value &&
-    'totalStudents' in value &&
-    'checkedIn' in value &&
-    'progress' in value
-  );
-}
-
 export function TeacherCanvasAttendance({
   courseId,
   courseTitle,

@@ -81,17 +81,6 @@ export async function POST(request: Request) {
       idToken,
     });
 
-    if (role === 'teacher') {
-      try {
-        await syncCanvasRosterFromLaunch({
-          sectionId: provisioning.sectionId as Id<'sections'>,
-          contextMembershipsUrl: nrps?.context_memberships_url,
-        });
-      } catch (error) {
-        console.warn('Canvas NRPS sync failed', error);
-      }
-    }
-
     const sessionToken = createGatewaySessionToken(
       {
         sub: claims.sub,
@@ -109,6 +98,18 @@ export async function POST(request: Request) {
       },
       sessionSecret
     );
+
+    if (role === 'teacher') {
+      try {
+        await syncCanvasRosterFromLaunch({
+          sectionId: provisioning.sectionId as Id<'sections'>,
+          contextMembershipsUrl: nrps?.context_memberships_url,
+          canvasSessionToken: sessionToken,
+        });
+      } catch (error) {
+        console.warn('Canvas NRPS sync failed', error);
+      }
+    }
 
     const redirect = NextResponse.redirect(new URL(courseShellHref({ courseId: context.courseId, role }), request.url));
     const secureCookie = cookieSecureFlag();

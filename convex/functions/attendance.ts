@@ -5,11 +5,7 @@ import { getEasternDayBounds, getEasternStartOfDay } from "./_tz";
 import type { Id } from "../_generated/dataModel";
 import { requireCurrentUser, requireTeacherOwnsSection } from "./_auth";
 import { getActiveEnrollmentCount, getCheckedInCountForClassDay } from "./_attendanceAggregates";
-import {
-  finalizeEndedClassDayAbsenceTotalsBatch,
-  getFinalizedNonAbsentStateForStudentClassDay,
-  syncFinalizedAttendanceTotalForStudentClassDay,
-} from "./_attendanceTotals";
+import { advanceAttendanceSummaryRevision, invalidateAttendanceSummary } from "./_attendanceSummaries";
 import {
   checkInStudentWithAttendanceCode,
   createOrRotateClassDayWithCode,
@@ -28,18 +24,21 @@ async function requireTeacherOwnershipForClassDay(ctx: QueryCtx | MutationCtx, c
 export const getClassDay = query({
   args: { 
     sectionId: v.id("sections"),
-    date: v.number() // Unix timestamp for start of day
+    date: v.number(), // Unix timestamp for start of day
+    demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const startOfDay = args.date;
-    const endOfDay = startOfDay + 24 * 60 * 60 * 1000; // Next day
+    const user = await requireCurrentUser(ctx, args.demoUserEmail);
+    if (user.role !== "TEACHER") throw new Error("Forbidden");
+    await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
+    const { startMs, nextStartMs } = getEasternDayBounds(args.date);
     
     return await ctx.db
       .query("classDays")
       .withIndex("by_section_date", (q) => 
         q.eq("sectionId", args.sectionId)
-         .gte("date", startOfDay)
-         .lt("date", endOfDay)
+         .gte("date", startMs)
+         .lt("date", nextStartMs)
       )
       .first();
   },
@@ -51,8 +50,12 @@ export const createClassDay = mutation({
     date: v.number(),
     attendanceCode: v.string(),
     attendanceCodeExpiresAt: v.optional(v.number()),
+    demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx, args.demoUserEmail);
+    if (user.role !== "TEACHER") throw new Error("Forbidden");
+    await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
     return await createOrRotateClassDayWithCode(ctx, args);
   },
 });
@@ -153,12 +156,17 @@ export const updateManualStatus = mutation({
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
-    await requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id);
-    const beforeTotalState = await getFinalizedNonAbsentStateForStudentClassDay(
-      ctx,
-      args.classDayId,
-      args.studentId
-    );
+    const classDay = await requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id);
+    const enrollment = await ctx.db
+      .query("enrollments")
+      .withIndex("by_section_student", (q) =>
+        q.eq("sectionId", classDay.sectionId).eq("studentId", args.studentId),
+      )
+      .first();
+    if (!enrollment) throw new Error("Student is not enrolled in this section");
+    if (args.status !== "BLANK" && classDay.hasActivity !== true) {
+      await advanceAttendanceSummaryRevision(ctx, classDay.sectionId);
+    }
     // Setting BLANK should never create a manual change; treat as "revert"
     if (args.status === "BLANK") {
       const originalRecord = await ctx.db
@@ -172,8 +180,6 @@ export const updateManualStatus = mutation({
         throw new Error("Cannot change to BLANK once a non-blank status is recorded");
       }
       // Do not allow reverting to BLANK for previous days (only same-day allowed)
-      const classDay = await ctx.db.get(args.classDayId);
-      if (!classDay) throw new Error("Not found");
       const startOfToday = getEasternStartOfDay();
       if ((classDay.date as number) < startOfToday) {
         throw new Error("Cannot change to BLANK after the day has passed");
@@ -187,11 +193,7 @@ export const updateManualStatus = mutation({
         .first();
       if (existing) {
         await ctx.db.delete(existing._id);
-        await syncFinalizedAttendanceTotalForStudentClassDay(ctx, {
-          classDayId: args.classDayId,
-          studentId: args.studentId,
-          before: beforeTotalState,
-        });
+        await invalidateAttendanceSummary(ctx, classDay.sectionId, args.studentId);
         return existing._id;
       }
       return null;
@@ -208,34 +210,26 @@ export const updateManualStatus = mutation({
     if (existingManualChange) {
       // Update existing manual change
       await ctx.db.patch(existingManualChange._id, {
+        sectionId: classDay.sectionId,
         status: args.status,
         teacherId: user._id,
         createdAt: Date.now(),
       });
-      // Mark class day as active for any non-BLANK manual change
-      try { await ctx.db.patch(args.classDayId, { hasActivity: true }); } catch (err) { void err; }
-      await syncFinalizedAttendanceTotalForStudentClassDay(ctx, {
-        classDayId: args.classDayId,
-        studentId: args.studentId,
-        before: beforeTotalState,
-      });
+      await ctx.db.patch(args.classDayId, { hasActivity: true });
+      await invalidateAttendanceSummary(ctx, classDay.sectionId, args.studentId);
       return existingManualChange._id;
     } else {
       // Create new manual change
       const insertedId = await ctx.db.insert("manualStatusChanges", {
+        sectionId: classDay.sectionId,
         classDayId: args.classDayId,
         studentId: args.studentId,
         status: args.status,
         teacherId: user._id,
         createdAt: Date.now(),
       });
-      // Mark class day as active for any non-BLANK manual change
-      try { await ctx.db.patch(args.classDayId, { hasActivity: true }); } catch (err) { void err; }
-      await syncFinalizedAttendanceTotalForStudentClassDay(ctx, {
-        classDayId: args.classDayId,
-        studentId: args.studentId,
-        before: beforeTotalState,
-      });
+      await ctx.db.patch(args.classDayId, { hasActivity: true });
+      await invalidateAttendanceSummary(ctx, classDay.sectionId, args.studentId);
       return insertedId;
     }
   },
@@ -293,6 +287,9 @@ export const startAttendanceForDate = mutation({
 export const resetCheckinRateLimit = mutation({
   args: { demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    if (process.env.ALLOW_DEV_UTILITIES !== "true") {
+      throw new Error("Development utilities are disabled");
+    }
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "STUDENT") throw new ConvexError("Only students can reset this rate limit.");
     const key = "checkin:any";
@@ -314,19 +311,6 @@ export const pruneExpiredAttendanceCodeLookups = internalMutation({
   },
   handler: async (ctx, args) => {
     return await pruneExpiredAttendanceCodes(ctx, args.now ?? Date.now());
-  },
-});
-
-export const finalizeEndedClassDayAbsenceTotals = internalMutation({
-  args: {
-    now: v.optional(v.number()),
-    limit: v.optional(v.number()),
-  },
-  handler: async (ctx, args) => {
-    return await finalizeEndedClassDayAbsenceTotalsBatch(ctx, {
-      now: args.now,
-      limit: args.limit,
-    });
   },
 });
 

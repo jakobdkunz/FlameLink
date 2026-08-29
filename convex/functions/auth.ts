@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
+import type { MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { DEMO_STUDENTS, DEMO_INSTRUCTORS, seedDemoDataHandler } from "./seed";
 import {
@@ -17,6 +18,17 @@ const VALID_DEMO_EMAILS: Set<string> = new Set([
   ...DEMO_INSTRUCTORS.map(i => i.email),
 ]);
 
+async function requireMatchingIdentityEmail(ctx: MutationCtx, requestedEmail: string) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (!identity) throw new Error("Unauthenticated");
+  const identityEmail = normalizeEmail(identity.email);
+  const cleanEmail = normalizeEmail(requestedEmail);
+  if (!identityEmail || !cleanEmail || identityEmail !== cleanEmail) {
+    throw new Error("Forbidden");
+  }
+  return cleanEmail;
+}
+
 export const authenticateTeacher = mutation({
   args: {
     email: v.string(),
@@ -24,17 +36,14 @@ export const authenticateTeacher = mutation({
     lastName: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    const cleanEmail = args.email.trim().toLowerCase();
-    if (!cleanEmail) {
-      throw new Error("Email required");
-    }
+    const cleanEmail = await requireMatchingIdentityEmail(ctx, args.email);
 
     // Try to find existing teacher
     let teacher = await ctx.db
       .query("users")
       .withIndex("by_email", (q) => q.eq("email", cleanEmail))
-      .filter((q) => q.eq(q.field("role"), "TEACHER"))
       .first();
+    if (teacher?.role !== "TEACHER") teacher = null;
 
     if (teacher) {
       return { teacher };
@@ -70,18 +79,14 @@ export const authenticateStudent = mutation({
     email: v.string(),
   },
   handler: async (ctx, args) => {
-    const cleanEmail = args.email.trim().toLowerCase();
-    if (!cleanEmail) {
-      throw new Error("Email required");
-    }
+    const cleanEmail = await requireMatchingIdentityEmail(ctx, args.email);
 
     const student = await ctx.db
       .query("users")
       .withIndex("by_email", (q) => q.eq("email", cleanEmail))
-      .filter((q) => q.eq(q.field("role"), "STUDENT"))
       .first();
 
-    if (!student) {
+    if (!student || student.role !== "STUDENT") {
       throw new Error("No student found with this email. Please ask your instructor to add you to a section.");
     }
 
@@ -92,7 +97,32 @@ export const authenticateStudent = mutation({
 export const getUser = query({
   args: { id: v.id("users") },
   handler: async (ctx, args) => {
-    return await ctx.db.get(args.id);
+    const requestedUser = await ctx.db.get(args.id);
+    if (!requestedUser) return null;
+    if (process.env.DEMO_MODE === "true" && VALID_DEMO_EMAILS.has(requestedUser.email)) {
+      return requestedUser;
+    }
+
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) throw new Error("Unauthenticated");
+    const sso = resolveSsoIdentityParts(identity);
+    if (sso.subject) {
+      const linked = await getUserByIdentityLink(ctx, "sso", sso.issuer, sso.subject);
+      if (linked?.user._id === requestedUser._id) return requestedUser;
+    }
+    const identityEmail = normalizeEmail(identity.email);
+    if (identityEmail) {
+      const userByEmail = await findUserByInstitutionEmail(
+        ctx,
+        sso.institutionKey,
+        identityEmail,
+      );
+      if (userByEmail?._id === requestedUser._id) return requestedUser;
+    }
+    if (identity.tokenIdentifier && identity.tokenIdentifier === requestedUser.tokenIdentifier) {
+      return requestedUser;
+    }
+    throw new Error("Forbidden");
   },
 });
 
@@ -267,8 +297,14 @@ export const upsertCurrentUser = mutation({
     // Get tokenIdentifier for WorkOS/custom auth providers
     const tokenIdentifier = identity.tokenIdentifier;
     
-    // Email: prefer JWT claim, fall back to passed argument
-    const email = normalizeEmail(identity.email ?? args.email);
+    // A browser-provided email may create a new account, but only a signed
+    // identity email may claim an existing account by email address.
+    const identityEmail = normalizeEmail(identity.email);
+    const requestedEmail = normalizeEmail(args.email);
+    if (identityEmail && requestedEmail && identityEmail !== requestedEmail) {
+      throw new Error("Email does not match authenticated identity");
+    }
+    const email = identityEmail ?? requestedEmail;
     const subject = sso.subject || tokenIdentifier || email;
     if (!email && !subject) return null as unknown as Id<'users'>;
 
@@ -276,13 +312,13 @@ export const upsertCurrentUser = mutation({
       ? (await getUserByIdentityLink(ctx, "sso", sso.issuer, subject))?.user ?? null
       : null;
     
-    if (!existing && email) {
-      existing = await findUserByInstitutionEmail(ctx, sso.institutionKey, email);
-    }
-
     if (!existing && tokenIdentifier) {
       existing = await ctx.db.query("users").withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", tokenIdentifier)).first();
-      if (existing && email) assertIdentityEmailMatchesUser(existing, email);
+      if (existing && identityEmail) assertIdentityEmailMatchesUser(existing, identityEmail);
+    }
+
+    if (!existing && identityEmail) {
+      existing = await findUserByInstitutionEmail(ctx, sso.institutionKey, identityEmail);
     }
 
     if (existing) {

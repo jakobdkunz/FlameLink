@@ -10,11 +10,4 @@ crons.interval(
   {}
 );
 
-crons.interval(
-  "finalize ended class day absence totals",
-  { hours: 1 },
-  internal.functions.attendance.finalizeEndedClassDayAbsenceTotals,
-  { limit: 50 }
-);
-
 export default crons;

@@ -1,43 +1,16 @@
 import { v } from "convex/values";
 import { query, mutation } from "../_generated/server";
 import type { Id, Doc } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
 import { requireStudent, requireTeacher, requireTeacherOwnsSection } from "./_auth";
 import { getEasternDayBounds } from "./_tz";
 import {
+  computeAbsenceTotalsForStudents,
+  getActiveClassDaysForSection,
   getAttendanceSummaryRows,
+  resolveAttendanceCell,
   warmAttendanceSummaryRows,
 } from "./_attendanceSummaries";
 import { getHistoryRosterIndex, getHistoryRosterPage } from "./_historyRoster";
-
-async function getActiveClassDaysForSection(
-  ctx: QueryCtx,
-  sectionId: Id<"sections">
-): Promise<Doc<"classDays">[]> {
-  const classDays = await ctx.db
-    .query("classDays")
-    .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
-    .collect();
-
-  const active = await Promise.all(
-    classDays.map(async (classDay) => {
-      if (classDay.hasActivity === true) return classDay as Doc<"classDays">;
-      const [attendance, manual] = await Promise.all([
-        ctx.db
-          .query("attendanceRecords")
-          .withIndex("by_classDay", (q) => q.eq("classDayId", classDay._id))
-          .first(),
-        ctx.db
-          .query("manualStatusChanges")
-          .withIndex("by_classDay", (q) => q.eq("classDayId", classDay._id))
-          .first(),
-      ]);
-      return attendance || manual ? (classDay as Doc<"classDays">) : null;
-    })
-  );
-
-  return active.filter((d): d is Doc<"classDays"> => Boolean(d));
-}
 
 export const getSectionHistory = query({
   args: {
@@ -118,12 +91,12 @@ export const getSectionHistory = query({
     );
     
     // Create lookup maps
-    const attendanceMap = new Map();
+    const attendanceMap = new Map<string, Doc<"attendanceRecords">>();
     attendanceRecords.forEach(ar => {
       attendanceMap.set(`${ar.classDayId}-${ar.studentId}`, ar);
     });
     
-    const manualChangeMap = new Map();
+    const manualChangeMap = new Map<string, Doc<"manualStatusChanges">>();
     manualChanges.forEach(mc => {
       manualChangeMap.set(`${mc.classDayId}-${mc.studentId}`, mc);
     });
@@ -134,31 +107,21 @@ export const getSectionHistory = query({
         const attendanceRecord = attendanceMap.get(`${classDay._id}-${student._id}`);
         const manualChange = manualChangeMap.get(`${classDay._id}-${student._id}`);
         
-        const originalStatus = attendanceRecord?.status || "BLANK";
-        // Treat manual changes with BLANK as no-op (legacy rows shouldn't block fallback)
-        const hasManual = !!manualChange && manualChange.status !== "BLANK";
-        let effectiveStatus = hasManual ? manualChange!.status : originalStatus;
-
-        // Fallback: after end-of-day, if no effective manual override and record is missing/BLANK:
-        // - If enrolled by that day: ABSENT
-        // - If not enrolled by that day: NOT_JOINED (aka Not Enrolled)
-        if (!hasManual && (!attendanceRecord || attendanceRecord.status === "BLANK")) {
-          const { nextStartMs } = getEasternDayBounds(classDay.date as number);
-          const endOfDay = nextStartMs;
-          const enroll = enrollmentByStudent.get(student._id);
-          const wasEnrolledByDay = !!enroll && enroll.createdAt <= endOfDay && (!enroll.removedAt || enroll.removedAt > endOfDay);
-          if (now >= endOfDay) {
-            effectiveStatus = wasEnrolledByDay ? "ABSENT" : "NOT_JOINED";
-          }
-        }
+        const resolved = resolveAttendanceCell({
+          classDay,
+          enrollment: enrollmentByStudent.get(student._id) ?? null,
+          attendance: attendanceRecord ?? null,
+          manual: manualChange ?? null,
+          now,
+        });
         
         return {
           classDayId: classDay._id,
           studentId: student._id,
-          status: effectiveStatus,
-          isManual: hasManual,
-          originalStatus,
-          manualChange: hasManual ? {
+          status: resolved.status,
+          isManual: resolved.isManual,
+          originalStatus: resolved.originalStatus,
+          manualChange: resolved.isManual ? {
             status: manualChange!.status,
             teacherName: teacherNameById.get(manualChange!.teacherId) || "Instructor",
             createdAt: manualChange!.createdAt,
@@ -212,6 +175,7 @@ export const getSectionAttendanceSummaries = query({
   args: {
     sectionId: v.id("sections"),
     studentIds: v.array(v.id("users")),
+    currentDayStart: v.number(),
     demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -220,7 +184,8 @@ export const getSectionAttendanceSummaries = query({
     const rows = await getAttendanceSummaryRows(
       ctx,
       args.sectionId as Id<"sections">,
-      args.studentIds as Id<"users">[]
+      args.studentIds as Id<"users">[],
+      args.currentDayStart,
     );
     return {
       summaries: rows.map((row) => ({
@@ -312,20 +277,30 @@ export const getStudentHistory = query({
 
     // Get attendance records for this student on the selected class days
     const attendanceRecords = pageClassDayIds.length > 0
-      ? await ctx.db
-          .query("attendanceRecords")
-          .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
-          .filter((q) => q.or(...pageClassDayIds.map((id) => q.eq(q.field("classDayId"), id))))
-          .collect()
+      ? (await Promise.all(
+          pageClassDayIds.map((classDayId) =>
+            ctx.db
+              .query("attendanceRecords")
+              .withIndex("by_classDay_student", (q) =>
+                q.eq("classDayId", classDayId).eq("studentId", args.studentId),
+              )
+              .first(),
+          ),
+        )).filter((record): record is Doc<"attendanceRecords"> => Boolean(record))
       : [];
 
     // Get manual status changes for this student on the selected class days
     const manualChanges = pageClassDayIds.length > 0
-      ? await ctx.db
-          .query("manualStatusChanges")
-          .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
-          .filter((q) => q.or(...pageClassDayIds.map((id) => q.eq(q.field("classDayId"), id))))
-          .collect()
+      ? (await Promise.all(
+          pageClassDayIds.map((classDayId) =>
+            ctx.db
+              .query("manualStatusChanges")
+              .withIndex("by_classDay_student", (q) =>
+                q.eq("classDayId", classDayId).eq("studentId", args.studentId),
+              )
+              .first(),
+          ),
+        )).filter((change): change is Doc<"manualStatusChanges"> => Boolean(change))
       : [];
 
     // Resolve instructor names for manual changes
@@ -368,25 +343,19 @@ export const getStudentHistory = query({
           const attendanceRecord = attendanceByClassDay.get(classDay._id as Id<'classDays'>);
           const manualChange = manualByClassDay.get(classDay._id as Id<'classDays'>);
 
-          const originalStatus = attendanceRecord?.status || "BLANK";
-          // Treat manual BLANK as no-op so fallback can apply
-          const hasManual = !!manualChange && manualChange.status !== "BLANK";
-          let effectiveStatus = hasManual ? manualChange!.status : originalStatus;
-          if (!hasManual && (!attendanceRecord || attendanceRecord.status === "BLANK")) {
-            const { nextStartMs } = getEasternDayBounds(classDay.date as number);
-            const endOfDay = nextStartMs;
-            const enroll = enrollmentBySection.get(section._id);
-            const wasEnrolledByDay = !!enroll && enroll.createdAt <= endOfDay && (!enroll.removedAt || enroll.removedAt > endOfDay);
-            if (now >= endOfDay) {
-              effectiveStatus = wasEnrolledByDay ? "ABSENT" : "NOT_JOINED";
-            }
-          }
+          const resolved = resolveAttendanceCell({
+            classDay,
+            enrollment: enrollmentBySection.get(section._id) ?? null,
+            attendance: attendanceRecord ?? null,
+            manual: manualChange ?? null,
+            now,
+          });
 
           byDate[isoDate] = {
-            status: effectiveStatus,
-            originalStatus,
-            isManual: hasManual,
-            manualChange: hasManual
+            status: resolved.status,
+            originalStatus: resolved.originalStatus,
+            isManual: resolved.isManual,
+            manualChange: resolved.isManual
               ? {
                   status: manualChange!.status,
                   teacherName: teacherNameById.get(manualChange!.teacherId) || "Instructor",
@@ -400,40 +369,18 @@ export const getStudentHistory = query({
       })
       .filter(Boolean);
 
-    // Compute total absences per section across ALL active days (not just paged window)
-    const allRawDaysBySection = new Map<Id<'sections'>, Doc<'classDays'>[]>();
-    for (const id of sectionIds) {
-      const days = await getActiveClassDaysForSection(ctx, id as Id<"sections">);
-      allRawDaysBySection.set(id, days);
-    }
-    let totalAbsencesBySection = new Map<Id<'sections'>, number>();
-    for (const section of sections) {
-      if (!section) continue;
-      const allDays = allRawDaysBySection.get(section._id as Id<'sections'>) || [];
-      let count = 0;
-      for (const cd of allDays) {
-        const ar = await ctx.db
-          .query("attendanceRecords")
-          .withIndex("by_classDay_student", (q) => q.eq("classDayId", cd._id).eq("studentId", args.studentId))
-          .first();
-        const mc = await ctx.db
-          .query("manualStatusChanges")
-          .withIndex("by_classDay_student", (q) => q.eq("classDayId", cd._id).eq("studentId", args.studentId))
-          .first();
-        const original = ar?.status || "BLANK";
-        const hasManual = !!mc && mc.status !== "BLANK";
-        let effective = hasManual ? mc!.status : original;
-        if (!hasManual && (!ar || ar.status === "BLANK")) {
-          const { nextStartMs } = getEasternDayBounds(cd.date as number);
-          const endOfDay = nextStartMs;
-          const enroll = activeEnrollments.find(e => e.sectionId === section._id);
-          const wasEnrolledByDay = !!enroll && enroll.createdAt <= endOfDay && (!enroll.removedAt || enroll.removedAt > endOfDay);
-          if (now >= endOfDay) effective = wasEnrolledByDay ? "ABSENT" : "NOT_JOINED";
-        }
-        if (effective === "ABSENT") count++;
-      }
-      totalAbsencesBySection.set(section._id as Id<'sections'>, count);
-    }
+    const totalAbsenceEntries = await Promise.all(
+      sectionIds.map(async (sectionId) => {
+        const totals = await computeAbsenceTotalsForStudents(
+          ctx,
+          sectionId as Id<"sections">,
+          [args.studentId],
+          now,
+        );
+        return [sectionId, totals.get(String(args.studentId)) ?? 0] as const;
+      }),
+    );
+    const totalAbsencesBySection = new Map(totalAbsenceEntries);
 
     return {
       sections: sections.filter(Boolean).map((s) => ({ id: s!._id, title: s!.title })),
@@ -508,19 +455,13 @@ export const exportSectionHistory = query({
         const k = `${classDay._id}-${s.id}`;
         const ar = attendanceMap.get(k);
         const mc = manualMap.get(k);
-        const original = ar?.status || "BLANK";
-        const hasManual = !!mc && mc.status !== "BLANK";
-        let effective: "PRESENT" | "ABSENT" | "EXCUSED" | "NOT_JOINED" | "BLANK" = hasManual ? (mc!.status as "PRESENT" | "ABSENT" | "EXCUSED" | "NOT_JOINED" | "BLANK") : (original as "PRESENT" | "ABSENT" | "EXCUSED" | "NOT_JOINED" | "BLANK");
-        if (!hasManual && (!ar || ar.status === "BLANK")) {
-          const { nextStartMs } = getEasternDayBounds(classDay.date as number);
-          const endOfDay = nextStartMs;
-          const enroll = enrollmentByStudent.get(s.id as Id<'users'>);
-          const wasEnrolledByDay = !!enroll && enroll.createdAt <= endOfDay && (!enroll.removedAt || enroll.removedAt > endOfDay);
-          if (now >= endOfDay) {
-            effective = wasEnrolledByDay ? "ABSENT" : "NOT_JOINED";
-          }
-        }
-        return effective;
+        return resolveAttendanceCell({
+          classDay,
+          enrollment: enrollmentByStudent.get(s.id as Id<"users">) ?? null,
+          attendance: ar ?? null,
+          manual: mc ?? null,
+          now,
+        }).status;
       });
       return { firstName: s.firstName, lastName: s.lastName, email: s.email, statuses };
     });

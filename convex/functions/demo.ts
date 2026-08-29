@@ -122,12 +122,14 @@ export const generateDemoData = mutation({
         const cat = pickCategory();
         if (cat === "present") {
           await ctx.db.insert("attendanceRecords", {
+            sectionId: sectionId as Id<'sections'>,
             classDayId: classDayId as Id<'classDays'>,
             studentId: sid,
             status: "PRESENT",
           });
         } else if (cat === "presentManual") {
           await ctx.db.insert("manualStatusChanges", {
+            sectionId: sectionId as Id<'sections'>,
             classDayId: classDayId as Id<'classDays'>,
             studentId: sid,
             teacherId: teacher._id as Id<'users'>,
@@ -136,6 +138,7 @@ export const generateDemoData = mutation({
           });
         } else if (cat === "absentManual") {
           await ctx.db.insert("manualStatusChanges", {
+            sectionId: sectionId as Id<'sections'>,
             classDayId: classDayId as Id<'classDays'>,
             studentId: sid,
             teacherId: teacher._id as Id<'users'>,
@@ -146,6 +149,7 @@ export const generateDemoData = mutation({
           // Do nothing: leave as BLANK (no record, no manual). Fallback after EOD will mark ABSENT/NOT_JOINED.
         } else if (cat === "notEnrolledManual") {
           await ctx.db.insert("manualStatusChanges", {
+            sectionId: sectionId as Id<'sections'>,
             classDayId: classDayId as Id<'classDays'>,
             studentId: sid,
             teacherId: teacher._id as Id<'users'>,

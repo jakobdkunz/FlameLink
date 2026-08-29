@@ -27,3 +27,15 @@ export {
   createEmptyAttendanceCodeDigits,
   isValidAttendanceCode,
 } from './attendance';
+export {
+  countsAsAbsence,
+  resolveEffectiveAttendanceStatus,
+  wasEnrolledAtClassDayEnd,
+  type AttendanceEnrollmentWindow,
+  type AttendanceStatus,
+} from './attendance-status';
+export {
+  getEasternDateString,
+  getEasternDayBounds,
+  getEasternStartOfDay,
+} from './time';

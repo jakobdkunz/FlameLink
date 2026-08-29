@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { api, createConvexHttpClient } from '../../../../_lib/convex';
+import { api, createConvexHttpClient, type Id } from '../../../../_lib/convex';
 import { BIBLE_TRANSLATIONS } from '../../../../_lib/bible-options';
 import { readCourseSession } from '../../../_lib/course-session';
 import { requireSameOrigin } from '../../../_lib/csrf';
@@ -80,7 +80,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     const convex = createConvexHttpClient();
 
     if (action === 'start') {
-      const sessionId = await convex.mutation((api as any).functions.canvas.startCanvasBiblePassage, {
+      const sessionId = await convex.mutation(api.functions.canvas.startCanvasBiblePassage, {
         sectionId: resolved.sectionId,
         canvasSessionToken: resolved.gatewaySessionToken,
         reference,
@@ -92,10 +92,10 @@ export async function POST(request: Request, { params }: RouteContext) {
       return NextResponse.json({ sessionId });
     }
 
-    const sessionId = await convex.mutation((api as any).functions.canvas.updateCanvasBiblePassage, {
+    const sessionId = await convex.mutation(api.functions.canvas.updateCanvasBiblePassage, {
       sectionId: resolved.sectionId,
       canvasSessionToken: resolved.gatewaySessionToken,
-      sessionId: String(body.sessionId ?? ''),
+      sessionId: String(body.sessionId ?? '') as Id<'biblePassageSessions'>,
       reference,
       translationId: translation.id,
       translationName: translation.name,

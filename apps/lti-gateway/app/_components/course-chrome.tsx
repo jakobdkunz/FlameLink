@@ -1,4 +1,5 @@
 import type { GatewaySession } from '@flamelink/lti-core';
+import Image from 'next/image';
 import type { ReactNode } from 'react';
 import { LtiHeaderRight } from './lti-header-right';
 
@@ -21,7 +22,7 @@ export function CourseChrome({ session, children }: CourseChromeProps) {
           <div className="min-w-0 overflow-hidden">
             <a href={href} className="relative flex max-w-full items-center gap-0.5 whitespace-nowrap overflow-hidden hover:opacity-80 transition" aria-label="FlameLink home">
               <span className="inline-flex items-center gap-0.5">
-                <img src="/logo.svg" alt="" className="h-5 w-5 -translate-y-[3px]" />
+                <Image src="/logo.svg" alt="" width={20} height={20} className="h-5 w-5 -translate-y-[3px]" />
                 <span className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">FlameLink</span>
               </span>
               <span className="text-lg font-medium text-green-600 dark:text-neutral-300 ml-1">{roleLabel(session.role)}</span>

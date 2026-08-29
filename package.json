@@ -17,9 +17,11 @@
     "dev:web:teacher-demo": "node scripts/dev-web.mjs teacher-demo",
     "dev:web:lti": "node scripts/dev-web.mjs lti",
     "dev:web:marketing": "node scripts/dev-web.mjs marketing",
+    "dev:canvas-lti": "node scripts/dev-canvas-lti.mjs",
     "build": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint",
+    "test": "vitest run",
     "typecheck": "turbo run typecheck",
     "convex:dev": "npx convex dev",
     "convex:deploy": "npx convex deploy",
@@ -38,7 +40,8 @@
     "postcss": "^8.4.41",
     "prettier": "^3.3.3",
     "turbo": "^2.0.6",
-    "typescript": "^5.5.4"
+    "typescript": "^5.5.4",
+    "vitest": "3.2.4"
   },
   "dependencies": {
     "@clerk/nextjs": "^6.31.6",

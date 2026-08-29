@@ -6,6 +6,7 @@ import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 import { useMutation, useQuery } from 'convex/react';
 import { HiOutlineDocumentArrowDown } from 'react-icons/hi2';
+import { getEasternDayBounds, getEasternStartOfDay } from '@flamelink/lib';
 import { SectionHeader } from '../_components/SectionHeader';
 import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
 import {
@@ -71,6 +72,7 @@ export function TeacherCanvasHistory({
   const [visibleStudentLimit, setVisibleStudentLimit] = useState(STUDENT_PAGE_SIZE);
   const [showAbsenceTotals, setShowAbsenceTotals] = useState(false);
   const [warmingAbsenceTotals, setWarmingAbsenceTotals] = useState(false);
+  const [absenceSummaryDayStart, setAbsenceSummaryDayStart] = useState(() => getEasternStartOfDay());
   const [hasCompleteUnfilteredRoster, setHasCompleteUnfilteredRoster] = useState(false);
   const [cachedAttendance, setCachedAttendance] = useState<AttendanceHistory | null>(null);
   const [loadedStudentSearch, setLoadedStudentSearch] = useState('');
@@ -83,6 +85,17 @@ export function TeacherCanvasHistory({
   const [tooltip, setTooltip] = useState<{ visible: boolean; text: string; anchorX: number; anchorY: number }>(
     { visible: false, text: '', anchorX: 0, anchorY: 0 }
   );
+
+  useEffect(() => {
+    if (!showAbsenceTotals) return;
+    const now = Date.now();
+    const { nextStartMs } = getEasternDayBounds(now);
+    const timeout = window.setTimeout(() => {
+      setAbsenceSummaryDayStart(getEasternStartOfDay());
+      lastWarmedAbsenceTotalsKeyRef.current = '';
+    }, Math.max(1_000, nextStartMs - now + 1_000));
+    return () => window.clearTimeout(timeout);
+  }, [absenceSummaryDayStart, showAbsenceTotals]);
 
   const { session, loading: sessionLoading, error: sessionError } = useLtiClientSession();
   useEffect(() => {
@@ -142,6 +155,7 @@ export function TeacherCanvasHistory({
     : null;
   const attendanceCacheKey = attendanceQueryArgs ? JSON.stringify(attendanceQueryArgs) : null;
   const cachedAttendanceForQuery = useMemo(() => {
+    void attendanceCacheRevision;
     if (!attendanceCacheKey) return undefined;
     const cached = attendanceCacheRef.current.get(attendanceCacheKey);
     if (!cached) return undefined;
@@ -159,6 +173,7 @@ export function TeacherCanvasHistory({
       })
     : null;
   const instantCachedAttendance = useMemo(() => {
+    void attendanceCacheRevision;
     if (!instantAttendanceCacheKey) return undefined;
     const cached = attendanceCacheRef.current.get(instantAttendanceCacheKey);
     if (!cached) return undefined;
@@ -196,7 +211,7 @@ export function TeacherCanvasHistory({
   const visibleAttendance = attendance ?? cachedAttendance;
   const loading = sessionLoading || !visibleAttendance;
 
-  const students = visibleAttendance?.students ?? [];
+  const students = useMemo(() => visibleAttendance?.students ?? [], [visibleAttendance?.students]);
   const days = visibleAttendance?.days ?? [];
   const totalDays = visibleAttendance?.totalDays ?? 0;
   const totalStudents = visibleAttendance?.totalStudents ?? students.length;
@@ -249,6 +264,7 @@ export function TeacherCanvasHistory({
           sectionId: session.sectionId as Id<'sections'>,
           canvasSessionToken: session.clientToken,
           studentIds: displayedStudentIds,
+          currentDayStart: absenceSummaryDayStart,
         }
       : 'skip'
   ) as AttendanceSummaryResult | undefined;
@@ -373,30 +389,7 @@ export function TeacherCanvasHistory({
     date: string
   ) {
     const showManualIndicators = record.isManual && record.status !== record.originalStatus;
-    const now = new Date();
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    const parts = formatter.formatToParts(now);
-    const year = Number(parts.find((part) => part.type === 'year')?.value);
-    const month = Number(parts.find((part) => part.type === 'month')?.value);
-    const day = Number(parts.find((part) => part.type === 'day')?.value);
-    const startOfToday = Date.UTC(year, month - 1, day, 5, 0, 0, 0);
-    const timeParts = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
-      hour12: false,
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }).formatToParts(startOfToday);
-    const hours = Number(timeParts.find((part) => part.type === 'hour')?.value);
-    const minutes = Number(timeParts.find((part) => part.type === 'minute')?.value);
-    const seconds = Number(timeParts.find((part) => part.type === 'second')?.value);
-    const easternTodayStartMs = startOfToday - (((hours * 60 + minutes) * 60 + seconds) * 1000);
-    const isPastDay = new Date(date).getTime() < easternTodayStartMs;
+    const isPastDay = new Date(date).getTime() < getEasternStartOfDay();
     const statusOptions: { value: Status; label: string; disabled?: boolean }[] = [
       { value: 'PRESENT', label: 'P' },
       { value: 'ABSENT', label: 'A' },
@@ -464,8 +457,8 @@ export function TeacherCanvasHistory({
       <TooltipOverlay visible={tooltip.visible} text={tooltip.text} anchorX={tooltip.anchorX} anchorY={tooltip.anchorY} />
       <div className="-mx-4 sm:mx-0 px-[5px] sm:px-0">
         <Card className="pt-4 pb-4 px-2 sm:px-4">
-          {error ? (
-            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">{error}</div>
+          {error || sessionError ? (
+            <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">{error || sessionError}</div>
           ) : null}
           <div className="flex items-center justify-between mb-3">
             <div className="text-sm text-slate-600 dark:text-slate-400 pl-2 sm:pl-4">
@@ -508,6 +501,7 @@ export function TeacherCanvasHistory({
                         if (showAbsenceTotals) {
                           setShowAbsenceTotals(false);
                         } else {
+                          setAbsenceSummaryDayStart(getEasternStartOfDay());
                           setShowAbsenceTotals(true);
                           void warmVisibleAbsenceTotals();
                         }

@@ -85,6 +85,16 @@ The system supports multiple deployment models, from individual instructor use t
    ```
 6. And you're off to the races.
 
+### Local Canvas LTI stack
+
+The repository includes a macOS launcher for the local Canvas installation used by the LTI integration:
+
+```bash
+pnpm dev:canvas-lti
+```
+
+It starts or checks PostgreSQL and Redis, launches Canvas at `https://localhost:3000`, launches the LTI gateway at `https://localhost:3005`, and runs the Convex development watcher. It expects the Canvas checkout at `../CanvasLMS/canvas-lms`, Homebrew Ruby 3.4, and the trusted localhost certificates at `../.certs`. Keep the command running while testing and press Ctrl-C to stop the web and Convex processes it started.
+
 
 
 ---

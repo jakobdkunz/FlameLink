@@ -216,6 +216,36 @@ export async function requireCanvasSessionForSection(
       throw new Error("Canvas client session missing required scope");
     }
   }
+  return await requireSessionAssignment(ctx, args, session);
+}
+
+export async function requireGatewaySessionForSection(
+  ctx: QueryCtx | MutationCtx,
+  args: {
+    sectionId: Id<"sections">;
+    canvasSessionToken: string;
+    role?: "teacher" | "student";
+  }
+) {
+  const sessionSecret = env("LTI_GATEWAY_SESSION_SECRET");
+  if (!sessionSecret) {
+    throw new Error("LTI_GATEWAY_SESSION_SECRET is not configured");
+  }
+  const session = await verifyGatewaySessionToken(args.canvasSessionToken, sessionSecret);
+  if (!session) {
+    throw new Error("Invalid Canvas gateway session");
+  }
+  return await requireSessionAssignment(ctx, args, session);
+}
+
+async function requireSessionAssignment<TSession extends CanvasSessionPayload>(
+  ctx: QueryCtx | MutationCtx,
+  args: {
+    sectionId: Id<"sections">;
+    role?: "teacher" | "student";
+  },
+  session: TSession,
+) {
   if (args.role && session.role !== args.role) {
     throw new Error("Canvas session role mismatch");
   }

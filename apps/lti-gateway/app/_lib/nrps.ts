@@ -171,6 +171,7 @@ async function fetchNrpsMembers(contextMembershipsUrl: string, accessToken: stri
 export async function syncCanvasRosterFromLaunch(params: {
   sectionId: Id<'sections'>;
   contextMembershipsUrl?: string | null;
+  canvasSessionToken: string;
 }) {
   const contextMembershipsUrl = params.contextMembershipsUrl?.trim();
   if (!contextMembershipsUrl) {
@@ -215,6 +216,7 @@ export async function syncCanvasRosterFromLaunch(params: {
   const convex = createConvexHttpClient();
   return await convex.mutation(api.functions.canvas.syncCanvasRoster, {
     sectionId: params.sectionId,
+    canvasSessionToken: params.canvasSessionToken,
     members: members.map((member) => ({
       status: member.status,
       user_id: member.user_id,

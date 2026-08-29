@@ -49,6 +49,7 @@ export default defineSchema({
     canvasRosterSyncedAt: v.optional(v.number()),
     joinCode: v.optional(v.string()),
     activeEnrollmentCount: v.optional(v.number()),
+    attendanceSummaryRevision: v.optional(v.number()),
     // Optional permitted elective absences for the section
     permittedAbsences: v.optional(v.number()),
     // How permittedAbsences was configured
@@ -81,6 +82,7 @@ export default defineSchema({
     removedAt: v.optional(v.number()), // when unenrolled; kept for history
   })
     .index("by_section", ["sectionId"])
+    .index("by_section_removedAt", ["sectionId", "removedAt"])
     .index("by_student", ["studentId"])
     .index("by_section_student", ["sectionId", "studentId"]),
 
@@ -91,14 +93,11 @@ export default defineSchema({
     attendanceCodeExpiresAt: v.optional(v.number()),
     hasActivity: v.optional(v.boolean()),
     attendanceCountersInitialized: v.optional(v.boolean()),
-    absenceTotalsFinalizedAt: v.optional(v.number()),
   })
     .index("by_section", ["sectionId"])
     .index("by_section_date", ["sectionId", "date"])
     // Helpful for filtering active days per section if needed in the future
-    .index("by_section_active", ["sectionId", "hasActivity"])
-    .index("by_section_active_absence_totals", ["sectionId", "hasActivity", "absenceTotalsFinalizedAt", "date"])
-    .index("by_absence_totals_finalized_date", ["absenceTotalsFinalizedAt", "date"]),
+    .index("by_section_active", ["sectionId", "hasActivity"]),
 
   activeAttendanceCodes: defineTable({
     code: v.string(),
@@ -123,25 +122,20 @@ export default defineSchema({
     .index("by_classDay", ["classDayId"])
     .index("by_classDay_shard", ["classDayId", "shard"]),
 
-  studentSectionAttendanceTotals: defineTable({
-    sectionId: v.id("sections"),
-    studentId: v.id("users"),
-    nonAbsentCount: v.number(),
-    updatedAt: v.number(),
-  })
-    .index("by_section", ["sectionId"])
-    .index("by_section_student", ["sectionId", "studentId"]),
-
   studentSectionAttendanceSummaries: defineTable({
     sectionId: v.id("sections"),
     studentId: v.id("users"),
     totalAbsences: v.number(),
     computedAt: v.number(),
+    computedForDayStart: v.optional(v.number()),
+    computedForRevision: v.optional(v.number()),
   })
     .index("by_section", ["sectionId"])
     .index("by_section_student", ["sectionId", "studentId"]),
 
   attendanceRecords: defineTable({
+    // Optional during rollout so existing records can be backfilled safely.
+    sectionId: v.optional(v.id("sections")),
     classDayId: v.id("classDays"),
     studentId: v.id("users"),
     status: v.union(
@@ -154,10 +148,13 @@ export default defineSchema({
   })
     .index("by_classDay", ["classDayId"])
     .index("by_student", ["studentId"])
+    .index("by_section_student", ["sectionId", "studentId"])
     .index("by_classDay_status", ["classDayId", "status"])
     .index("by_classDay_student", ["classDayId", "studentId"]),
 
   manualStatusChanges: defineTable({
+    // Optional during rollout so existing records can be backfilled safely.
+    sectionId: v.optional(v.id("sections")),
     classDayId: v.id("classDays"),
     studentId: v.id("users"),
     teacherId: v.id("users"),
@@ -172,6 +169,7 @@ export default defineSchema({
   })
     .index("by_classDay", ["classDayId"])
     .index("by_student", ["studentId"])
+    .index("by_section_student", ["sectionId", "studentId"])
     .index("by_teacher", ["teacherId"])
     .index("by_classDay_student", ["classDayId", "studentId"]),
 

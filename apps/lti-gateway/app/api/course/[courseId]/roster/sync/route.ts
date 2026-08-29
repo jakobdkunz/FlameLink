@@ -40,6 +40,7 @@ export async function POST(request: Request, { params }: RouteContext) {
     const result = await syncCanvasRosterFromLaunch({
       sectionId: resolved.sectionId,
       contextMembershipsUrl: resolved.session.contextMembershipsUrl,
+      canvasSessionToken: resolved.gatewaySessionToken,
     });
     return NextResponse.json(result);
   } catch (error) {

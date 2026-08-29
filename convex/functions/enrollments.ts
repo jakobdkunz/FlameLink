@@ -6,7 +6,7 @@ import {
   adjustActiveEnrollmentCount,
   adjustLiveAttendanceCountersForEnrollmentChange,
 } from "./_attendanceAggregates";
-import { rebuildStudentSectionAttendanceTotal } from "./_attendanceTotals";
+import { invalidateAttendanceSummary } from "./_attendanceSummaries";
 
 export const create = mutation({
   args: {
@@ -31,7 +31,7 @@ export const create = mutation({
         await ctx.db.patch(existing._id, { removedAt: undefined });
         await adjustActiveEnrollmentCount(ctx, args.sectionId, 1);
         await adjustLiveAttendanceCountersForEnrollmentChange(ctx, args.sectionId, args.studentId, 1);
-        await rebuildStudentSectionAttendanceTotal(ctx, args.sectionId, args.studentId);
+        await invalidateAttendanceSummary(ctx, args.sectionId, args.studentId);
       }
       return existing._id; // Already enrolled
     }
@@ -43,6 +43,7 @@ export const create = mutation({
     });
     await adjustActiveEnrollmentCount(ctx, args.sectionId, 1);
     await adjustLiveAttendanceCountersForEnrollmentChange(ctx, args.sectionId, args.studentId, 1);
+    await invalidateAttendanceSummary(ctx, args.sectionId, args.studentId);
     return enrollmentId;
   },
 });
@@ -96,7 +97,7 @@ export const remove = mutation({
         await ctx.db.patch(enrollment._id, { removedAt: Date.now() });
         await adjustActiveEnrollmentCount(ctx, args.sectionId, -1);
         await adjustLiveAttendanceCountersForEnrollmentChange(ctx, args.sectionId, args.studentId, -1);
-        await rebuildStudentSectionAttendanceTotal(ctx, args.sectionId, args.studentId);
+        await invalidateAttendanceSummary(ctx, args.sectionId, args.studentId);
       }
     }
   },
@@ -128,7 +129,7 @@ export const joinByCode = mutation({
         await ctx.db.patch(existing._id, { removedAt: undefined });
         await adjustActiveEnrollmentCount(ctx, section._id as Id<'sections'>, 1);
         await adjustLiveAttendanceCountersForEnrollmentChange(ctx, section._id as Id<'sections'>, student._id, 1);
-        await rebuildStudentSectionAttendanceTotal(ctx, section._id as Id<'sections'>, student._id);
+        await invalidateAttendanceSummary(ctx, section._id as Id<'sections'>, student._id);
       }
       return { ok: true as const, sectionId: section._id };
     }
@@ -139,6 +140,7 @@ export const joinByCode = mutation({
     });
     await adjustActiveEnrollmentCount(ctx, section._id as Id<'sections'>, 1);
     await adjustLiveAttendanceCountersForEnrollmentChange(ctx, section._id as Id<'sections'>, student._id, 1);
+    await invalidateAttendanceSummary(ctx, section._id as Id<'sections'>, student._id);
     return { ok: true as const, sectionId: section._id, enrollmentId };
   }
 });

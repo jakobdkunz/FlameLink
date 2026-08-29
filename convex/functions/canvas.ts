@@ -19,7 +19,7 @@ import {
   upsertIdentityLink,
 } from "./_identity";
 import { checkAndIncrementRateLimit } from "./_rateLimit";
-import { requireCanvasSessionForSection, verifyGatewaySessionToken } from "./_canvasAuth";
+import { requireCanvasSessionForSection, requireGatewaySessionForSection } from "./_canvasAuth";
 import {
   checkInStudentWithAttendanceCode,
   getLiveAttendanceCodeLookup,
@@ -33,13 +33,12 @@ import {
   refreshActiveEnrollmentCount,
 } from "./_attendanceAggregates";
 import {
-  getAbsenceTotalsByStudent,
-  getFinalizedNonAbsentStateForStudentClassDay,
-  rebuildStudentSectionAttendanceTotal,
-  syncFinalizedAttendanceTotalForStudentClassDay,
-} from "./_attendanceTotals";
-import {
+  advanceAttendanceSummaryRevision,
+  computeAbsenceTotalsForStudents,
+  getActiveClassDaysForSection,
   getAttendanceSummaryRows,
+  invalidateAttendanceSummary,
+  resolveAttendanceCell,
   warmAttendanceSummaryRows,
 } from "./_attendanceSummaries";
 import { getHistoryRosterIndex, getHistoryRosterPage } from "./_historyRoster";
@@ -334,7 +333,7 @@ async function ensureEnrollment(
       await ctx.db.patch(existing._id, { removedAt: undefined });
       await adjustActiveEnrollmentCount(ctx, sectionId, 1);
       await adjustLiveAttendanceCountersForEnrollmentChange(ctx, sectionId, studentId, 1);
-      await rebuildStudentSectionAttendanceTotal(ctx, sectionId, studentId);
+      await invalidateAttendanceSummary(ctx, sectionId, studentId);
     }
     return existing._id;
   }
@@ -367,7 +366,7 @@ async function softRemoveEnrollment(
   await ctx.db.patch(existing._id, { removedAt: Date.now() });
   await adjustActiveEnrollmentCount(ctx, sectionId, -1);
   await adjustLiveAttendanceCountersForEnrollmentChange(ctx, sectionId, studentId, -1);
-  await rebuildStudentSectionAttendanceTotal(ctx, sectionId, studentId);
+  await invalidateAttendanceSummary(ctx, sectionId, studentId);
 }
 
 function resolveCanvasMemberDisplayName(member: {
@@ -385,21 +384,31 @@ function resolveCanvasMemberDisplayName(member: {
   return member.user_id;
 }
 
-async function getSectionInstructorSnapshot(ctx: QueryCtx | MutationCtx, sectionId: Id<"sections">) {
+async function getSectionInstructorSnapshot(
+  ctx: QueryCtx | MutationCtx,
+  sectionId: Id<"sections">,
+  options: { includeStudents: boolean }
+) {
   const section = await ctx.db.get(sectionId);
   if (!section) return null;
 
-  const activeInstructorRows = await ctx.db
-    .query("sectionInstructors")
-    .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
-    .collect();
-  const activeInstructorIds = Array.from(
-    new Set([
-      section.teacherId,
-      ...activeInstructorRows.filter((row) => row.removedAt === undefined).map((row) => row.instructorId),
-    ])
-  );
-  const instructorDocs = (await Promise.all(activeInstructorIds.map((id) => ctx.db.get(id)))).filter(Boolean) as Array<Doc<"users">>;
+  const activeInstructorRows = options.includeStudents
+    ? await ctx.db
+        .query("sectionInstructors")
+        .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
+        .collect()
+    : [];
+  const activeInstructorIds = options.includeStudents
+    ? Array.from(
+        new Set([
+          section.teacherId,
+          ...activeInstructorRows.filter((row) => row.removedAt === undefined).map((row) => row.instructorId),
+        ])
+      )
+    : [];
+  const instructorDocs = (await Promise.all(activeInstructorIds.map((id) => ctx.db.get(id)))).filter(
+    Boolean
+  ) as Array<Doc<"users">>;
   const instructors = instructorDocs.map((doc) => ({
     id: doc._id,
     firstName: doc.firstName,
@@ -408,12 +417,15 @@ async function getSectionInstructorSnapshot(ctx: QueryCtx | MutationCtx, section
     isPrimary: doc._id === section.teacherId,
   }));
 
-  const enrollments = await ctx.db
-    .query("enrollments")
-    .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
-    .collect();
-  const activeEnrollments = enrollments.filter((enrollment) => enrollment.removedAt === undefined);
-  const studentIds = activeEnrollments.slice(0, 12).map((enrollment) => enrollment.studentId);
+  const enrollments = options.includeStudents
+    ? await ctx.db
+        .query("enrollments")
+        .withIndex("by_section_removedAt", (q) =>
+          q.eq("sectionId", sectionId).eq("removedAt", undefined)
+        )
+        .take(12)
+    : [];
+  const studentIds = enrollments.map((enrollment) => enrollment.studentId);
   const studentDocs = (await Promise.all(studentIds.map((id) => ctx.db.get(id)))).filter(Boolean) as Array<Doc<"users">>;
   const students = studentDocs.map((doc) => ({
     id: doc._id,
@@ -441,8 +453,10 @@ async function getSectionInstructorSnapshot(ctx: QueryCtx | MutationCtx, section
       policyDuration: section.policyDuration ?? null,
     },
     instructors,
-    students: students.slice(0, 12),
-    studentCount: activeEnrollments.length,
+    students,
+    studentCount: options.includeStudents
+      ? await getActiveEnrollmentCount(ctx, section)
+      : section.activeEnrollmentCount ?? 0,
     instructorCount: instructors.length,
   };
 }
@@ -618,6 +632,7 @@ export const upsertCanvasLaunchSection = mutation({
 export const syncCanvasRoster = mutation({
   args: {
     sectionId: v.id("sections"),
+    canvasSessionToken: v.string(),
     members: v.array(
       v.object({
         status: v.optional(v.string()),
@@ -631,6 +646,11 @@ export const syncCanvasRoster = mutation({
     ),
   },
   handler: async (ctx, args) => {
+    await requireGatewaySessionForSection(ctx, {
+      sectionId: args.sectionId,
+      canvasSessionToken: args.canvasSessionToken,
+      role: "teacher",
+    });
     const section = await ctx.db.get(args.sectionId);
     if (!section) {
       throw new Error("Canvas section not found");
@@ -721,7 +741,7 @@ export const syncCanvasRoster = mutation({
           await ctx.db.patch(enrollment._id, { removedAt: undefined });
           await adjustActiveEnrollmentCount(ctx, section._id, 1);
           await adjustLiveAttendanceCountersForEnrollmentChange(ctx, section._id, enrollment.studentId, 1);
-          await rebuildStudentSectionAttendanceTotal(ctx, section._id, enrollment.studentId);
+          await invalidateAttendanceSummary(ctx, section._id, enrollment.studentId);
         }
         continue;
       }
@@ -755,22 +775,11 @@ export const getCanvasCourseSnapshot = query({
     canvasSessionToken: v.string(),
   },
   handler: async (ctx, args) => {
-    const sessionSecret = env("LTI_GATEWAY_SESSION_SECRET");
-    if (!sessionSecret) {
-      throw new Error("LTI_GATEWAY_SESSION_SECRET is not configured");
-    }
-    const session = await verifyGatewaySessionToken(args.canvasSessionToken, sessionSecret);
-    if (!session) {
-      throw new Error("Invalid gateway session");
-    }
-    if (session.sectionId && session.sectionId !== args.sectionId) {
-      throw new Error("Gateway session does not match section");
-    }
-    const snapshot = await getSectionInstructorSnapshot(ctx, args.sectionId);
+    const { session } = await requireGatewaySessionForSection(ctx, args);
+    const snapshot = await getSectionInstructorSnapshot(ctx, args.sectionId, {
+      includeStudents: session.role === "teacher",
+    });
     if (!snapshot) return null;
-    if (snapshot.section.canvasCourseId && snapshot.section.canvasCourseId !== session.courseId) {
-      throw new Error("Gateway session does not match Canvas course");
-    }
     return {
       ...snapshot,
       sessionRole: session.role,
@@ -904,41 +913,6 @@ export const checkInCanvasAttendance = mutation({
   },
 });
 
-async function getCanvasActiveClassDaysForSection(
-  ctx: QueryCtx,
-  sectionId: Id<"sections">
-): Promise<Doc<"classDays">[]> {
-  const indexedActive = await ctx.db
-    .query("classDays")
-    .withIndex("by_section_active", (q) => q.eq("sectionId", sectionId).eq("hasActivity", true))
-    .collect();
-  if (indexedActive.length > 0) return indexedActive;
-
-  // Compatibility fallback for pre-hasActivity class days. New writes maintain hasActivity.
-  const classDays = await ctx.db
-    .query("classDays")
-    .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
-    .collect();
-
-  const active = await Promise.all(
-    classDays.map(async (classDay) => {
-      const [attendance, manual] = await Promise.all([
-        ctx.db
-          .query("attendanceRecords")
-          .withIndex("by_classDay", (q) => q.eq("classDayId", classDay._id))
-          .first(),
-        ctx.db
-          .query("manualStatusChanges")
-          .withIndex("by_classDay", (q) => q.eq("classDayId", classDay._id))
-          .first(),
-      ]);
-      return attendance || manual ? (classDay as Doc<"classDays">) : null;
-    })
-  );
-
-  return active.filter((day): day is Doc<"classDays"> => Boolean(day));
-}
-
 function normalizeHistoryPage(offset: number, limit: number, maxLimit: number) {
   const safeOffset = Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0;
   const requestedLimit = Number.isFinite(limit) ? Math.floor(limit) : maxLimit;
@@ -961,12 +935,9 @@ async function getCanvasSectionHistoryForSection(
   } = {}
 ) {
   const now = Date.now();
-  const allClassDays = (await getCanvasActiveClassDaysForSection(ctx, sectionId))
-    .sort((a, b) => (a.date as number) - (b.date as number));
+  const allClassDays = await getActiveClassDaysForSection(ctx, sectionId);
   const totalDays = allClassDays.length;
   const pageForDisplay = allClassDays.slice(offset, offset + limit);
-  const classDayIds = pageForDisplay.map((classDay) => classDay._id as Id<"classDays">);
-
   const rosterPage = await getHistoryRosterPage(ctx, {
     sectionId,
     studentOffset: options.studentOffset,
@@ -1014,42 +985,11 @@ async function getCanvasSectionHistoryForSection(
   const manualChangeMap = new Map<string, Doc<"manualStatusChanges">>();
   for (const change of manualChanges) manualChangeMap.set(`${change.classDayId}-${change.studentId}`, change as Doc<"manualStatusChanges">);
 
-  const resolveStatus = (
-    classDay: Doc<"classDays">,
-    student: Doc<"users">,
-    attendance: Doc<"attendanceRecords"> | undefined,
-    manual: Doc<"manualStatusChanges"> | undefined
-  ) => {
-    const originalStatus = attendance?.status || "BLANK";
-    const hasManual = !!manual && manual.status !== "BLANK";
-    let effectiveStatus = hasManual ? manual!.status : originalStatus;
-    if (!hasManual && (!attendance || attendance.status === "BLANK")) {
-      const { nextStartMs } = getEasternDayBounds(classDay.date as number);
-      const enrollment = enrollmentByStudent.get(student._id);
-      const wasEnrolledByDay = !!enrollment && enrollment.createdAt <= nextStartMs && (!enrollment.removedAt || enrollment.removedAt > nextStartMs);
-      if (now >= nextStartMs) effectiveStatus = wasEnrolledByDay ? "ABSENT" : "NOT_JOINED";
-    }
-    return {
-      status: effectiveStatus,
-      originalStatus,
-      isManual: hasManual,
-      manualChange: hasManual
-        ? {
-            status: manual!.status,
-            teacherName: teacherNameById.get(manual!.teacherId) || "Instructor",
-            createdAt: manual!.createdAt,
-          }
-        : undefined,
-    };
-  };
-
   const absencesByStudentId = options.includeAbsenceTotals
-    ? await getAbsenceTotalsByStudent(
+    ? await computeAbsenceTotalsForStudents(
         ctx,
         sectionId,
         students.map((student) => student._id as Id<"users">),
-        allClassDays,
-        enrollmentByStudent,
         now
       )
     : new Map<string, number>();
@@ -1073,10 +1013,27 @@ async function getCanvasSectionHistoryForSection(
       studentId: student._id,
       records: pageForDisplay.map((classDay) => {
         const key = `${classDay._id}-${student._id}`;
+        const manual = manualChangeMap.get(key);
+        const resolved = resolveAttendanceCell({
+          classDay,
+          enrollment: enrollmentByStudent.get(student._id) ?? null,
+          attendance: attendanceMap.get(key) ?? null,
+          manual: manual ?? null,
+          now,
+        });
         return {
           classDayId: classDay._id,
           studentId: student._id,
-          ...resolveStatus(classDay, student, attendanceMap.get(key), manualChangeMap.get(key)),
+          status: resolved.status,
+          originalStatus: resolved.originalStatus,
+          isManual: resolved.isManual,
+          manualChange: resolved.isManual && manual
+            ? {
+                status: manual.status,
+                teacherName: teacherNameById.get(manual.teacherId) || "Instructor",
+                createdAt: manual.createdAt,
+              }
+            : undefined,
         };
       }),
     })),
@@ -1139,6 +1096,7 @@ export const getCanvasSectionAttendanceSummaries = query({
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
     studentIds: v.array(v.id("users")),
+    currentDayStart: v.number(),
   },
   handler: async (ctx, args) => {
     await requireCanvasSessionForSection(ctx, {
@@ -1147,7 +1105,12 @@ export const getCanvasSectionAttendanceSummaries = query({
       role: "teacher",
       scope: "attendance:read:section",
     });
-    const rows = await getAttendanceSummaryRows(ctx, args.sectionId, args.studentIds);
+    const rows = await getAttendanceSummaryRows(
+      ctx,
+      args.sectionId,
+      args.studentIds,
+      args.currentDayStart,
+    );
     return {
       summaries: rows.map((row) => ({
         studentId: row.studentId,
@@ -1301,12 +1264,9 @@ export const updateCanvasManualStatus = mutation({
     if (!enrollment) {
       throw new Error("Student is not in this Canvas course");
     }
-    const beforeTotalState = await getFinalizedNonAbsentStateForStudentClassDay(
-      ctx,
-      args.classDayId,
-      args.studentId
-    );
-
+    if (args.status !== "BLANK" && classDay.hasActivity !== true) {
+      await advanceAttendanceSummaryRevision(ctx, args.sectionId);
+    }
     if (args.status === "BLANK") {
       const originalRecord = await ctx.db
         .query("attendanceRecords")
@@ -1328,11 +1288,7 @@ export const updateCanvasManualStatus = mutation({
         .first();
       if (existing) {
         await ctx.db.delete(existing._id);
-        await syncFinalizedAttendanceTotalForStudentClassDay(ctx, {
-          classDayId: args.classDayId,
-          studentId: args.studentId,
-          before: beforeTotalState,
-        });
+        await invalidateAttendanceSummary(ctx, args.sectionId, args.studentId);
         return { ok: true as const };
       }
       return { ok: true as const };
@@ -1347,12 +1303,14 @@ export const updateCanvasManualStatus = mutation({
 
     if (existingManualChange) {
       await ctx.db.patch(existingManualChange._id, {
+        sectionId: args.sectionId,
         status: args.status,
         teacherId: user._id,
         createdAt: Date.now(),
       });
     } else {
       await ctx.db.insert("manualStatusChanges", {
+        sectionId: args.sectionId,
         classDayId: args.classDayId,
         studentId: args.studentId,
         status: args.status,
@@ -1361,11 +1319,7 @@ export const updateCanvasManualStatus = mutation({
       });
     }
     await ctx.db.patch(args.classDayId, { hasActivity: true });
-    await syncFinalizedAttendanceTotalForStudentClassDay(ctx, {
-      classDayId: args.classDayId,
-      studentId: args.studentId,
-      before: beforeTotalState,
-    });
+    await invalidateAttendanceSummary(ctx, args.sectionId, args.studentId);
     return { ok: true as const };
   },
 });
@@ -1843,6 +1797,9 @@ export const getDevGatewayLaunchContext = mutation({
     role: v.union(v.literal("teacher"), v.literal("student")),
   },
   handler: async (ctx, args) => {
+    if (process.env.ALLOW_DEV_UTILITIES !== "true") {
+      throw new Error("Development utilities are disabled");
+    }
     const sessionSecret = env("LTI_GATEWAY_SESSION_SECRET");
     if (!sessionSecret || args.gatewaySecret !== sessionSecret) {
       throw new Error("Forbidden");
@@ -1856,7 +1813,11 @@ export const getDevGatewayLaunchContext = mutation({
       : null;
 
     if (!section) {
-      const sections = await ctx.db.query("sections").withIndex("by_canvasCourseId").collect();
+      const sections = await ctx.db
+        .query("sections")
+        .withIndex("by_canvasCourseId")
+        .order("desc")
+        .take(100);
       section =
         sections
           .filter((candidate) => candidate.source === "canvas" && candidate.canvasCourseId)
