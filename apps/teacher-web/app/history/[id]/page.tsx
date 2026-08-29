@@ -13,6 +13,11 @@ import { SectionHeader } from '../../modify/[id]/_components/SectionHeader';
 import { useDemoUser } from '../../_components/DemoUserContext';
 
 type Student = { id: string; firstName: string; lastName: string; email: string; totalAbsences?: number };
+type RosterIndexStudent = { id: string; firstName: string; lastName: string; email: string };
+type RosterIndex = { students: RosterIndexStudent[]; totalStudents: number };
+type AttendanceSummaryResult = {
+  summaries: Array<{ studentId: string; totalAbsences: number; computedAt: number }>;
+};
 type Record = { 
   classDayId: string; 
   studentId: string; 
@@ -30,6 +35,8 @@ type Status = 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'NOT_JOINED' | 'BLANK';
 type SectionAccessStatus =
   | { status: "ok"; section: { title?: string; gradient?: string } }
   | { status: "forbidden" | "not_found" };
+const STUDENT_PAGE_SIZE = 25;
+const HISTORY_QUERY_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export default function HistoryPage() {
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
@@ -60,16 +67,118 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
     () => (isDemoMode && demoUserEmail ? { demoUserEmail } : {}),
     [isDemoMode, demoUserEmail]
   );
+  const [studentSearchInput, setStudentSearchInput] = useState('');
+  const [debouncedStudentSearch, setDebouncedStudentSearch] = useState('');
+  const [visibleStudentLimit, setVisibleStudentLimit] = useState(STUDENT_PAGE_SIZE);
+  const [showAbsenceTotals, setShowAbsenceTotals] = useState(false);
+  const [warmingAbsenceTotals, setWarmingAbsenceTotals] = useState(false);
+  const [initialized, setInitialized] = useState(false);
+  const [hasCompleteUnfilteredRoster, setHasCompleteUnfilteredRoster] = useState(false);
+  const [loadedStudentSearch, setLoadedStudentSearch] = useState('');
+  const historyCacheRef = useRef<Map<string, { value: any; cachedAt: number }>>(new Map());
+  const [historyCacheRevision, setHistoryCacheRevision] = useState(0);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      setDebouncedStudentSearch(studentSearchInput.trim());
+    }, 1000);
+    return () => window.clearTimeout(timeout);
+  }, [studentSearchInput]);
+  const currentStudentSearch = studentSearchInput.trim();
+  const studentSearchForQuery = hasCompleteUnfilteredRoster ? undefined : debouncedStudentSearch || undefined;
   const sectionAccess = useQuery(
     api.functions.sections.getAccessStatus,
     authReady && params.id ? { id: sectionId, ...demoArgs } : "skip"
   ) as SectionAccessStatus | undefined;
   const section = sectionAccess?.status === "ok" ? sectionAccess.section : null;
-  const history = useQuery(
+  const rosterIndex = useQuery(
+    api.functions.history.getSectionHistoryRosterIndex,
+    initialized && authReady && params.id && sectionAccess?.status === "ok"
+      ? { sectionId, ...demoArgs }
+      : "skip"
+  ) as RosterIndex | undefined;
+  const rosterSearchMatches = useMemo(() => {
+    const search = currentStudentSearch.toLowerCase();
+    if (!search || !rosterIndex) return [];
+    return rosterIndex.students.filter((student) =>
+      `${student.firstName} ${student.lastName} ${student.lastName} ${student.firstName} ${student.email}`
+        .toLowerCase()
+        .includes(search)
+    );
+  }, [currentStudentSearch, rosterIndex]);
+  const debouncedRosterSearchMatches = useMemo(() => {
+    const search = debouncedStudentSearch.toLowerCase();
+    if (!search || !rosterIndex) return [];
+    return rosterIndex.students.filter((student) =>
+      `${student.firstName} ${student.lastName} ${student.lastName} ${student.firstName} ${student.email}`
+        .toLowerCase()
+        .includes(search)
+    );
+  }, [debouncedStudentSearch, rosterIndex]);
+  const currentRosterStudentIds = currentStudentSearch && rosterIndex
+    ? rosterSearchMatches.slice(0, visibleStudentLimit).map((student) => student.id as Id<'users'>)
+    : undefined;
+  const debouncedRosterStudentIds = debouncedStudentSearch && rosterIndex
+    ? debouncedRosterSearchMatches.slice(0, visibleStudentLimit).map((student) => student.id as Id<'users'>)
+    : undefined;
+  const historyQueryArgs = authReady && params.id && sectionAccess?.status === "ok"
+    ? {
+        sectionId,
+        offset,
+        limit,
+        studentOffset: 0,
+        studentLimit: visibleStudentLimit,
+        studentSearch: rosterIndex ? undefined : studentSearchForQuery,
+        studentIds: debouncedRosterStudentIds,
+        ...demoArgs,
+      }
+    : null;
+  const historyCacheKey = historyQueryArgs ? JSON.stringify(historyQueryArgs) : null;
+  const cachedHistory = useMemo(() => {
+    if (!historyCacheKey) return undefined;
+    const cached = historyCacheRef.current.get(historyCacheKey);
+    if (!cached) return undefined;
+    if (Date.now() - cached.cachedAt > HISTORY_QUERY_CACHE_TTL_MS) {
+      historyCacheRef.current.delete(historyCacheKey);
+      return undefined;
+    }
+    return cached.value;
+  }, [historyCacheKey, historyCacheRevision]);
+  const instantHistoryCacheKey = historyQueryArgs && !hasCompleteUnfilteredRoster && currentStudentSearch !== (studentSearchForQuery || '')
+    ? JSON.stringify({
+        ...historyQueryArgs,
+        studentSearch: rosterIndex ? undefined : currentStudentSearch || undefined,
+        studentIds: currentRosterStudentIds,
+      })
+    : null;
+  const instantCachedHistory = useMemo(() => {
+    if (!instantHistoryCacheKey) return undefined;
+    const cached = historyCacheRef.current.get(instantHistoryCacheKey);
+    if (!cached) return undefined;
+    if (Date.now() - cached.cachedAt > HISTORY_QUERY_CACHE_TTL_MS) {
+      historyCacheRef.current.delete(instantHistoryCacheKey);
+      return undefined;
+    }
+    return cached.value;
+  }, [instantHistoryCacheKey, historyCacheRevision]);
+  const liveHistory = useQuery(
     api.functions.history.getSectionHistory,
-    authReady && params.id && sectionAccess?.status === "ok" ? { sectionId, offset, limit, ...demoArgs } : "skip"
+    historyQueryArgs && !cachedHistory && !instantCachedHistory ? historyQueryArgs : "skip"
   ) as any;
+  const history = instantCachedHistory ?? liveHistory ?? cachedHistory;
+  useEffect(() => {
+    if (!liveHistory || !historyCacheKey) return;
+    historyCacheRef.current.set(historyCacheKey, { value: liveHistory, cachedAt: Date.now() });
+    if (historyCacheRef.current.size > 30) {
+      const oldestKey = historyCacheRef.current.keys().next().value;
+      if (oldestKey) historyCacheRef.current.delete(oldestKey);
+    }
+  }, [liveHistory, historyCacheKey]);
+  const clearHistoryCache = useCallback(() => {
+    historyCacheRef.current.clear();
+    setHistoryCacheRevision((revision) => revision + 1);
+  }, []);
   const updateManualStatus = useMutation(api.functions.attendance.updateManualStatus);
+  const warmSectionAttendanceSummaries = useMutation(api.functions.history.warmSectionAttendanceSummaries);
   //
   const containerRef = useRef<HTMLDivElement | null>(null);
   const firstThRef = useRef<HTMLTableCellElement | null>(null);
@@ -86,7 +195,6 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   const DAY_COL_CONTENT = isCompact ? 48 : 96; // tighter in compact to fit more columns
   const DAY_COL_PADDING = 12; // Adjusted: pl-1 (4px) + pr-2 (8px)
   // const PER_COL = DAY_COL_CONTENT + DAY_COL_PADDING; // total column footprint (unused)
-  const [initialized, setInitialized] = useState(false);
   const [leftWidth, setLeftWidth] = useState<number>(STUDENT_COL_BASE);
   const [containerWidth, setContainerWidth] = useState<number>(0);
   const [fillerWidth, setFillerWidth] = useState<number>(0);
@@ -248,13 +356,108 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   const [days, setDays] = useState(history?.days || []);
   const [studentRecords, setStudentRecords] = useState(history?.records || []);
   const totalDays = useMemo(() => history?.totalDays || 0, [history?.totalDays]);
+  const totalStudents = useMemo(() => history?.totalStudents ?? students.length, [history?.totalStudents, students.length]);
   useEffect(() => {
     if (history) {
       setStudents(history.students || []);
       setDays(history.days || []);
       setStudentRecords(history.records || []);
+      setLoadedStudentSearch(history.studentSearch || '');
+      if (!history.studentSearch) {
+        setHasCompleteUnfilteredRoster((history.students?.length || 0) >= (history.totalStudents || 0));
+      }
     }
   }, [history]);
+  const expectedStudentIdsKey = debouncedRosterStudentIds?.join('|') ?? '';
+  const loadedStudentIdsKey = students.map((student) => student.id).join('|');
+  const isStudentSearchDebouncing =
+    !hasCompleteUnfilteredRoster && !instantCachedHistory && currentStudentSearch !== debouncedStudentSearch;
+  const isStudentSearchRefreshing =
+    !hasCompleteUnfilteredRoster &&
+    !instantCachedHistory &&
+    !isStudentSearchDebouncing &&
+    (rosterIndex && currentStudentSearch
+      ? expectedStudentIdsKey !== loadedStudentIdsKey
+      : (studentSearchForQuery || '') !== loadedStudentSearch);
+  const isStudentSearchPending = isStudentSearchDebouncing || isStudentSearchRefreshing;
+  const displayedStudents = useMemo(() => {
+    const search = studentSearchInput.trim().toLowerCase();
+    if (!search) return students;
+    if (rosterIndex) {
+      return rosterSearchMatches.slice(0, visibleStudentLimit);
+    }
+    return students.filter((student) =>
+      `${student.firstName} ${student.lastName} ${student.lastName} ${student.firstName} ${student.email}`
+        .toLowerCase()
+        .includes(search)
+    );
+  }, [rosterIndex, rosterSearchMatches, studentSearchInput, students, visibleStudentLimit]);
+  const recordByStudentId = useMemo(() => {
+    const byId = new Map<string, { records: Record[] }>();
+    for (const row of studentRecords) {
+      if (row?.studentId) byId.set(String(row.studentId), row);
+    }
+    return byId;
+  }, [studentRecords]);
+  const canShowMoreStudents =
+    (currentStudentSearch && rosterIndex
+      ? displayedStudents.length < rosterSearchMatches.length
+      : students.length < totalStudents) && !isStudentSearchPending;
+  const displayedTotalStudents = currentStudentSearch && rosterIndex ? rosterSearchMatches.length : totalStudents;
+  const emptyStudentSearchIsPending =
+    totalDays > 0 && displayedStudents.length === 0 && isStudentSearchPending;
+  const displayedStudentIds = useMemo(
+    () => displayedStudents.map((student) => student.id as Id<'users'>),
+    [displayedStudents]
+  );
+  const attendanceSummaryResult = useQuery(
+    api.functions.history.getSectionAttendanceSummaries,
+    showAbsenceTotals && authReady && params.id && sectionAccess?.status === "ok" && displayedStudentIds.length > 0
+      ? { sectionId, studentIds: displayedStudentIds, ...demoArgs }
+      : "skip"
+  ) as AttendanceSummaryResult | undefined;
+  const absenceTotalsByStudent = useMemo(() => {
+    const byId = new Map<string, number>();
+    for (const summary of attendanceSummaryResult?.summaries ?? []) {
+      byId.set(String(summary.studentId), summary.totalAbsences);
+    }
+    return byId;
+  }, [attendanceSummaryResult]);
+  const missingAbsenceTotalStudentIds = useMemo(
+    () => displayedStudentIds.filter((studentId) => !absenceTotalsByStudent.has(String(studentId))),
+    [absenceTotalsByStudent, displayedStudentIds]
+  );
+  const missingAbsenceTotalStudentIdsKey = missingAbsenceTotalStudentIds.join('|');
+  const lastWarmedAbsenceTotalsKeyRef = useRef('');
+
+  const warmVisibleAbsenceTotals = useCallback(async (studentIds = displayedStudentIds) => {
+    if (studentIds.length === 0) return;
+    const warmKey = studentIds.map((studentId) => String(studentId)).join('|');
+    lastWarmedAbsenceTotalsKeyRef.current = warmKey;
+    setWarmingAbsenceTotals(true);
+    try {
+      await warmSectionAttendanceSummaries({
+        sectionId,
+        studentIds,
+        ...demoArgs,
+      });
+    } finally {
+      setWarmingAbsenceTotals(false);
+    }
+  }, [demoArgs, displayedStudentIds, sectionId, warmSectionAttendanceSummaries]);
+
+  useEffect(() => {
+    if (!showAbsenceTotals || missingAbsenceTotalStudentIds.length === 0 || isStudentSearchPending) return;
+    if (lastWarmedAbsenceTotalsKeyRef.current === missingAbsenceTotalStudentIdsKey) return;
+    void warmVisibleAbsenceTotals(missingAbsenceTotalStudentIds);
+  }, [isStudentSearchPending, missingAbsenceTotalStudentIds, missingAbsenceTotalStudentIdsKey, showAbsenceTotals, warmVisibleAbsenceTotals]);
+
+  function updateStudentSearch(value: string) {
+    setStudentSearchInput(value);
+    if (!hasCompleteUnfilteredRoster) {
+      setVisibleStudentLimit(STUDENT_PAGE_SIZE);
+    }
+  }
 
 
   //
@@ -333,6 +536,11 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
         status: newStatus,
         ...demoArgs,
       });
+      clearHistoryCache();
+      if (showAbsenceTotals) {
+        lastWarmedAbsenceTotalsKeyRef.current = '';
+        void warmVisibleAbsenceTotals();
+      }
       // Convex reactivity will refresh the history query automatically
     } catch (error) {
       console.error('Failed to update status:', error);
@@ -547,12 +755,57 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
           </div>
         </div>
       </div>
+      <div className={`mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${isCompact ? 'pl-2 pr-2' : 'pl-4 pr-4'}`}>
+        <label className="flex flex-1 flex-col gap-1 text-sm text-slate-600 dark:text-slate-300 sm:max-w-md">
+          <span className="sr-only">Search students</span>
+          <input
+            type="search"
+            value={studentSearchInput}
+            onChange={(event) => updateStudentSearch(event.target.value)}
+            placeholder="Search students by name or email"
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:focus:border-neutral-500 dark:focus:ring-neutral-800"
+          />
+        </label>
+        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          {isStudentSearchPending ? null : (
+            <>
+              <span>{Math.min(displayedStudents.length, displayedTotalStudents)} of {displayedTotalStudents} students shown</span>
+              {displayedStudents.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (showAbsenceTotals) {
+                      setShowAbsenceTotals(false);
+                    } else {
+                      setShowAbsenceTotals(true);
+                      void warmVisibleAbsenceTotals();
+                    }
+                  }}
+                  className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-950 dark:text-slate-300 dark:decoration-neutral-600 dark:hover:text-white"
+                >
+                  {showAbsenceTotals ? (warmingAbsenceTotals ? 'Loading...' : 'Hide absence totals') : 'Show absence totals'}
+                </button>
+              ) : null}
+            </>
+          )}
+        </div>
+      </div>
       {/* Blank-state */}
-      {initialized && !isFetching && (totalDays === 0 || students.length === 0) ? (
+      {initialized && !isFetching && (totalDays === 0 || displayedStudents.length === 0) ? (
         <div className="py-12 grid place-items-center">
           <div className="text-center max-w-md">
-            <div className="text-lg font-semibold mb-1">No attendance history yet</div>
-            <div className="text-slate-600">Start taking attendance to see it appear here.</div>
+            {!emptyStudentSearchIsPending ? (
+              <div className="text-lg font-semibold mb-1">
+                {totalDays === 0 ? 'No attendance history yet' : 'No students match that search'}
+              </div>
+            ) : null}
+            <div className="text-slate-600">
+              {totalDays === 0
+                ? 'Start taking attendance to see it appear here.'
+                : emptyStudentSearchIsPending
+                  ? 'Searching...'
+                  : 'Try a different name or email.'}
+            </div>
           </div>
         </div>
       ) : (
@@ -575,60 +828,73 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
                     className="pl-1 pr-2 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 text-center whitespace-nowrap sr-day-col"
                     style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}
                   >
-                    {isRefreshing ? (
-                      hasRefreshDelayElapsed ? (
-                        <Skeleton className="h-4 w-14 sm:w-20 mx-auto" />
-                      ) : (
-                        <span className="inline-block h-4 w-14 sm:w-20" />
-                      )
-                    ) : (
-                      isCompact ? formatHeaderDateMDFromString(day.date) : formatDateMDYFromString(day.date)
-                    )}
+                    {isCompact ? formatHeaderDateMDFromString(day.date) : formatDateMDYFromString(day.date)}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {students.map((student: Student, i: number) => (
-                <tr key={student.id} className="odd:bg-slate-50 dark:odd:bg-neutral-900">
-                  <td className={`sticky left-0 z-0 bg-white dark:bg-neutral-900 ${isCompact ? 'pl-2' : 'pl-4'} pr-1 py-1 text-sm`} style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }}>
-                    <div className="font-medium truncate whitespace-nowrap overflow-hidden sr-student-name">{student.firstName} {student.lastName}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap overflow-hidden hidden sm:block">{student.email}</div>
-                    <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                      Absences: <span className="font-medium text-slate-700 dark:text-slate-300">{student.totalAbsences ?? '—'}</span>
-                    </div>
-                  </td>
-                  <td
-                    className="p-0 bg-white dark:bg-neutral-900 odd:bg-slate-50 dark:odd:bg-neutral-800"
-                    style={{ width: fillerWidth, minWidth: fillerWidth, maxWidth: fillerWidth }}
-                    aria-hidden
-                  />
-                  {days.map((day: any, j: number) => {
-                    const record = studentRecords[i]?.records[j];
-                    return (
-                      <td
-                        key={`${student.id}-${day.id}`}
-                        className="pl-1 pr-2 py-2 text-center"
-                        style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}
-                      >
-                        {isRefreshing ? (
-                          hasRefreshDelayElapsed ? (
-                            <Skeleton className="h-6 w-8 mx-auto rounded" />
+              {displayedStudents.map((student: Student) => {
+                const studentRecordRow = recordByStudentId.get(String(student.id));
+                const isAttendanceRowLoading = isStudentSearchPending && !studentRecordRow;
+                const hasAbsenceTotal = absenceTotalsByStudent.has(String(student.id));
+                const absenceTotal = absenceTotalsByStudent.get(String(student.id));
+
+                return (
+                  <tr key={student.id} className="odd:bg-slate-50 dark:odd:bg-neutral-900">
+                    <td className={`sticky left-0 z-0 bg-white dark:bg-neutral-900 ${isCompact ? 'pl-2' : 'pl-4'} pr-1 py-1 text-sm`} style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }}>
+                      <div className="font-medium truncate whitespace-nowrap overflow-hidden sr-student-name">{student.firstName} {student.lastName}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap overflow-hidden hidden sm:block">{student.email}</div>
+                      {showAbsenceTotals ? (
+                        <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                          Absences:{' '}
+                          {hasAbsenceTotal ? (
+                            <span className="font-medium text-slate-700 dark:text-slate-300">{absenceTotal}</span>
                           ) : (
-                            <span className="inline-block h-6 w-8" />
-                          )
-                        ) : record ? (
-                          renderStatusCell(record, `${student.firstName} ${student.lastName}`, day.date)
-                        ) : (
-                          <span className="text-slate-400">–</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+                            <Skeleton className="inline-block h-3 w-6 rounded align-middle" />
+                          )}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td
+                      className="p-0 bg-white dark:bg-neutral-900 odd:bg-slate-50 dark:odd:bg-neutral-800"
+                      style={{ width: fillerWidth, minWidth: fillerWidth, maxWidth: fillerWidth }}
+                      aria-hidden
+                    />
+                    {days.map((day: any, j: number) => {
+                      const record = studentRecordRow?.records[j];
+                      return (
+                        <td
+                          key={`${student.id}-${day.id}`}
+                          className="pl-1 pr-2 py-2 text-center"
+                          style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}
+                        >
+                          {record ? (
+                            renderStatusCell(record, `${student.firstName} ${student.lastName}`, day.date)
+                          ) : isAttendanceRowLoading ? (
+                            <Skeleton className="mx-auto h-6 w-8 rounded" />
+                          ) : (
+                            <span className="text-slate-400">–</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
+        {canShowMoreStudents && (
+          <div className="flex justify-center border-t border-slate-100 px-4 py-4 dark:border-neutral-800">
+            <Button
+              variant="ghost"
+              onClick={() => setVisibleStudentLimit((value) => value + STUDENT_PAGE_SIZE)}
+              disabled={isFetching}
+            >
+              Show More Students
+            </Button>
+          </div>
+        )}
         {isRefreshing && hasRefreshDelayElapsed && (
           <div className="absolute inset-0 pointer-events-none" />
         )}

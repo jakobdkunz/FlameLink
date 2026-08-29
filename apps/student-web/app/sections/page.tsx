@@ -5,6 +5,7 @@ import { Card, Button, TextInput, Skeleton, Modal } from '@flamelink/ui';
 import { HiOutlineUserGroup } from 'react-icons/hi2';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
+import { ATTENDANCE_CODE_LENGTH, createEmptyAttendanceCodeDigits, isValidAttendanceCode } from '@flamelink/lib';
 import { useQuery, useMutation } from 'convex/react';
 import { useAuth } from '@clerk/nextjs';
 
@@ -82,18 +83,18 @@ export default function SectionsPage() {
   const input3Ref = useRef<HTMLInputElement>(null);
   const inputRefs = [input0Ref, input1Ref, input2Ref, input3Ref];
 
-  const [digits, setDigits] = useState<string[]>(['', '', '', '']);
+  const [digits, setDigits] = useState<string[]>(createEmptyAttendanceCodeDigits);
   const [checking, setChecking] = useState(false);
   const checkingRef = useRef(false);
   useEffect(() => { checkingRef.current = checking; }, [checking]);
   const [checkinError, setCheckinError] = useState<string | null>(null);
   const [blockedUntil, setBlockedUntil] = useState<number | null>(null);
 
-  // Submit when 4 digits are present
+  // Submit when all attendance-code digits are present
   const onCheckin = useCallback(async (code: string) => {
     setConfirmMsg(null);
     setCheckinError(null);
-    if (!/^[0-9]{4}$/.test(code) || !effectiveUserId || checkingRef.current) return;
+    if (!isValidAttendanceCode(code) || !effectiveUserId || checkingRef.current) return;
     try {
       setChecking(true);
       
@@ -103,7 +104,7 @@ export default function SectionsPage() {
         const r = result as { ok: boolean; error?: string; attemptsLeft?: number; blockedUntil?: number };
         if (r.ok) {
           setConfirmMsg(`Checked in successfully!`);
-          setDigits(['', '', '', '']);
+          setDigits(createEmptyAttendanceCodeDigits());
           input0Ref.current?.focus();
           setBlockedUntil(null);
         } else {
@@ -123,7 +124,7 @@ export default function SectionsPage() {
       } else if (typeof result === 'string') {
         // Back-compat: server returned a recordId string
         setConfirmMsg(`Checked in successfully!`);
-        setDigits(['', '', '', '']);
+        setDigits(createEmptyAttendanceCodeDigits());
         input0Ref.current?.focus();
         setBlockedUntil(null);
       } else {
@@ -293,7 +294,7 @@ export default function SectionsPage() {
 
 
 
-  // Autosubmit when all 4 digits are present
+  // Autosubmit when all attendance-code digits are present
   const lastSubmittedRef = useRef<string | null>(null);
   useEffect(() => {
     const allFilled = digits.every((d) => /\d/.test(d) && d.length === 1);
@@ -313,7 +314,7 @@ export default function SectionsPage() {
     setDigits(newDigits);
     
     // Auto-focus next input
-    if (value && index < 3) {
+    if (value && index < ATTENDANCE_CODE_LENGTH - 1) {
       inputRefs[index + 1].current?.focus();
     }
   };
@@ -327,14 +328,14 @@ export default function SectionsPage() {
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
     const pastedData = e.clipboardData.getData('text');
-    const numbers = pastedData.replace(/\D/g, '').slice(0, 4).split('');
+    const numbers = pastedData.replace(/\D/g, '').slice(0, ATTENDANCE_CODE_LENGTH).split('');
     const newDigits = [...digits];
     numbers.forEach((num, index) => {
-      if (index < 4) newDigits[index] = num;
+      if (index < ATTENDANCE_CODE_LENGTH) newDigits[index] = num;
     });
     setDigits(newDigits);
-    if (numbers.length === 4) {
-      inputRefs[3].current?.focus();
+    if (numbers.length === ATTENDANCE_CODE_LENGTH) {
+      inputRefs[ATTENDANCE_CODE_LENGTH - 1].current?.focus();
     }
   };
 
@@ -348,7 +349,7 @@ export default function SectionsPage() {
             <div className="text-slate-500 text-sm">Enter the code you see on the board:</div>
           </div>
           <div className="flex items-center justify-center gap-3">
-            {Array.from({ length: 4 }).map((_, i) => (
+            {Array.from({ length: ATTENDANCE_CODE_LENGTH }).map((_, i) => (
               <Skeleton key={i} className="w-12 h-12 rounded-xl" />
             ))}
           </div>

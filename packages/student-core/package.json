@@ -8,7 +8,9 @@
     "react": "^18.2.0",
     "convex": "^1.14.0",
     "@flamelink/convex-client": "^0.1.0"
+  },
+  "dependencies": {
+    "@flamelink/lib": "^0.1.0"
   }
 }
-
 

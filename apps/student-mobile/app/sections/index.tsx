@@ -3,6 +3,7 @@ import { View, Text, TextInput as RNTextInput, ScrollView } from 'react-native';
 import { Card, Button, TextInput, Skeleton, Modal } from '@flamelink/ui-native';
 import { useCurrentUser, useStudentSections, useActiveInteractive, useJoinByCode, useAuthContext } from '@flamelink/student-core';
 import type { Id } from '@flamelink/convex-client';
+import { ATTENDANCE_CODE_LENGTH, createEmptyAttendanceCodeDigits } from '@flamelink/lib';
 import { useAttendanceActions } from '@flamelink/student-core';
 import { router } from 'expo-router';
 import { useAuth } from '@clerk/clerk-expo';
@@ -40,8 +41,8 @@ export default function SectionsScreen() {
   const interactive = useActiveInteractive();
 
   const { checking, onCheckin } = useAttendanceActions(effectiveUserId ?? null);
-  const [digits, setDigits] = React.useState<string[]>(['', '', '', '']);
-  const inputRefs = Array.from({ length: 4 }, () => React.useRef<RNTextInput>(null));
+  const [digits, setDigits] = React.useState<string[]>(createEmptyAttendanceCodeDigits);
+  const inputRefs = Array.from({ length: ATTENDANCE_CODE_LENGTH }, () => React.useRef<RNTextInput>(null));
   const [checkinError, setCheckinError] = React.useState<string | null>(null);
   const [confirmMsg, setConfirmMsg] = React.useState<string | null>(null);
   const [blockedUntil, setBlockedUntil] = React.useState<number | null>(null);
@@ -51,7 +52,7 @@ export default function SectionsScreen() {
     const next = [...digits];
     next[index] = val.replace(/\D/g, '').slice(0, 1);
     setDigits(next);
-    if (val && index < 3) inputRefs[index + 1].current?.focus();
+    if (val && index < ATTENDANCE_CODE_LENGTH - 1) inputRefs[index + 1].current?.focus();
   };
 
   React.useEffect(() => {
@@ -64,7 +65,7 @@ export default function SectionsScreen() {
       const r = await onCheckin(code);
       if (r.ok) {
         setConfirmMsg('Checked in successfully!');
-        setDigits(['', '', '', '']);
+        setDigits(createEmptyAttendanceCodeDigits());
         inputRefs[0].current?.focus();
         setBlockedUntil(null);
       } else {
@@ -123,7 +124,7 @@ export default function SectionsScreen() {
             </View>
             {!currentUser ? (
               <View style={{ gap: 8 }}>
-                {Array.from({ length: 4 }).map((_, i) => (
+                {Array.from({ length: ATTENDANCE_CODE_LENGTH }).map((_, i) => (
                   <Skeleton key={i} style={{ height: 96, borderRadius: 12 }} />
                 ))}
               </View>
@@ -429,4 +430,3 @@ function BibleMobileWidget({
     </>
   );
 }
-

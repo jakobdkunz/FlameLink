@@ -1,9 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Badge, Button, Card, Skeleton } from '@flamelink/ui';
-
-type Status = 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'NOT_JOINED' | 'BLANK';
+import { useState } from 'react';
+import { Button, Card, Skeleton } from '@flamelink/ui';
+import { api } from '@flamelink/convex-client';
+import type { Id } from '@flamelink/convex-client';
+import { useQuery } from 'convex/react';
+import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
+import {
+  AttendanceStatusBadge,
+  formatDateMDY,
+  type AttendanceStatus as Status,
+} from '../../../../_components/attendance-history-ui';
 
 type StudentHistory = {
   sections: { id: string; title: string }[];
@@ -12,27 +19,6 @@ type StudentHistory = {
   totals?: { sectionId: string; total: number }[];
   totalDays: number;
 };
-
-function formatDateMDY(dateStr: string) {
-  const [year, month, day] = dateStr.split('-').map((part) => parseInt(part, 10));
-  return `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}/${year}`;
-}
-
-function statusBadge(status: Status, isManual?: boolean) {
-  const marker = isManual ? '*' : '';
-  switch (status) {
-    case 'PRESENT':
-      return <Badge tone="green">P{marker}</Badge>;
-    case 'ABSENT':
-      return <Badge tone="red">A{marker}</Badge>;
-    case 'EXCUSED':
-      return <Badge tone="yellow">E{marker}</Badge>;
-    case 'NOT_JOINED':
-      return <Badge tone="gray">NE{marker}</Badge>;
-    default:
-      return <span className="text-slate-400">-{marker}</span>;
-  }
-}
 
 export function StudentCanvasAttendanceHistory({
   courseId,
@@ -45,28 +31,19 @@ export function StudentCanvasAttendanceHistory({
 }) {
   const [offset, setOffset] = useState(0);
   const [limit] = useState(12);
-  const [data, setData] = useState<StudentHistory | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const loadHistory = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/student-history?offset=${offset}&limit=${limit}`, { cache: 'no-store' });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Unable to load attendance history');
-      setData(payload);
-      setError(null);
-    } catch (historyError) {
-      setError(historyError instanceof Error ? historyError.message : 'Unable to load attendance history');
-    } finally {
-      setLoading(false);
-    }
-  }, [courseId, limit, offset]);
-
-  useEffect(() => {
-    void loadHistory();
-  }, [loadHistory]);
+  const { session, loading: sessionLoading, error } = useLtiClientSession();
+  const data = useQuery(
+    api.functions.canvas.getCanvasStudentHistory,
+    session
+      ? {
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          offset,
+          limit,
+        }
+      : 'skip'
+  ) as StudentHistory | undefined;
+  const loading = sessionLoading || data === undefined;
 
   const section = data?.sections?.[0] ?? { id: courseId, title: courseTitle };
   const record = data?.records?.find((entry) => String(entry.sectionId) === String(section.id));
@@ -132,9 +109,10 @@ export function StudentCanvasAttendanceHistory({
                   </td>
                   {days.map((day) => {
                     const status = record?.byDate?.[day.date];
+                    const showManualIndicator = Boolean(status?.isManual && status.status !== status.originalStatus);
                     return (
                       <td key={day.date} className="pl-1 pr-2 py-2 text-center">
-                        {status ? statusBadge(status.status, status.isManual) : <span className="text-slate-400">-</span>}
+                        {status ? <AttendanceStatusBadge status={status.status} isManual={showManualIndicator} /> : <span className="text-slate-400">-</span>}
                       </td>
                     );
                   })}

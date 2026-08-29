@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button, Card, Skeleton } from '@flamelink/ui';
+import { api } from '@flamelink/convex-client';
+import type { Id } from '@flamelink/convex-client';
+import { useMutation, useQuery } from 'convex/react';
 import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineDevicePhoneMobile, HiOutlineGlobeAlt, HiOutlineUserGroup } from 'react-icons/hi2';
+import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
 
 type AttendanceStatus = {
   hasActiveAttendance: boolean;
@@ -11,6 +15,8 @@ type AttendanceStatus = {
   progress: number;
   attendanceCode: string | null;
   expiresAt: number | null;
+  codeIsActive: boolean;
+  codeExpired: boolean;
 };
 
 function isAttendanceStatus(value: AttendanceStatus | { error?: string }): value is AttendanceStatus {
@@ -30,45 +36,34 @@ export function TeacherCanvasAttendance({
   courseId: string;
   courseTitle: string;
   gradient: string;
-}) {
-  const [code, setCode] = useState('....');
-  const [status, setStatus] = useState<AttendanceStatus | null>(null);
-  const [isStarting, setIsStarting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [codePulse, setCodePulse] = useState(false);
-  const prevCodeRef = useRef<string | null>(null);
-  const startedOnLoadRef = useRef(false);
-
-  const attendanceUrl = `/api/course/${encodeURIComponent(courseId)}/attendance`;
-
-  const refreshStatus = useCallback(async () => {
-    try {
-      const response = await fetch(attendanceUrl, { cache: 'no-store' });
-      const next = (await response.json()) as AttendanceStatus | { error?: string };
-      if (!response.ok || !isAttendanceStatus(next)) {
-        throw new Error('error' in next && next.error ? next.error : 'Unable to load attendance status');
-      }
-      setStatus(next);
-      if (next.attendanceCode && next.attendanceCode !== prevCodeRef.current) {
-        prevCodeRef.current = next.attendanceCode;
-        setCode(next.attendanceCode);
-      }
-      setError(null);
-    } catch (refreshError) {
-      setError(refreshError instanceof Error ? refreshError.message : 'Unable to load attendance status');
-    }
-  }, [attendanceUrl]);
+  }) {
+    const [code, setCode] = useState('....');
+    const [isStarting, setIsStarting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [codePulse, setCodePulse] = useState(false);
+    const prevCodeRef = useRef<string | null>(null);
+    const startedOnLoadRef = useRef(false);
+  const { session, loading: sessionLoading, error: sessionError } = useLtiClientSession();
+  const startCanvasAttendance = useMutation(api.functions.canvas.startCanvasAttendance);
+  const status = useQuery(
+    api.functions.canvas.getCanvasAttendanceStatus,
+    session
+      ? {
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+        }
+      : 'skip'
+  ) as AttendanceStatus | undefined;
 
   const start = useCallback(async () => {
+    if (!session) return;
     setIsStarting(true);
     setError(null);
     try {
-      const response = await fetch(attendanceUrl, { method: 'POST' });
-      const next = (await response.json()) as AttendanceStatus | { error?: string };
-      if (!response.ok || !isAttendanceStatus(next)) {
-        throw new Error('error' in next && next.error ? next.error : 'Unable to start attendance');
-      }
-      setStatus(next);
+      const next = await startCanvasAttendance({
+        sectionId: session.sectionId as Id<'sections'>,
+        canvasSessionToken: session.clientToken,
+      }) as AttendanceStatus;
       if (next.attendanceCode) {
         prevCodeRef.current = next.attendanceCode;
         setCode(next.attendanceCode);
@@ -78,15 +73,7 @@ export function TeacherCanvasAttendance({
     } finally {
       setIsStarting(false);
     }
-  }, [attendanceUrl]);
-
-  useEffect(() => {
-    void refreshStatus();
-    const id = window.setInterval(() => {
-      void refreshStatus();
-    }, 5000);
-    return () => window.clearInterval(id);
-  }, [refreshStatus]);
+  }, [session, startCanvasAttendance]);
 
   useEffect(() => {
     if (status && (!status.hasActiveAttendance || !status.attendanceCode) && !startedOnLoadRef.current) {
@@ -96,12 +83,21 @@ export function TeacherCanvasAttendance({
   }, [status, start]);
 
   useEffect(() => {
+    if (status?.attendanceCode && status.attendanceCode !== prevCodeRef.current) {
+      prevCodeRef.current = status.attendanceCode;
+      setCode(status.attendanceCode);
+    }
+  }, [status?.attendanceCode]);
+
+  useEffect(() => {
     if (prevCodeRef.current) {
       setCodePulse(true);
       const timeout = window.setTimeout(() => setCodePulse(false), 220);
       return () => window.clearTimeout(timeout);
     }
   }, [code]);
+
+  const codeExpired = Boolean(status?.codeExpired);
 
   return (
     <div className="relative" style={{ height: 'calc(100vh - 120px - 80px)' }}>
@@ -127,8 +123,8 @@ export function TeacherCanvasAttendance({
           <div className="justify-self-end" />
         </div>
 
-        {error ? (
-          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">{error}</div>
+        {error || sessionError ? (
+          <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-900/30 dark:text-red-200">{error || sessionError}</div>
         ) : null}
 
         <div className="flex-1 flex items-center justify-center">
@@ -136,14 +132,20 @@ export function TeacherCanvasAttendance({
             <div className="text-sm uppercase tracking-wide text-slate-500">
               Attendance Code
             </div>
-            {!status ? (
+            {sessionLoading || !status ? (
               <div className="mt-4 grid place-items-center gap-4">
                 <Skeleton className="h-12 w-48" />
                 <Skeleton className="h-10 w-40" />
               </div>
             ) : (
               <>
-                <div className="mt-4 flex items-center justify-center">
+                {codeExpired ? (
+                  <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100">
+                    <div className="text-lg font-semibold">This attendance code has expired.</div>
+                    <div className="mt-1 text-sm">Generate a new code before asking students to check in.</div>
+                  </div>
+                ) : null}
+                <div className={`mt-4 flex items-center justify-center ${codeExpired ? 'opacity-45 grayscale' : ''}`}>
                   <div className={`transition-transform duration-200 ${codePulse ? 'scale-105' : 'scale-100'}`}>
                     <div className="flex items-center">
                       <HiOutlineUserGroup className="w-24 h-24 text-slate-800 dark:text-slate-200 flex-shrink-0 mr-6 sm:mr-8" />
@@ -171,7 +173,7 @@ export function TeacherCanvasAttendance({
 
         <div className="mb-20 flex justify-center">
           <Card className="p-6 w-full max-w-3xl bg-white/80 dark:bg-neutral-900/80 backdrop-blur">
-            {status ? (
+            {!sessionLoading && status ? (
               <>
                 <div className="text-center mb-4">
                   <div className="text-2xl font-bold text-blue-500 dark:text-blue-400">
@@ -202,7 +204,7 @@ export function TeacherCanvasAttendance({
 
         <div className="fixed bottom-5 left-0 right-0 flex justify-center px-4">
           <Button className="inline-flex items-center gap-2 shadow-soft" onClick={start} disabled={isStarting}>
-            <HiOutlineArrowPath className="h-5 w-5" /> {isStarting ? 'Generating…' : 'Generate New Code'}
+            <HiOutlineArrowPath className="h-5 w-5" /> {isStarting ? 'Generating…' : codeExpired ? 'Generate Replacement Code' : 'Generate New Code'}
           </Button>
         </div>
       </div>

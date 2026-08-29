@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { api, createConvexHttpClient } from '../../../../_lib/convex';
 import { readCourseSession } from '../../../_lib/course-session';
+import { requireSameOrigin } from '../../../_lib/csrf';
 
 type RouteContext = {
   params: {
@@ -9,6 +10,9 @@ type RouteContext = {
 };
 
 export async function PATCH(request: Request, { params }: RouteContext) {
+  const csrfError = requireSameOrigin(request);
+  if (csrfError) return csrfError;
+
   const resolved = await readCourseSession(params.courseId);
   if ('error' in resolved) return resolved.error;
   if (resolved.session.role !== 'teacher') {
@@ -20,7 +24,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const convex = createConvexHttpClient();
     const result = await convex.mutation(api.functions.canvas.updateCanvasSectionSettings, {
       sectionId: resolved.sectionId,
-      gatewaySessionToken: resolved.gatewaySessionToken,
+      canvasSessionToken: resolved.gatewaySessionToken,
       title: body.title,
       gradient: body.gradient,
       permittedAbsences: body.permittedAbsences,

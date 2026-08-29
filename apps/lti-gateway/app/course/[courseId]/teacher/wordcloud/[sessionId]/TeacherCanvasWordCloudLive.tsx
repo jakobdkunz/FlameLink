@@ -1,7 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Button, Card } from '@flamelink/ui';
+import { api } from '@flamelink/convex-client';
+import type { Id } from '@flamelink/convex-client';
+import { useMutation, useQuery } from 'convex/react';
+import { useLtiClientSession } from '../../../../../_components/lti-convex-provider';
 
 type WordCloudResults = {
   session?: { prompt?: string };
@@ -20,29 +24,32 @@ export function TeacherCanvasWordCloudLive({
   courseTitle: string;
   gradient: string;
 }) {
-  const [data, setData] = useState<WordCloudResults | null>(null);
-
-  const loadResults = useCallback(async () => {
-    const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/activity?kind=wordcloud&sessionId=${encodeURIComponent(sessionId)}`, { cache: 'no-store' });
-    if (response.ok) setData(await response.json());
-  }, [courseId, sessionId]);
+  const { session } = useLtiClientSession();
+  const heartbeatCanvasActivity = useMutation(api.functions.canvas.heartbeatCanvasActivity);
+  const closeCanvasActivity = useMutation(api.functions.canvas.closeCanvasActivity);
+  const data = useQuery(
+    api.functions.canvas.getCanvasWordCloudResults,
+    session
+      ? {
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          sessionId: sessionId as Id<'wordCloudSessions'>,
+        }
+      : 'skip'
+  ) as WordCloudResults | undefined;
 
   useEffect(() => {
-    void loadResults();
-    const id = window.setInterval(() => void loadResults(), 3000);
-    return () => window.clearInterval(id);
-  }, [loadResults]);
-
-  useEffect(() => {
-    const heartbeat = () => fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'heartbeat', kind: 'wordcloud', sessionId }),
+    if (!session) return;
+    const heartbeat = () => heartbeatCanvasActivity({
+      sectionId: session.sectionId as Id<'sections'>,
+      canvasSessionToken: session.clientToken,
+      kind: 'wordcloud',
+      sessionId,
     }).catch(() => undefined);
     void heartbeat();
     const id = window.setInterval(() => void heartbeat(), 10000);
     return () => window.clearInterval(id);
-  }, [courseId, sessionId]);
+  }, [heartbeatCanvasActivity, session, sessionId]);
 
   const words = useMemo(() => data?.results ?? [], [data]);
   const maxCount = Math.max(1, ...words.map((word) => word.count));
@@ -54,11 +61,14 @@ export function TeacherCanvasWordCloudLive({
       <div className="relative z-10 max-w-5xl mx-auto space-y-6">
         <div className="mb-2 flex items-center justify-between gap-3">
           <Button variant="ghost" className="bg-white/80 dark:bg-neutral-900/80" onClick={async () => {
-            await fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ action: 'close', kind: 'wordcloud', sessionId }),
-            }).catch(() => undefined);
+            if (session) {
+              await closeCanvasActivity({
+                sectionId: session.sectionId as Id<'sections'>,
+                canvasSessionToken: session.clientToken,
+                kind: 'wordcloud',
+                sessionId,
+              }).catch(() => undefined);
+            }
             window.location.href = `/course/${encodeURIComponent(courseId)}/teacher`;
           }}>← Back</Button>
           <div className="flex-1 text-center">

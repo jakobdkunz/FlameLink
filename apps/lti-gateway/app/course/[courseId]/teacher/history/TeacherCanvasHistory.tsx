@@ -1,12 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { Badge, Button, Card, Skeleton } from '@flamelink/ui';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Button, Card, Skeleton } from '@flamelink/ui';
+import { api } from '@flamelink/convex-client';
+import type { Id } from '@flamelink/convex-client';
+import { useMutation, useQuery } from 'convex/react';
 import { HiOutlineDocumentArrowDown } from 'react-icons/hi2';
 import { SectionHeader } from '../_components/SectionHeader';
-
-type Status = 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'NOT_JOINED' | 'BLANK';
+import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
+import {
+  AttendanceStatusBadge,
+  TooltipOverlay,
+  formatDateMDY,
+  formatDateObjectMDY,
+  type AttendanceStatus as Status,
+} from '../../../../_components/attendance-history-ui';
 
 type Student = {
   id: string;
@@ -14,6 +22,11 @@ type Student = {
   lastName: string;
   email: string;
   totalAbsences?: number;
+};
+type RosterIndexStudent = { id: string; firstName: string; lastName: string; email: string };
+type RosterIndex = { students: RosterIndexStudent[]; totalStudents: number };
+type AttendanceSummaryResult = {
+  summaries: Array<{ studentId: string; totalAbsences: number; computedAt: number }>;
 };
 
 type AttendanceHistory = {
@@ -31,74 +44,16 @@ type AttendanceHistory = {
     }[];
   }[];
   totalDays: number;
+  totalStudents: number;
   offset: number;
   limit: number;
+  studentOffset: number;
+  studentLimit: number;
+  studentSearch: string;
 };
 
-function formatDateMDY(dateStr: string) {
-  const [year, month, day] = dateStr.split('-').map((part) => parseInt(part, 10));
-  return `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}/${year}`;
-}
-
-function formatDateObjectMDY(date: Date) {
-  return `${String(date.getMonth() + 1).padStart(2, '0')}/${String(date.getDate()).padStart(2, '0')}/${date.getFullYear()}`;
-}
-
-function statusBadge(status: Status, isManual?: boolean) {
-  const marker = isManual ? '*' : '';
-  switch (status) {
-    case 'PRESENT':
-      return <Badge tone="green">P{marker}</Badge>;
-    case 'ABSENT':
-      return <Badge tone="red">A{marker}</Badge>;
-    case 'EXCUSED':
-      return <Badge tone="yellow">E{marker}</Badge>;
-    case 'NOT_JOINED':
-      return <Badge tone="gray">NE{marker}</Badge>;
-    default:
-      return <span className="text-slate-400">-{marker}</span>;
-  }
-}
-
-function TooltipOverlay({
-  visible,
-  text,
-  anchorX,
-  anchorY,
-}: {
-  visible: boolean;
-  text: string;
-  anchorX: number;
-  anchorY: number;
-}) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [position, setPosition] = useState({ left: anchorX, top: anchorY });
-
-  useLayoutEffect(() => {
-    if (!visible) return;
-    const element = ref.current;
-    if (!element) return;
-    const margin = 8;
-    const width = element.offsetWidth;
-    const height = element.offsetHeight;
-    const left = Math.min(window.innerWidth - margin - width, Math.max(margin, anchorX - width / 2));
-    let top = anchorY - margin - height;
-    if (top < margin) top = anchorY + margin;
-    setPosition({ left, top });
-  }, [visible, anchorX, anchorY]);
-
-  if (!visible) return null;
-  return createPortal(
-    <div
-      ref={ref}
-      style={{ position: 'fixed', left: position.left, top: position.top, zIndex: 9999, maxWidth: 'calc(100vw - 16px)' }}
-      className="pointer-events-none px-3 py-2 bg-slate-900 text-white text-xs rounded-lg shadow-lg"
-    >
-      {text}
-    </div>,
-    document.body
-  );
-}
+const STUDENT_PAGE_SIZE = 25;
+const HISTORY_QUERY_CACHE_TTL_MS = 5 * 60 * 1000;
 
 export function TeacherCanvasHistory({
   courseId,
@@ -111,8 +66,17 @@ export function TeacherCanvasHistory({
 }) {
   const [offset, setOffset] = useState(0);
   const [limit] = useState(12);
-  const [attendance, setAttendance] = useState<AttendanceHistory | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [studentSearchInput, setStudentSearchInput] = useState('');
+  const [debouncedStudentSearch, setDebouncedStudentSearch] = useState('');
+  const [visibleStudentLimit, setVisibleStudentLimit] = useState(STUDENT_PAGE_SIZE);
+  const [showAbsenceTotals, setShowAbsenceTotals] = useState(false);
+  const [warmingAbsenceTotals, setWarmingAbsenceTotals] = useState(false);
+  const [hasCompleteUnfilteredRoster, setHasCompleteUnfilteredRoster] = useState(false);
+  const [cachedAttendance, setCachedAttendance] = useState<AttendanceHistory | null>(null);
+  const [loadedStudentSearch, setLoadedStudentSearch] = useState('');
+  const [hasLoadedInitialAttendance, setHasLoadedInitialAttendance] = useState(false);
+  const attendanceCacheRef = useRef<Map<string, { value: AttendanceHistory; cachedAt: number }>>(new Map());
+  const [attendanceCacheRevision, setAttendanceCacheRevision] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [updatingCell, setUpdatingCell] = useState<string | null>(null);
@@ -120,32 +84,218 @@ export function TeacherCanvasHistory({
     { visible: false, text: '', anchorX: 0, anchorY: 0 }
   );
 
-  const loadHistory = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/history?offset=${offset}&limit=${limit}`, { cache: 'no-store' });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Unable to load course history');
-      setAttendance(payload.attendance);
-      setError(null);
-    } catch (historyError) {
-      setError(historyError instanceof Error ? historyError.message : 'Unable to load course history');
-    } finally {
-      setLoading(false);
-    }
-  }, [courseId, limit, offset]);
-
+  const { session, loading: sessionLoading, error: sessionError } = useLtiClientSession();
   useEffect(() => {
-    void loadHistory();
-  }, [loadHistory]);
+    const timeout = window.setTimeout(() => {
+      setDebouncedStudentSearch(studentSearchInput.trim());
+    }, 1000);
+    return () => window.clearTimeout(timeout);
+  }, [studentSearchInput]);
+  const updateCanvasManualStatus = useMutation(api.functions.canvas.updateCanvasManualStatus);
+  const warmCanvasSectionAttendanceSummaries = useMutation(api.functions.canvas.warmCanvasSectionAttendanceSummaries);
+  const currentStudentSearch = studentSearchInput.trim();
+  const rosterIndex = useQuery(
+    api.functions.canvas.getCanvasSectionHistoryRosterIndex,
+    session && hasLoadedInitialAttendance
+      ? {
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+        }
+      : 'skip'
+  ) as RosterIndex | undefined;
+  const rosterSearchMatches = useMemo(() => {
+    const search = currentStudentSearch.toLowerCase();
+    if (!search || !rosterIndex) return [];
+    return rosterIndex.students.filter((student) =>
+      `${student.firstName} ${student.lastName} ${student.lastName} ${student.firstName} ${student.email}`
+        .toLowerCase()
+        .includes(search)
+    );
+  }, [currentStudentSearch, rosterIndex]);
+  const debouncedRosterSearchMatches = useMemo(() => {
+    const search = debouncedStudentSearch.toLowerCase();
+    if (!search || !rosterIndex) return [];
+    return rosterIndex.students.filter((student) =>
+      `${student.firstName} ${student.lastName} ${student.lastName} ${student.firstName} ${student.email}`
+        .toLowerCase()
+        .includes(search)
+    );
+  }, [debouncedStudentSearch, rosterIndex]);
+  const currentRosterStudentIds = currentStudentSearch && rosterIndex
+    ? rosterSearchMatches.slice(0, visibleStudentLimit).map((student) => student.id as Id<'users'>)
+    : undefined;
+  const debouncedRosterStudentIds = debouncedStudentSearch && rosterIndex
+    ? debouncedRosterSearchMatches.slice(0, visibleStudentLimit).map((student) => student.id as Id<'users'>)
+    : undefined;
+  const studentSearchForQuery = hasCompleteUnfilteredRoster ? undefined : debouncedStudentSearch || undefined;
+  const attendanceQueryArgs = session
+    ? {
+        sectionId: session.sectionId as Id<'sections'>,
+        canvasSessionToken: session.clientToken,
+        offset,
+        limit,
+        studentOffset: 0,
+        studentLimit: visibleStudentLimit,
+        studentSearch: rosterIndex ? undefined : studentSearchForQuery,
+        studentIds: debouncedRosterStudentIds,
+      }
+    : null;
+  const attendanceCacheKey = attendanceQueryArgs ? JSON.stringify(attendanceQueryArgs) : null;
+  const cachedAttendanceForQuery = useMemo(() => {
+    if (!attendanceCacheKey) return undefined;
+    const cached = attendanceCacheRef.current.get(attendanceCacheKey);
+    if (!cached) return undefined;
+    if (Date.now() - cached.cachedAt > HISTORY_QUERY_CACHE_TTL_MS) {
+      attendanceCacheRef.current.delete(attendanceCacheKey);
+      return undefined;
+    }
+    return cached.value;
+  }, [attendanceCacheKey, attendanceCacheRevision]);
+  const instantAttendanceCacheKey = attendanceQueryArgs && !hasCompleteUnfilteredRoster && currentStudentSearch !== (studentSearchForQuery || '')
+    ? JSON.stringify({
+        ...attendanceQueryArgs,
+        studentSearch: rosterIndex ? undefined : currentStudentSearch || undefined,
+        studentIds: currentRosterStudentIds,
+      })
+    : null;
+  const instantCachedAttendance = useMemo(() => {
+    if (!instantAttendanceCacheKey) return undefined;
+    const cached = attendanceCacheRef.current.get(instantAttendanceCacheKey);
+    if (!cached) return undefined;
+    if (Date.now() - cached.cachedAt > HISTORY_QUERY_CACHE_TTL_MS) {
+      attendanceCacheRef.current.delete(instantAttendanceCacheKey);
+      return undefined;
+    }
+    return cached.value;
+  }, [instantAttendanceCacheKey, attendanceCacheRevision]);
+  const liveAttendance = useQuery(
+    api.functions.canvas.getCanvasSectionHistory,
+    attendanceQueryArgs && !cachedAttendanceForQuery && !instantCachedAttendance ? attendanceQueryArgs : 'skip'
+  ) as AttendanceHistory | undefined;
+  const attendance = instantCachedAttendance ?? liveAttendance ?? cachedAttendanceForQuery;
+  useEffect(() => {
+    if (!attendance) return;
+    if (liveAttendance && attendanceCacheKey) {
+      attendanceCacheRef.current.set(attendanceCacheKey, { value: liveAttendance, cachedAt: Date.now() });
+      if (attendanceCacheRef.current.size > 30) {
+        const oldestKey = attendanceCacheRef.current.keys().next().value;
+        if (oldestKey) attendanceCacheRef.current.delete(oldestKey);
+      }
+    }
+    setCachedAttendance(attendance);
+    setHasLoadedInitialAttendance(true);
+    setLoadedStudentSearch(attendance.studentSearch || '');
+    if (!attendance.studentSearch) {
+      setHasCompleteUnfilteredRoster(attendance.students.length >= attendance.totalStudents);
+    }
+  }, [attendance, liveAttendance, attendanceCacheKey]);
+  const clearAttendanceCache = useCallback(() => {
+    attendanceCacheRef.current.clear();
+    setAttendanceCacheRevision((revision) => revision + 1);
+  }, []);
+  const visibleAttendance = attendance ?? cachedAttendance;
+  const loading = sessionLoading || !visibleAttendance;
 
-  const students = attendance?.students ?? [];
-  const days = attendance?.days ?? [];
-  const totalDays = attendance?.totalDays ?? 0;
+  const students = visibleAttendance?.students ?? [];
+  const days = visibleAttendance?.days ?? [];
+  const totalDays = visibleAttendance?.totalDays ?? 0;
+  const totalStudents = visibleAttendance?.totalStudents ?? students.length;
+  const expectedStudentIdsKey = debouncedRosterStudentIds?.join('|') ?? '';
+  const loadedStudentIdsKey = students.map((student) => student.id).join('|');
+  const isStudentSearchDebouncing =
+    !hasCompleteUnfilteredRoster && !instantCachedAttendance && currentStudentSearch !== debouncedStudentSearch;
+  const isStudentSearchRefreshing =
+    !hasCompleteUnfilteredRoster &&
+    !instantCachedAttendance &&
+    !isStudentSearchDebouncing &&
+    (rosterIndex && currentStudentSearch
+      ? expectedStudentIdsKey !== loadedStudentIdsKey
+      : (studentSearchForQuery || '') !== loadedStudentSearch);
+  const isStudentSearchPending = isStudentSearchDebouncing || isStudentSearchRefreshing;
+  const displayedStudents = useMemo(() => {
+    const search = studentSearchInput.trim().toLowerCase();
+    if (!search) return students;
+    if (rosterIndex) {
+      return rosterSearchMatches.slice(0, visibleStudentLimit);
+    }
+    return students.filter((student) =>
+      `${student.firstName} ${student.lastName} ${student.lastName} ${student.firstName} ${student.email}`
+        .toLowerCase()
+        .includes(search)
+    );
+  }, [rosterIndex, rosterSearchMatches, studentSearchInput, students, visibleStudentLimit]);
+  const recordByStudentId = useMemo(() => {
+    const byId = new Map<string, AttendanceHistory['records'][number]>();
+    for (const row of visibleAttendance?.records ?? []) {
+      byId.set(String(row.studentId), row);
+    }
+    return byId;
+  }, [visibleAttendance?.records]);
+  const canShowMoreStudents =
+    (currentStudentSearch && rosterIndex
+      ? displayedStudents.length < rosterSearchMatches.length
+      : students.length < totalStudents) && !isStudentSearchPending;
+  const displayedTotalStudents = currentStudentSearch && rosterIndex ? rosterSearchMatches.length : totalStudents;
+  const emptyStudentSearchIsPending =
+    totalDays > 0 && displayedStudents.length === 0 && isStudentSearchPending;
+  const displayedStudentIds = useMemo(
+    () => displayedStudents.map((student) => student.id as Id<'users'>),
+    [displayedStudents]
+  );
+  const attendanceSummaryResult = useQuery(
+    api.functions.canvas.getCanvasSectionAttendanceSummaries,
+    showAbsenceTotals && session && displayedStudentIds.length > 0
+      ? {
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          studentIds: displayedStudentIds,
+        }
+      : 'skip'
+  ) as AttendanceSummaryResult | undefined;
+  const absenceTotalsByStudent = useMemo(() => {
+    const byId = new Map<string, number>();
+    for (const summary of attendanceSummaryResult?.summaries ?? []) {
+      byId.set(String(summary.studentId), summary.totalAbsences);
+    }
+    return byId;
+  }, [attendanceSummaryResult]);
+  const missingAbsenceTotalStudentIds = useMemo(
+    () => displayedStudentIds.filter((studentId) => !absenceTotalsByStudent.has(String(studentId))),
+    [absenceTotalsByStudent, displayedStudentIds]
+  );
+  const missingAbsenceTotalStudentIdsKey = missingAbsenceTotalStudentIds.join('|');
+  const lastWarmedAbsenceTotalsKeyRef = useRef('');
+  const warmVisibleAbsenceTotals = useCallback(async (studentIds = displayedStudentIds) => {
+    if (!session || studentIds.length === 0) return;
+    const warmKey = studentIds.map((studentId) => String(studentId)).join('|');
+    lastWarmedAbsenceTotalsKeyRef.current = warmKey;
+    setWarmingAbsenceTotals(true);
+    try {
+      await warmCanvasSectionAttendanceSummaries({
+        sectionId: session.sectionId as Id<'sections'>,
+        canvasSessionToken: session.clientToken,
+        studentIds,
+      });
+    } finally {
+      setWarmingAbsenceTotals(false);
+    }
+  }, [displayedStudentIds, session, warmCanvasSectionAttendanceSummaries]);
+  useEffect(() => {
+    if (!showAbsenceTotals || missingAbsenceTotalStudentIds.length === 0 || isStudentSearchPending) return;
+    if (lastWarmedAbsenceTotalsKeyRef.current === missingAbsenceTotalStudentIdsKey) return;
+    void warmVisibleAbsenceTotals(missingAbsenceTotalStudentIds);
+  }, [isStudentSearchPending, missingAbsenceTotalStudentIds, missingAbsenceTotalStudentIdsKey, showAbsenceTotals, warmVisibleAbsenceTotals]);
   const canPrevious = offset > 0;
-  const canNext = attendance ? offset + Math.min(limit, attendance.days.length) < attendance.totalDays : false;
+  const canNext = visibleAttendance ? offset + Math.min(limit, visibleAttendance.days.length) < visibleAttendance.totalDays : false;
   const visibleStart = totalDays > 0 ? Math.min(totalDays, offset + 1) : 0;
   const visibleEnd = totalDays > 0 ? Math.min(totalDays, offset + days.length) : 0;
+
+  function updateStudentSearch(value: string) {
+    setStudentSearchInput(value);
+    if (!hasCompleteUnfilteredRoster) {
+      setVisibleStudentLimit(STUDENT_PAGE_SIZE);
+    }
+  }
 
   function showTooltip(text: string, rect: DOMRect) {
     setTooltip({ visible: true, text, anchorX: rect.left + rect.width / 2, anchorY: rect.top });
@@ -186,24 +336,29 @@ export function TeacherCanvasHistory({
   }, [courseId]);
 
   const updateStatus = useCallback(async (classDayId: string, studentId: string, status: Status) => {
+    if (!session) return;
     const key = `${classDayId}-${studentId}`;
     setUpdatingCell(key);
     setError(null);
     try {
-      const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/history/manual-status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ classDayId, studentId, status }),
+      await updateCanvasManualStatus({
+        sectionId: session.sectionId as Id<'sections'>,
+        canvasSessionToken: session.clientToken,
+        classDayId: classDayId as Id<'classDays'>,
+        studentId: studentId as Id<'users'>,
+        status,
       });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Unable to update attendance status');
-      await loadHistory();
+      clearAttendanceCache();
+      if (showAbsenceTotals) {
+        lastWarmedAbsenceTotalsKeyRef.current = '';
+        void warmVisibleAbsenceTotals();
+      }
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'Unable to update attendance status');
     } finally {
       setUpdatingCell(null);
     }
-  }, [courseId, loadHistory]);
+  }, [session, updateCanvasManualStatus, clearAttendanceCache, showAbsenceTotals, warmVisibleAbsenceTotals]);
 
   function renderStatusCell(
     record: {
@@ -297,7 +452,7 @@ export function TeacherCanvasHistory({
           ))}
         </select>
         <div className="pointer-events-none flex items-center justify-center group-hover:brightness-95">
-          {statusBadge(record.status, showManualIndicators)}
+          <AttendanceStatusBadge status={record.status} isManual={showManualIndicators} />
         </div>
       </div>
     );
@@ -314,7 +469,7 @@ export function TeacherCanvasHistory({
           ) : null}
           <div className="flex items-center justify-between mb-3">
             <div className="text-sm text-slate-600 dark:text-slate-400 pl-2 sm:pl-4">
-              {loading && !attendance ? 'Loading...' : `${visibleStart}-${visibleEnd} of ${totalDays} class days`}
+              {loading && !visibleAttendance ? 'Loading...' : `${visibleStart}-${visibleEnd} of ${totalDays} class days`}
             </div>
             <div className="flex items-center gap-2 sm:gap-3 pr-2 sm:pr-4">
               <Button variant="ghost" disabled={exporting || loading} onClick={exportCsv} className="inline-flex items-center gap-2">
@@ -331,8 +486,43 @@ export function TeacherCanvasHistory({
               </div>
             </div>
           </div>
+          <div className="mb-3 flex flex-col gap-2 px-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
+            <label className="flex flex-1 flex-col gap-1 text-sm text-slate-600 dark:text-slate-300 sm:max-w-md">
+              <span className="sr-only">Search students</span>
+              <input
+                type="search"
+                value={studentSearchInput}
+                onChange={(event) => updateStudentSearch(event.target.value)}
+                placeholder="Search students by name or email"
+                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:focus:border-neutral-500 dark:focus:ring-neutral-800"
+              />
+            </label>
+            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              {isStudentSearchPending ? null : (
+                <>
+                  <span>{Math.min(displayedStudents.length, displayedTotalStudents)} of {displayedTotalStudents} students shown</span>
+                  {displayedStudents.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (showAbsenceTotals) {
+                          setShowAbsenceTotals(false);
+                        } else {
+                          setShowAbsenceTotals(true);
+                          void warmVisibleAbsenceTotals();
+                        }
+                      }}
+                      className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-950 dark:text-slate-300 dark:decoration-neutral-600 dark:hover:text-white"
+                    >
+                      {showAbsenceTotals ? (warmingAbsenceTotals ? 'Loading...' : 'Hide absence totals') : 'Show absence totals'}
+                    </button>
+                  ) : null}
+                </>
+              )}
+            </div>
+          </div>
 
-          {loading && !attendance ? (
+          {loading && !visibleAttendance ? (
             <div className="space-y-2 px-2 sm:px-4">
               {Array.from({ length: 6 }).map((_, index) => (
                 <div key={index} className="flex items-center gap-3">
@@ -341,11 +531,21 @@ export function TeacherCanvasHistory({
                 </div>
               ))}
             </div>
-          ) : totalDays === 0 || students.length === 0 ? (
+          ) : totalDays === 0 || displayedStudents.length === 0 ? (
             <div className="py-12 grid place-items-center">
               <div className="text-center max-w-md">
-                <div className="text-lg font-semibold mb-1">No attendance history yet</div>
-                <div className="text-slate-600 dark:text-slate-300">Start taking attendance to see it appear here.</div>
+                {!emptyStudentSearchIsPending ? (
+                  <div className="text-lg font-semibold mb-1">
+                    {totalDays === 0 ? 'No attendance history yet' : 'No students match that search'}
+                  </div>
+                ) : null}
+                <div className="text-slate-600 dark:text-slate-300">
+                  {totalDays === 0
+                    ? 'Start taking attendance to see it appear here.'
+                    : emptyStudentSearchIsPending
+                      ? 'Searching...'
+                      : 'Try a different name or email.'}
+                </div>
               </div>
             </div>
           ) : (
@@ -366,23 +566,40 @@ export function TeacherCanvasHistory({
                   </tr>
                 </thead>
                 <tbody>
-                  {students.map((student, studentIndex) => {
+                  {displayedStudents.map((student) => {
                     const name = `${student.firstName} ${student.lastName}`.trim() || student.email;
-                    const attendanceRows = attendance?.records?.[studentIndex]?.records ?? [];
+                    const studentRecordRow = recordByStudentId.get(String(student.id));
+                    const attendanceRows = studentRecordRow?.records ?? [];
+                    const isAttendanceRowLoading = isStudentSearchPending && !studentRecordRow;
+                    const hasAbsenceTotal = absenceTotalsByStudent.has(String(student.id));
+                    const absenceTotal = absenceTotalsByStudent.get(String(student.id));
                     return (
                       <tr key={student.id} className="odd:bg-slate-50 dark:odd:bg-neutral-900">
                         <td className="sticky left-0 z-10 bg-white dark:bg-neutral-900 pl-4 pr-1 py-1 text-sm">
                           <div className="font-medium truncate whitespace-nowrap overflow-hidden sr-student-name">{name}</div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap overflow-hidden hidden sm:block">{student.email}</div>
-                          <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                            Absences: <span className="font-medium text-slate-700 dark:text-slate-300">{student.totalAbsences ?? '-'}</span>
-                          </div>
+                          {showAbsenceTotals ? (
+                            <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                              Absences:{' '}
+                              {hasAbsenceTotal ? (
+                                <span className="font-medium text-slate-700 dark:text-slate-300">{absenceTotal}</span>
+                              ) : (
+                                <Skeleton className="inline-block h-3 w-6 rounded align-middle" />
+                              )}
+                            </div>
+                          ) : null}
                         </td>
                         {days.map((day, dayIndex) => {
                           const record = attendanceRows[dayIndex];
                           return (
                             <td key={`${student.id}-${day.id}`} className="pl-1 pr-2 py-2 text-center">
-                              {record ? renderStatusCell(record, name, day.date) : <span className="text-slate-400">-</span>}
+                              {record ? (
+                                renderStatusCell(record, name, day.date)
+                              ) : isAttendanceRowLoading ? (
+                                <Skeleton className="mx-auto h-6 w-8 rounded" />
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )}
                             </td>
                           );
                         })}
@@ -391,6 +608,17 @@ export function TeacherCanvasHistory({
                   })}
                 </tbody>
               </table>
+              {canShowMoreStudents ? (
+                <div className="flex justify-center border-t border-slate-100 px-4 py-4 dark:border-neutral-800">
+                  <Button
+                    variant="ghost"
+                    onClick={() => setVisibleStudentLimit((value) => value + STUDENT_PAGE_SIZE)}
+                    disabled={loading}
+                  >
+                    Show More Students
+                  </Button>
+                </div>
+              ) : null}
             </div>
           )}
         </Card>

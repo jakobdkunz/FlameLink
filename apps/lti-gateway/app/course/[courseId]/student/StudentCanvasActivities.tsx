@@ -1,7 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button, Card, TextInput } from '@flamelink/ui';
+import { api } from '@flamelink/convex-client';
+import type { Id } from '@flamelink/convex-client';
+import { useMutation, useQuery } from 'convex/react';
+import { useLtiClientSession } from '../../../_components/lti-convex-provider';
 
 type ActiveActivity =
   | {
@@ -28,30 +32,24 @@ type ActiveActivity =
       versesJson?: string | null;
     };
 
-export function StudentCanvasActivities({ courseId }: { courseId: string }) {
-  const [activity, setActivity] = useState<ActiveActivity | null>(null);
+export function StudentCanvasActivities() {
   const [word, setWord] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { session, error: sessionError } = useLtiClientSession();
+  const submitCanvasWordCloudAnswer = useMutation(api.functions.canvas.submitCanvasWordCloudAnswer);
+  const submitCanvasPollAnswer = useMutation(api.functions.canvas.submitCanvasPollAnswer);
+  const activity = useQuery(
+    api.functions.canvas.getCanvasActiveInteractive,
+    session
+      ? {
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+        }
+      : 'skip'
+  ) as ActiveActivity | null | undefined;
   const activityKey = useMemo(() => activity ? `${activity.kind}:${activity.sessionId}` : 'none', [activity]);
-
-  const loadActivity = useCallback(async () => {
-    try {
-      const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, { cache: 'no-store' });
-      if (!response.ok) return;
-      const payload = await response.json();
-      setActivity(payload);
-    } catch {
-      setActivity(null);
-    }
-  }, [courseId]);
-
-  useEffect(() => {
-    void loadActivity();
-    const id = window.setInterval(() => void loadActivity(), 5000);
-    return () => window.clearInterval(id);
-  }, [loadActivity]);
 
   useEffect(() => {
     setWord('');
@@ -65,16 +63,24 @@ export function StudentCanvasActivities({ courseId }: { courseId: string }) {
     setError(null);
     setMessage(null);
     try {
-      const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Unable to submit response');
+      if (!session) throw new Error('Canvas client session is not ready');
+      if (body.kind === 'wordcloud') {
+        await submitCanvasWordCloudAnswer({
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          sessionId: body.sessionId as Id<'wordCloudSessions'>,
+          text: String(body.text ?? ''),
+        });
+      } else if (body.kind === 'poll') {
+        await submitCanvasPollAnswer({
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          sessionId: body.sessionId as Id<'pollSessions'>,
+          optionIdx: Number(body.optionIdx),
+        });
+      }
       setMessage('Submitted!');
       setWord('');
-      await loadActivity();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to submit response');
     } finally {
@@ -145,7 +151,7 @@ export function StudentCanvasActivities({ courseId }: { courseId: string }) {
         )}
 
         {activity.kind !== 'bible' && message ? <div className="text-green-700 bg-green-50 border border-green-200 rounded-lg p-3 dark:text-green-200 dark:bg-green-900/30 dark:border-green-800">{message}</div> : null}
-        {error ? <div className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 dark:text-red-200 dark:bg-red-900/30 dark:border-red-800">{error}</div> : null}
+        {error || sessionError ? <div className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 dark:text-red-200 dark:bg-red-900/30 dark:border-red-800">{error || sessionError}</div> : null}
       </div>
     </Card>
   );

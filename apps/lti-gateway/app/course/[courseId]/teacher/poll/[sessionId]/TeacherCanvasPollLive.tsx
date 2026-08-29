@@ -1,7 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card } from '@flamelink/ui';
+import { api } from '@flamelink/convex-client';
+import type { Id } from '@flamelink/convex-client';
+import { useMutation, useQuery } from 'convex/react';
+import { useLtiClientSession } from '../../../../../_components/lti-convex-provider';
 
 type PollResults = {
   session?: { prompt?: string; showResults?: boolean };
@@ -20,20 +24,22 @@ export function TeacherCanvasPollLive({
   courseTitle: string;
   gradient: string;
 }) {
-  const [data, setData] = useState<PollResults | null>(null);
   const [showLocal, setShowLocal] = useState<boolean | null>(null);
   const [toggling, setToggling] = useState(false);
-
-  const loadResults = useCallback(async () => {
-    const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/activity?kind=poll&sessionId=${encodeURIComponent(sessionId)}`, { cache: 'no-store' });
-    if (response.ok) setData(await response.json());
-  }, [courseId, sessionId]);
-
-  useEffect(() => {
-    void loadResults();
-    const id = window.setInterval(() => void loadResults(), 3000);
-    return () => window.clearInterval(id);
-  }, [loadResults]);
+  const { session } = useLtiClientSession();
+  const heartbeatCanvasActivity = useMutation(api.functions.canvas.heartbeatCanvasActivity);
+  const closeCanvasActivity = useMutation(api.functions.canvas.closeCanvasActivity);
+  const toggleCanvasPollResults = useMutation(api.functions.canvas.toggleCanvasPollResults);
+  const data = useQuery(
+    api.functions.canvas.getCanvasPollResults,
+    session
+      ? {
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          sessionId: sessionId as Id<'pollSessions'>,
+        }
+      : 'skip'
+  ) as PollResults | undefined;
 
   useEffect(() => {
     if (data?.session && showLocal === null) {
@@ -42,15 +48,17 @@ export function TeacherCanvasPollLive({
   }, [data?.session, showLocal]);
 
   useEffect(() => {
-    const heartbeat = () => fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action: 'heartbeat', kind: 'poll', sessionId }),
+    if (!session) return;
+    const heartbeat = () => heartbeatCanvasActivity({
+      sectionId: session.sectionId as Id<'sections'>,
+      canvasSessionToken: session.clientToken,
+      kind: 'poll',
+      sessionId,
     }).catch(() => undefined);
     void heartbeat();
     const id = window.setInterval(() => void heartbeat(), 10000);
     return () => window.clearInterval(id);
-  }, [courseId, sessionId]);
+  }, [heartbeatCanvasActivity, session, sessionId]);
 
   const total = data?.totalAnswers ?? 0;
   const showResults = showLocal ?? data?.session?.showResults ?? false;
@@ -62,11 +70,14 @@ export function TeacherCanvasPollLive({
       <div className="relative z-10 max-w-4xl mx-auto space-y-6">
         <div className="mb-2 flex items-center justify-between gap-3">
           <Button variant="ghost" className="bg-white/80 dark:bg-neutral-900/80" onClick={async () => {
-            await fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ action: 'close', kind: 'poll', sessionId }),
-            }).catch(() => undefined);
+            if (session) {
+              await closeCanvasActivity({
+                sectionId: session.sectionId as Id<'sections'>,
+                canvasSessionToken: session.clientToken,
+                kind: 'poll',
+                sessionId,
+              }).catch(() => undefined);
+            }
             window.location.href = `/course/${encodeURIComponent(courseId)}/teacher`;
           }}>← Back</Button>
           <div className="flex-1 text-center">
@@ -95,19 +106,18 @@ export function TeacherCanvasPollLive({
           <div className="flex justify-between items-center mt-5">
             <div className="text-slate-500 dark:text-slate-400">{total} {total === 1 ? 'response' : 'responses'}</div>
             <Button disabled={toggling} onClick={async () => {
+              if (!session) return;
               setShowLocal((previous) => !(previous ?? data?.session?.showResults ?? false));
               setToggling(true);
               try {
-                const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, {
-                  method: 'POST',
-                  headers: { 'content-type': 'application/json' },
-                  body: JSON.stringify({ action: 'toggle-results', kind: 'poll', sessionId }),
+                const payload = await toggleCanvasPollResults({
+                  sectionId: session.sectionId as Id<'sections'>,
+                  canvasSessionToken: session.clientToken,
+                  sessionId: sessionId as Id<'pollSessions'>,
                 });
-                const payload = await response.json().catch(() => null);
-                if (response.ok && typeof payload?.showResults === 'boolean') {
+                if (typeof payload?.showResults === 'boolean') {
                   setShowLocal(payload.showResults);
                 }
-                void loadResults();
               } finally {
                 setToggling(false);
               }

@@ -2,7 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '@flamelink/ui';
+import { api } from '@flamelink/convex-client';
+import type { Id } from '@flamelink/convex-client';
+import { ATTENDANCE_CODE_LENGTH, createEmptyAttendanceCodeDigits, isValidAttendanceCode } from '@flamelink/lib';
+import { useMutation } from 'convex/react';
 import { HiOutlineUserGroup } from 'react-icons/hi2';
+import { useLtiClientSession } from '../../../_components/lti-convex-provider';
 import { StudentCanvasActivities } from './StudentCanvasActivities';
 
 type CheckInResult = {
@@ -51,46 +56,42 @@ export function StudentCanvasCourse({
   const input2Ref = useRef<HTMLInputElement>(null);
   const input3Ref = useRef<HTMLInputElement>(null);
   const inputRefs = useMemo(() => [input0Ref, input1Ref, input2Ref, input3Ref], []);
-  const [digits, setDigits] = useState(['', '', '', '']);
+  const [digits, setDigits] = useState(createEmptyAttendanceCodeDigits);
   const [checking, setChecking] = useState(false);
   const [confirmMessage, setConfirmMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [blockedUntil, setBlockedUntil] = useState<number | null>(null);
   const lastSubmittedRef = useRef<string | null>(null);
-
-  const checkInUrl = useMemo(
-    () => `/api/course/${encodeURIComponent(courseId)}/check-in`,
-    [courseId]
-  );
+  const { session, error: sessionError } = useLtiClientSession();
+  const checkInCanvasAttendance = useMutation(api.functions.canvas.checkInCanvasAttendance);
 
   const submitCode = useCallback(
     async (attendanceCode: string) => {
       if (checking) return;
-      if (!/^[0-9]{4}$/.test(attendanceCode)) return;
+      if (!isValidAttendanceCode(attendanceCode)) return;
 
       setChecking(true);
       setConfirmMessage(null);
       setErrorMessage(null);
 
       try {
-        const response = await fetch(checkInUrl, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ attendanceCode }),
-        });
-        const result = (await response.json()) as CheckInResult;
-        if (!response.ok && /only students can check in/i.test(result.error ?? '')) {
+        if (!session) {
           window.location.href = `/dev/session/student?courseId=${encodeURIComponent(courseId)}`;
           return;
         }
+        const result = await checkInCanvasAttendance({
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          attendanceCode,
+        }) as CheckInResult;
         if (result.ok) {
           setConfirmMessage('Checked in successfully!');
-          setDigits(['', '', '', '']);
+          setDigits(createEmptyAttendanceCodeDigits());
           setBlockedUntil(null);
           window.setTimeout(() => inputRefs[0].current?.focus(), 0);
         } else if (result.error && /already checked in/i.test(result.error)) {
           setConfirmMessage('You already checked in for this class.');
-          setDigits(['', '', '', '']);
+          setDigits(createEmptyAttendanceCodeDigits());
           setBlockedUntil(null);
         } else {
           setErrorMessage(result.error || 'Failed to check in. Please try again.');
@@ -104,7 +105,7 @@ export function StudentCanvasCourse({
         setChecking(false);
       }
     },
-    [checkInUrl, checking, inputRefs]
+    [checkInCanvasAttendance, checking, courseId, inputRefs, session]
   );
 
   useEffect(() => {
@@ -136,7 +137,7 @@ export function StudentCanvasCourse({
 
   function handlePaste(event: React.ClipboardEvent<HTMLInputElement>) {
     event.preventDefault();
-    const pastedDigits = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4).split('');
+    const pastedDigits = event.clipboardData.getData('text').replace(/\D/g, '').slice(0, ATTENDANCE_CODE_LENGTH).split('');
     if (pastedDigits.length === 0) return;
     lastSubmittedRef.current = null;
     setDigits((previous) => {
@@ -146,7 +147,7 @@ export function StudentCanvasCourse({
       });
       return next;
     });
-    inputRefs[Math.min(pastedDigits.length, 4) - 1].current?.focus();
+    inputRefs[Math.min(pastedDigits.length, ATTENDANCE_CODE_LENGTH) - 1].current?.focus();
   }
 
   const blocked = Boolean(blockedUntil && blockedUntil > Date.now());
@@ -194,8 +195,8 @@ export function StudentCanvasCourse({
         {confirmMessage && (
           <div className="text-green-700 bg-green-50 border border-green-200 rounded-lg p-3 dark:text-green-200 dark:bg-green-900/30 dark:border-green-800">{confirmMessage}</div>
         )}
-        {errorMessage && !blocked && (
-          <div className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 dark:text-red-200 dark:bg-red-900/30 dark:border-red-800">{errorMessage}</div>
+        {(errorMessage || sessionError) && !blocked && (
+          <div className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 dark:text-red-200 dark:bg-red-900/30 dark:border-red-800">{errorMessage || sessionError}</div>
         )}
         <div className="flex items-center justify-center">
           <button className="text-blue-500 dark:text-blue-400 font-medium hover:underline" onClick={() => { window.location.href = `/course/${encodeURIComponent(courseId)}/student/my-attendance`; }}>
@@ -204,7 +205,7 @@ export function StudentCanvasCourse({
         </div>
       </Card>
 
-      <StudentCanvasActivities courseId={courseId} />
+      <StudentCanvasActivities />
 
       <div className="flex items-center justify-between">
         <div className="text-slate-600 dark:text-slate-300 text-sm">My courses</div>

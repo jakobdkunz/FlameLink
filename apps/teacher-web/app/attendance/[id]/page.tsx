@@ -16,6 +16,9 @@ type AttendanceStatus = {
   checkedIn: number;
   progress: number;
   attendanceCode: string | null;
+  expiresAt: number | null;
+  codeIsActive: boolean;
+  codeExpired: boolean;
 };
 type SectionAccessStatus =
   | { status: "ok"; section: { title?: string; gradient?: string; joinCode?: string } }
@@ -123,6 +126,8 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
       setIsStarting(false);
     }
   }, [sectionId, sectionAccess?.status, loadStatus, startAttendance, startAttendanceForDate, devMode, selectedEpochMs, demoArgs]);
+
+  const codeExpired = Boolean(status?.codeExpired);
 
   useEffect(() => {
     if (getAttendanceStatus) {
@@ -286,7 +291,13 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
               </div>
             ) : (
               <>
-                <div className="mt-4 flex items-center justify-center">
+                {codeExpired ? (
+                  <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100">
+                    <div className="text-lg font-semibold">This attendance code has expired.</div>
+                    <div className="mt-1 text-sm">Generate a new code before asking students to check in.</div>
+                  </div>
+                ) : null}
+                <div className={`mt-4 flex items-center justify-center ${codeExpired ? 'opacity-45 grayscale' : ''}`}>
                   <div className={`transition-transform duration-200 ${codePulse ? 'scale-105' : 'scale-100'}`}>
                     <div className="flex items-center">
                       <HiOutlineUserGroup className="w-24 h-24 text-slate-800 dark:text-slate-200 flex-shrink-0 mr-6 sm:mr-8" />
@@ -347,7 +358,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
         {/* Generate new code button - Fixed Bottom */}
         <div className="fixed bottom-5 left-0 right-0 flex justify-center px-4">
           <Button className="inline-flex items-center gap-2 shadow-soft" onClick={start} disabled={isStarting}>
-            <HiOutlineArrowPath className="h-5 w-5" /> {isStarting ? 'Generating…' : 'Generate New Code'}
+            <HiOutlineArrowPath className="h-5 w-5" /> {isStarting ? 'Generating…' : codeExpired ? 'Generate Replacement Code' : 'Generate New Code'}
           </Button>
         </div>
       </div>

@@ -60,7 +60,7 @@ async function handleLogin(request: Request, formData: FormData | null = null) {
   authorizationUrl.searchParams.set('state', randomUUID());
   authorizationUrl.searchParams.set('nonce', randomUUID());
 
-  return NextResponse.redirect(authorizationUrl);
+  return NextResponse.redirect(authorizationUrl, { status: 303 });
 }
 
 export async function GET(request: Request) {

@@ -43,6 +43,10 @@ async function parseClaims(idToken: string) {
     return LtiLaunchClaimsSchema.parse(verified.payload);
   }
 
+  if (env('LTI_ALLOW_UNSIGNED_LAUNCH_TOKENS') !== 'true') {
+    throw new Error('LTI_JWKS_URL is required unless unsigned launch tokens are explicitly enabled');
+  }
+
   const decoded = decodeJwt(idToken);
   return LtiLaunchClaimsSchema.parse(decoded);
 }

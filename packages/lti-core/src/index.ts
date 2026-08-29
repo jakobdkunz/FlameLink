@@ -31,6 +31,34 @@ export const GatewaySessionSchema = z.object({
 
 export type GatewaySession = z.infer<typeof GatewaySessionSchema>;
 
+export const CanvasClientScopeSchema = z.union([
+  z.literal('attendance:read:self'),
+  z.literal('attendance:read:section'),
+  z.literal('attendance:check_in:self'),
+  z.literal('attendance:write:section'),
+  z.literal('activities:read:section'),
+  z.literal('activities:submit:self'),
+  z.literal('activities:manage:section'),
+  z.literal('settings:write:section'),
+]);
+
+export type CanvasClientScope = z.infer<typeof CanvasClientScopeSchema>;
+
+export const CanvasClientSessionSchema = z.object({
+  kind: z.literal('canvas_client'),
+  sub: z.string().min(1),
+  role: LtiRoleSchema,
+  issuer: z.string().min(1),
+  audience: z.string().min(1),
+  courseId: z.string().min(1),
+  sectionId: z.string().min(1),
+  scopes: z.array(CanvasClientScopeSchema).min(1),
+  issuedAt: z.number().int().nonnegative(),
+  expiresAt: z.number().int().nonnegative(),
+});
+
+export type CanvasClientSession = z.infer<typeof CanvasClientSessionSchema>;
+
 function base64UrlEncode(value: Buffer | string) {
   const buffer = Buffer.isBuffer(value) ? value : Buffer.from(value, 'utf8');
   return buffer
@@ -70,6 +98,14 @@ export function parseGatewaySessionToken(token: string, secret: string): Gateway
   } catch {
     return null;
   }
+}
+
+export function createCanvasClientToken(session: CanvasClientSession, secret: string): string {
+  const payload = CanvasClientSessionSchema.parse(session);
+  const payloadJson = JSON.stringify(payload);
+  const encodedPayload = base64UrlEncode(payloadJson);
+  const signature = createHmac('sha256', secret).update(encodedPayload).digest();
+  return `${encodedPayload}.${base64UrlEncode(signature)}`;
 }
 
 export function courseShellHref(session: Pick<GatewaySession, 'courseId' | 'role'>) {

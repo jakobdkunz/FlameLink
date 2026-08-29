@@ -21,3 +21,9 @@ export function formatDateFromTimestamp(timestamp: number): string {
 
 export { isValidEmail } from './email';
 export { getWorkosRedirectUri } from './workos';
+export {
+  ATTENDANCE_CODE_LENGTH,
+  ATTENDANCE_CODE_PATTERN,
+  createEmptyAttendanceCodeDigits,
+  isValidAttendanceCode,
+} from './attendance';

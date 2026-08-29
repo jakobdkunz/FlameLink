@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { request as httpsRequest } from 'node:https';
+import { join } from 'node:path';
 import { importPKCS8, SignJWT } from 'jose';
 import { api, createConvexHttpClient, type Id } from './convex';
 import { env, getPrivateKeyPem } from './lti-keys';
@@ -12,6 +15,98 @@ type NrpsMember = {
   family_name?: string;
   email?: string;
 };
+
+type LocalCanvasResponse = {
+  ok: boolean;
+  status: number;
+  headers: {
+    get(name: string): string | null;
+  };
+  text(): Promise<string>;
+  json(): Promise<unknown>;
+};
+
+function localCanvasCa() {
+  const configured = env('NODE_EXTRA_CA_CERTS')?.replace(/^"|"$/g, '');
+  const candidates = [
+    configured,
+    process.env.HOME ? join(process.env.HOME, 'Library/Application Support/mkcert/rootCA.pem') : undefined,
+  ].filter((value): value is string => Boolean(value));
+  const caPath = candidates.find((candidate) => existsSync(candidate));
+  return caPath ? readFileSync(caPath) : undefined;
+}
+
+function shouldUseLocalCanvasHttps(url: string) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && ['localhost', '127.0.0.1', '::1'].includes(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
+async function localCanvasFetch(url: string, init: RequestInit = {}): Promise<LocalCanvasResponse> {
+  if (!shouldUseLocalCanvasHttps(url)) {
+    return fetch(url, init);
+  }
+
+  const parsed = new URL(url);
+  const body =
+    typeof init.body === 'string' || init.body instanceof URLSearchParams
+      ? init.body.toString()
+      : init.body == null
+        ? undefined
+        : String(init.body);
+  const headers = new Headers(init.headers);
+  const ca = localCanvasCa();
+
+  return await new Promise((resolve, reject) => {
+    const request = httpsRequest(
+      {
+        method: init.method ?? 'GET',
+        hostname: parsed.hostname,
+        port: parsed.port ? Number(parsed.port) : 443,
+        path: `${parsed.pathname}${parsed.search}`,
+        headers: Object.fromEntries(headers.entries()),
+        ca,
+      },
+      (response) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+        response.on('end', () => {
+          const responseBody = Buffer.concat(chunks).toString('utf8');
+          const responseHeaders = new Headers();
+          for (const [key, value] of Object.entries(response.headers)) {
+            if (Array.isArray(value)) {
+              responseHeaders.set(key, value.join(', '));
+            } else if (typeof value === 'string') {
+              responseHeaders.set(key, value);
+            }
+          }
+          const status = response.statusCode ?? 0;
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            headers: {
+              get(name: string) {
+                return responseHeaders.get(name);
+              },
+            },
+            async text() {
+              return responseBody;
+            },
+            async json() {
+              return JSON.parse(responseBody);
+            },
+          });
+        });
+      }
+    );
+    request.on('error', reject);
+    if (body) request.write(body);
+    request.end();
+  });
+}
 
 function parseLinkHeader(linkHeader: string | null) {
   if (!linkHeader) return null;
@@ -52,7 +147,7 @@ async function fetchNrpsMembers(contextMembershipsUrl: string, accessToken: stri
   let nextUrl: string | null = contextMembershipsUrl;
 
   while (nextUrl) {
-    const response = await fetch(nextUrl, {
+    const response = await localCanvasFetch(nextUrl, {
       headers: {
         Authorization: `Bearer ${accessToken}`,
         Accept: 'application/vnd.ims.lti-nrps.v2.membershipcontainer+json',
@@ -91,7 +186,7 @@ export async function syncCanvasRosterFromLaunch(params: {
     };
   }
 
-  const tokenResponse = await fetch(assertion.tokenEndpoint, {
+  const tokenResponse = await localCanvasFetch(assertion.tokenEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({

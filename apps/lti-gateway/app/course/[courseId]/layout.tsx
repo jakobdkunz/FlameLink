@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import { courseRootHref } from '@flamelink/lti-core';
 import { CourseChrome } from '../../_components/course-chrome';
+import { LtiConvexProvider } from '../../_components/lti-convex-provider';
 import { requireGatewaySession } from '../../_lib/session';
 import type { ReactNode } from 'react';
 
@@ -15,5 +16,9 @@ export default async function CourseLayout({
   const session = await requireGatewaySession(courseId);
   if (!session) redirect(courseRootHref(courseId));
 
-  return <CourseChrome session={session}>{children}</CourseChrome>;
+  return (
+    <LtiConvexProvider courseId={courseId}>
+      <CourseChrome session={session}>{children}</CourseChrome>
+    </LtiConvexProvider>
+  );
 }

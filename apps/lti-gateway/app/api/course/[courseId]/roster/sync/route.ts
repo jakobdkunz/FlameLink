@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { readCourseSession } from '../../../../_lib/course-session';
+import { requireSameOrigin } from '../../../../_lib/csrf';
 import { syncCanvasRosterFromLaunch } from '../../../../../_lib/nrps';
 
 type RouteContext = {
@@ -25,7 +26,10 @@ function friendlyRosterSyncError(error: unknown) {
   return 'Unable to sync Canvas roster. Please try again.';
 }
 
-export async function POST(_request: Request, { params }: RouteContext) {
+export async function POST(request: Request, { params }: RouteContext) {
+  const csrfError = requireSameOrigin(request);
+  if (csrfError) return csrfError;
+
   const resolved = await readCourseSession(params.courseId);
   if ('error' in resolved) return resolved.error;
   if (resolved.session.role !== 'teacher') {

@@ -8,7 +8,14 @@
  * @module
  */
 
+import type * as crons from "../crons.js";
+import type * as functions__attendanceAggregates from "../functions/_attendanceAggregates.js";
+import type * as functions__attendanceCore from "../functions/_attendanceCore.js";
+import type * as functions__attendanceSummaries from "../functions/_attendanceSummaries.js";
+import type * as functions__attendanceTotals from "../functions/_attendanceTotals.js";
 import type * as functions__auth from "../functions/_auth.js";
+import type * as functions__canvasAuth from "../functions/_canvasAuth.js";
+import type * as functions__historyRoster from "../functions/_historyRoster.js";
 import type * as functions__identity from "../functions/_identity.js";
 import type * as functions__rateLimit from "../functions/_rateLimit.js";
 import type * as functions__tz from "../functions/_tz.js";
@@ -33,7 +40,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  crons: typeof crons;
+  "functions/_attendanceAggregates": typeof functions__attendanceAggregates;
+  "functions/_attendanceCore": typeof functions__attendanceCore;
+  "functions/_attendanceSummaries": typeof functions__attendanceSummaries;
+  "functions/_attendanceTotals": typeof functions__attendanceTotals;
   "functions/_auth": typeof functions__auth;
+  "functions/_canvasAuth": typeof functions__canvasAuth;
+  "functions/_historyRoster": typeof functions__historyRoster;
   "functions/_identity": typeof functions__identity;
   "functions/_rateLimit": typeof functions__rateLimit;
   "functions/_tz": typeof functions__tz;

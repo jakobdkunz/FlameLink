@@ -3,6 +3,10 @@
 import { useState } from 'react';
 import { Button } from '@flamelink/ui';
 import { HiOutlineArrowPath } from 'react-icons/hi2';
+import { InfoTooltip } from '../../../../_components/attendance-history-ui';
+
+const CANVAS_ROSTER_TOOLTIP =
+  "This course roster is managed in Canvas. To add or remove students, modify the course roster in Canvas, then select 'Sync from Canvas.'";
 
 function formatSyncTime(value: number | null | undefined) {
   if (!value) return 'Not synced yet';
@@ -54,7 +58,10 @@ export function CanvasRosterSync({
     <div className="space-y-2">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div>
-          <div className="text-sm font-medium text-slate-700 dark:text-slate-300">Managed by Canvas</div>
+          <div className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300">
+            <span>Managed by Canvas</span>
+            <InfoTooltip text={CANVAS_ROSTER_TOOLTIP} />
+          </div>
           <div className="text-xs text-slate-500 dark:text-slate-400">{formatSyncTime(syncedAt)}</div>
         </div>
         <Button variant="ghost" disabled={!canSync || syncing} onClick={syncRoster} className="inline-flex items-center justify-center gap-2">

@@ -19,7 +19,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     const convex = createConvexHttpClient();
     const data = await convex.query(api.functions.canvas.exportCanvasSectionHistory, {
       sectionId: resolved.sectionId,
-      gatewaySessionToken: resolved.gatewaySessionToken,
+      canvasSessionToken: resolved.gatewaySessionToken,
     });
     return NextResponse.json(data);
   } catch (error) {

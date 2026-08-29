@@ -4,6 +4,11 @@ import type { Id, Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { requireStudent, requireTeacher, requireTeacherOwnsSection } from "./_auth";
 import { getEasternDayBounds } from "./_tz";
+import {
+  getAttendanceSummaryRows,
+  warmAttendanceSummaryRows,
+} from "./_attendanceSummaries";
+import { getHistoryRosterIndex, getHistoryRosterPage } from "./_historyRoster";
 
 async function getActiveClassDaysForSection(
   ctx: QueryCtx,
@@ -39,6 +44,10 @@ export const getSectionHistory = query({
     sectionId: v.id("sections"),
     offset: v.number(),
     limit: v.number(),
+    studentOffset: v.optional(v.number()),
+    studentLimit: v.optional(v.number()),
+    studentSearch: v.optional(v.string()),
+    studentIds: v.optional(v.array(v.id("users"))),
     demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -54,43 +63,45 @@ export const getSectionHistory = query({
     // Apply pagination against active class days
     const totalDays = allClassDays.length;
     const pageForDisplay = allClassDays.slice(args.offset, args.offset + args.limit);
-    const classDayIds = pageForDisplay.map(cd => cd._id);
     
-    // Get all students enrolled in this section
-    const enrollments = await ctx.db
-      .query("enrollments")
-      .withIndex("by_section", (q) => q.eq("sectionId", args.sectionId))
-      .collect();
-    
-    const studentIds = enrollments.map(e => e.studentId);
-    const enrollmentByStudent = new Map(enrollments.map(e => [e.studentId, e]));
-    const students = await Promise.all(
-      studentIds.map(id => ctx.db.get(id))
+    const rosterPage = await getHistoryRosterPage(ctx, {
+      sectionId: args.sectionId as Id<"sections">,
+      studentOffset: args.studentOffset,
+      studentLimit: args.studentLimit,
+      studentSearch: args.studentSearch,
+      studentIds: args.studentIds,
+    });
+    const students = rosterPage.students;
+    const enrollmentByStudent = rosterPage.enrollmentByStudent;
+    const visibleCells = pageForDisplay.flatMap((classDay) =>
+      students.map((student) => ({ classDayId: classDay._id, studentId: student._id }))
     );
-    
-    // Get attendance records for the paginated class days via indexed lookups
-    const attendanceRecords = classDayIds.length > 0
-      ? (await Promise.all(
-          classDayIds.map((id) =>
-            ctx.db
-              .query("attendanceRecords")
-              .withIndex("by_classDay", (q) => q.eq("classDayId", id))
-              .collect()
-          )
-        )).flat()
-      : [];
-    
-    // Get manual status changes for the paginated class days via indexed lookups
-    const manualChanges = classDayIds.length > 0
-      ? (await Promise.all(
-          classDayIds.map((id) =>
-            ctx.db
-              .query("manualStatusChanges")
-              .withIndex("by_classDay", (q) => q.eq("classDayId", id))
-              .collect()
-          )
-        )).flat()
-      : [];
+
+    // Read only the visible student/day cells instead of every record for each visible day.
+    const [attendanceRecords, manualChanges] = visibleCells.length > 0
+      ? await Promise.all([
+          Promise.all(
+            visibleCells.map(({ classDayId, studentId }) =>
+              ctx.db
+                .query("attendanceRecords")
+                .withIndex("by_classDay_student", (q) =>
+                  q.eq("classDayId", classDayId).eq("studentId", studentId)
+                )
+                .first()
+            )
+          ).then((records) => records.filter((record): record is Doc<"attendanceRecords"> => Boolean(record))),
+          Promise.all(
+            visibleCells.map(({ classDayId, studentId }) =>
+              ctx.db
+                .query("manualStatusChanges")
+                .withIndex("by_classDay_student", (q) =>
+                  q.eq("classDayId", classDayId).eq("studentId", studentId)
+                )
+                .first()
+            )
+          ).then((changes) => changes.filter((change): change is Doc<"manualStatusChanges"> => Boolean(change))),
+        ])
+      : [[], []];
     // Resolve instructor names for manual changes
     const teacherIds = Array.from(
       new Set(
@@ -119,8 +130,6 @@ export const getSectionHistory = query({
     
     // Build student records and track absence totals per student
     const studentRecords = students.map(student => {
-      if (!student) return null;
-      
       const records = pageForDisplay.map(classDay => {
         const attendanceRecord = attendanceMap.get(`${classDay._id}-${student._id}`);
         const manualChange = manualChangeMap.get(`${classDay._id}-${student._id}`);
@@ -161,63 +170,13 @@ export const getSectionHistory = query({
         studentId: student._id,
         records,
       };
-    }).filter(Boolean);
-    // Compute total ABSENT counts per student across ALL active days in section
-    const allClassDayIds = allClassDays.map(cd => cd._id as Id<'classDays'>);
-    const allAttendance = allClassDayIds.length > 0
-      ? (await Promise.all(
-          allClassDayIds.map((id) =>
-            ctx.db
-              .query("attendanceRecords")
-              .withIndex("by_classDay", (q) => q.eq("classDayId", id))
-              .collect()
-          )
-        )).flat()
-      : [];
-    const allManual = allClassDayIds.length > 0
-      ? (await Promise.all(
-          allClassDayIds.map((id) =>
-            ctx.db
-              .query("manualStatusChanges")
-              .withIndex("by_classDay", (q) => q.eq("classDayId", id))
-              .collect()
-          )
-        )).flat()
-      : [];
-    const arByDayStudent = new Map<string, Doc<'attendanceRecords'>>();
-    for (const ar of allAttendance) arByDayStudent.set(`${ar.classDayId}-${ar.studentId}`, ar as Doc<'attendanceRecords'>);
-    const mcByDayStudent = new Map<string, Doc<'manualStatusChanges'>>();
-    for (const mc of allManual) mcByDayStudent.set(`${mc.classDayId}-${mc.studentId}`, mc as Doc<'manualStatusChanges'>);
-    const absencesByStudentId = new Map<string, number>();
-    for (const s of students) {
-      if (!s) continue;
-      let count = 0;
-      for (const classDay of allClassDays) {
-        const k = `${classDay._id}-${s._id}`;
-        const ar = arByDayStudent.get(k);
-        const mc = mcByDayStudent.get(k);
-        const original = ar?.status || "BLANK";
-        const hasManual = !!mc && mc.status !== "BLANK";
-        let effective: "PRESENT" | "ABSENT" | "EXCUSED" | "NOT_JOINED" | "BLANK" = hasManual ? (mc!.status as any) : (original as any);
-        if (!hasManual && (!ar || ar.status === "BLANK")) {
-          const { nextStartMs } = getEasternDayBounds(classDay.date as number);
-          const endOfDay = nextStartMs;
-          const enroll = enrollmentByStudent.get(s._id as Id<'users'>);
-          const wasEnrolledByDay = !!enroll && enroll.createdAt <= endOfDay && (!enroll.removedAt || enroll.removedAt > endOfDay);
-          if (now >= endOfDay) effective = wasEnrolledByDay ? "ABSENT" : "NOT_JOINED";
-        }
-        if (effective === "ABSENT") count++;
-      }
-      absencesByStudentId.set(s._id as string, count);
-    }
-
+    });
     return {
-      students: students.filter(Boolean).map(s => ({
-        id: s!._id,
-        firstName: s!.firstName,
-        lastName: s!.lastName,
-        email: s!.email,
-        totalAbsences: absencesByStudentId.get(s!._id as string) || 0,
+      students: students.map(s => ({
+        id: s._id,
+        firstName: s.firstName,
+        lastName: s.lastName,
+        email: s.email,
       })),
       days: pageForDisplay.map(cd => ({
         id: cd._id,
@@ -227,8 +186,67 @@ export const getSectionHistory = query({
       })),
       records: studentRecords,
       totalDays,
+      totalStudents: rosterPage.totalStudents,
       offset: args.offset,
       limit: args.limit,
+      studentOffset: rosterPage.studentOffset,
+      studentLimit: rosterPage.studentLimit,
+      studentSearch: rosterPage.studentSearch,
+    };
+  },
+});
+
+export const getSectionHistoryRosterIndex = query({
+  args: {
+    sectionId: v.id("sections"),
+    demoUserEmail: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    return await getHistoryRosterIndex(ctx, args.sectionId as Id<"sections">);
+  },
+});
+
+export const getSectionAttendanceSummaries = query({
+  args: {
+    sectionId: v.id("sections"),
+    studentIds: v.array(v.id("users")),
+    demoUserEmail: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    const rows = await getAttendanceSummaryRows(
+      ctx,
+      args.sectionId as Id<"sections">,
+      args.studentIds as Id<"users">[]
+    );
+    return {
+      summaries: rows.map((row) => ({
+        studentId: row.studentId,
+        totalAbsences: row.totalAbsences,
+        computedAt: row.computedAt,
+      })),
+    };
+  },
+});
+
+export const warmSectionAttendanceSummaries = mutation({
+  args: {
+    sectionId: v.id("sections"),
+    studentIds: v.array(v.id("users")),
+    demoUserEmail: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    return {
+      summaries: await warmAttendanceSummaryRows(
+        ctx,
+        args.sectionId as Id<"sections">,
+        args.studentIds as Id<"users">[]
+      ),
     };
   },
 });

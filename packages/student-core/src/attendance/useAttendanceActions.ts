@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useMutation } from 'convex/react';
 import { api, Id } from '@flamelink/convex-client';
+import { isValidAttendanceCode } from '@flamelink/lib';
 
 export function useAttendanceActions(effectiveUserId?: Id<'users'> | null) {
   const checkInMutation = useMutation(api.functions.attendance.checkIn);
@@ -9,7 +10,7 @@ export function useAttendanceActions(effectiveUserId?: Id<'users'> | null) {
 
   const onCheckin = useMemo(() => {
     return async (code: string) => {
-      if (!/^[0-9]{4}$/.test(code) || !effectiveUserId || checking) return { ok: false, error: 'Invalid code' as string | null, blockedUntil: null as number | null };
+      if (!isValidAttendanceCode(code) || !effectiveUserId || checking) return { ok: false, error: 'Invalid code' as string | null, blockedUntil: null as number | null };
       try {
         setChecking(true);
         const result: unknown = await checkInMutation({ attendanceCode: code });
@@ -27,5 +28,3 @@ export function useAttendanceActions(effectiveUserId?: Id<'users'> | null) {
 
   return { checking, onCheckin, didSubmitRef };
 }
-
-

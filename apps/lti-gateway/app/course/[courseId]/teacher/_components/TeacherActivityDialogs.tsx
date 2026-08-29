@@ -2,38 +2,13 @@
 
 import { useState } from 'react';
 import { Button, Modal, TextInput } from '@flamelink/ui';
+import { api } from '@flamelink/convex-client';
+import type { Id } from '@flamelink/convex-client';
+import { useMutation } from 'convex/react';
+import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
+import { BIBLE_BOOKS, BIBLE_TRANSLATIONS } from '../../../../_lib/bible-options';
 
 type ActivityKind = 'wordcloud' | 'poll' | 'bible';
-
-const BIBLE_BOOKS = [
-  'Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy',
-  'Joshua', 'Judges', 'Ruth', '1 Samuel', '2 Samuel',
-  '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra',
-  'Nehemiah', 'Esther', 'Job', 'Psalms', 'Proverbs',
-  'Ecclesiastes', 'Song of Solomon', 'Isaiah', 'Jeremiah', 'Lamentations',
-  'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos',
-  'Obadiah', 'Jonah', 'Micah', 'Nahum', 'Habakkuk',
-  'Zephaniah', 'Haggai', 'Zechariah', 'Malachi',
-  'Matthew', 'Mark', 'Luke', 'John', 'Acts',
-  'Romans', '1 Corinthians', '2 Corinthians', 'Galatians', 'Ephesians',
-  'Philippians', 'Colossians', '1 Thessalonians', '2 Thessalonians', '1 Timothy',
-  '2 Timothy', 'Titus', 'Philemon', 'Hebrews', 'James',
-  '1 Peter', '2 Peter', '1 John', '2 John', '3 John',
-  'Jude', 'Revelation',
-];
-
-const TRANSLATIONS = [
-  { id: 'web', label: 'World English Bible (WEB)' },
-  { id: 'webbe', label: 'World English Bible, British Edition (WEBBE)' },
-  { id: 'oeb-us', label: 'Open English Bible (US)' },
-  { id: 'oeb-cw', label: 'Open English Bible (Commonwealth)' },
-  { id: 'kjv', label: 'King James Version (KJV)' },
-  { id: 'asv', label: 'American Standard Version (ASV)' },
-  { id: 'bbe', label: 'Bible in Basic English (BBE)' },
-  { id: 'darby', label: 'Darby Bible' },
-  { id: 'dra', label: 'Douay-Rheims 1899 American Edition' },
-  { id: 'ylt', label: "Young's Literal Translation (YLT, NT only)" },
-];
 
 function sessionIdToString(value: unknown) {
   if (typeof value === 'string') return value;
@@ -61,6 +36,9 @@ export function TeacherActivityDialogs({
   const [translation, setTranslation] = useState('web');
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { session } = useLtiClientSession();
+  const startCanvasWordCloud = useMutation(api.functions.canvas.startCanvasWordCloud);
+  const startCanvasPoll = useMutation(api.functions.canvas.startCanvasPoll);
 
   const normalizedBookQuery = bookQuery.trim().toLowerCase();
   const bookMatches = normalizedBookQuery.length === 0
@@ -72,39 +50,43 @@ export function TeacherActivityDialogs({
     setWorking(true);
     setError(null);
     try {
-      const body = (() => {
-        if (kind === 'wordcloud') {
-          return {
-            action: 'start',
-            kind,
-            prompt: wordPrompt,
-            showPromptToStudents: showPrompt,
-            allowMultipleAnswers: allowMultiple,
-          };
-        }
-        if (kind === 'bible') {
-          return {
+      if (!session) {
+        throw new Error('Canvas client session is not ready');
+      }
+
+      let sessionId: string;
+      if (kind === 'wordcloud') {
+        const created = await startCanvasWordCloud({
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          prompt: wordPrompt,
+          showPromptToStudents: showPrompt,
+          allowMultipleAnswers: allowMultiple,
+        });
+        sessionId = sessionIdToString(created);
+      } else if (kind === 'poll') {
+        const created = await startCanvasPoll({
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          prompt: pollPrompt,
+          options: options.map((option) => option.trim()).filter(Boolean),
+        });
+        sessionId = sessionIdToString(created);
+      } else {
+        const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
             action: 'start',
             kind,
             reference: bibleReference,
             translationId: translation,
-          };
-        }
-        return {
-          action: 'start',
-          kind,
-          prompt: pollPrompt,
-          options: options.map((option) => option.trim()).filter(Boolean),
-        };
-      })();
-      const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/activity`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Unable to start activity');
-      const sessionId = sessionIdToString(payload.sessionId);
+          }),
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Unable to start activity');
+        sessionId = sessionIdToString(payload.sessionId);
+      }
       onClose();
       window.location.href = `/course/${encodeURIComponent(courseId)}/teacher/${kind}/${encodeURIComponent(sessionId)}`;
     } catch (startError) {
@@ -220,7 +202,7 @@ export function TeacherActivityDialogs({
                 onChange={(event) => setTranslation(event.target.value)}
                 className="w-full rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm px-2 py-1.5 text-neutral-900 dark:text-neutral-100"
               >
-                {TRANSLATIONS.map((item) => (
+                {BIBLE_TRANSLATIONS.map((item) => (
                   <option key={item.id} value={item.id}>{item.label}</option>
                 ))}
               </select>

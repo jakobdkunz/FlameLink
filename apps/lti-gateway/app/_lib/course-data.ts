@@ -61,7 +61,7 @@ export async function fetchCanvasCourseSnapshot(courseId: string): Promise<{
   const convex = createConvexHttpClient();
   const snapshot = await convex.query(api.functions.canvas.getCanvasCourseSnapshot, {
     sectionId: session.sectionId as Id<'sections'>,
-    gatewaySessionToken: rawSession,
+    canvasSessionToken: rawSession,
   });
 
   return { session, snapshot: snapshot as CanvasCourseSnapshot | null };

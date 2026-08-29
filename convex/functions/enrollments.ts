@@ -2,6 +2,11 @@ import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { requireTeacher, requireTeacherOwnsSection, requireStudent } from "./_auth";
+import {
+  adjustActiveEnrollmentCount,
+  adjustLiveAttendanceCountersForEnrollmentChange,
+} from "./_attendanceAggregates";
+import { rebuildStudentSectionAttendanceTotal } from "./_attendanceTotals";
 
 export const create = mutation({
   args: {
@@ -22,17 +27,23 @@ export const create = mutation({
     
     if (existing) {
       // If previously removed, resurrect by clearing removedAt
-      if ((existing as any).removedAt) {
+      if (existing.removedAt !== undefined) {
         await ctx.db.patch(existing._id, { removedAt: undefined });
+        await adjustActiveEnrollmentCount(ctx, args.sectionId, 1);
+        await adjustLiveAttendanceCountersForEnrollmentChange(ctx, args.sectionId, args.studentId, 1);
+        await rebuildStudentSectionAttendanceTotal(ctx, args.sectionId, args.studentId);
       }
       return existing._id; // Already enrolled
     }
     
-    return await ctx.db.insert("enrollments", {
+    const enrollmentId = await ctx.db.insert("enrollments", {
       sectionId: args.sectionId,
       studentId: args.studentId,
       createdAt: Date.now(),
     });
+    await adjustActiveEnrollmentCount(ctx, args.sectionId, 1);
+    await adjustLiveAttendanceCountersForEnrollmentChange(ctx, args.sectionId, args.studentId, 1);
+    return enrollmentId;
   },
 });
 
@@ -81,7 +92,12 @@ export const remove = mutation({
     
     if (enrollment) {
       // Soft-remove to keep history; mark removedAt
-      await ctx.db.patch(enrollment._id, { removedAt: Date.now() });
+      if (enrollment.removedAt === undefined) {
+        await ctx.db.patch(enrollment._id, { removedAt: Date.now() });
+        await adjustActiveEnrollmentCount(ctx, args.sectionId, -1);
+        await adjustLiveAttendanceCountersForEnrollmentChange(ctx, args.sectionId, args.studentId, -1);
+        await rebuildStudentSectionAttendanceTotal(ctx, args.sectionId, args.studentId);
+      }
     }
   },
 });
@@ -108,8 +124,11 @@ export const joinByCode = mutation({
       .first();
     if (existing) {
       // If soft-removed, resurrect
-      if ((existing as any).removedAt) {
+      if (existing.removedAt !== undefined) {
         await ctx.db.patch(existing._id, { removedAt: undefined });
+        await adjustActiveEnrollmentCount(ctx, section._id as Id<'sections'>, 1);
+        await adjustLiveAttendanceCountersForEnrollmentChange(ctx, section._id as Id<'sections'>, student._id, 1);
+        await rebuildStudentSectionAttendanceTotal(ctx, section._id as Id<'sections'>, student._id);
       }
       return { ok: true as const, sectionId: section._id };
     }
@@ -118,6 +137,8 @@ export const joinByCode = mutation({
       studentId: student._id,
       createdAt: Date.now(),
     });
+    await adjustActiveEnrollmentCount(ctx, section._id as Id<'sections'>, 1);
+    await adjustLiveAttendanceCountersForEnrollmentChange(ctx, section._id as Id<'sections'>, student._id, 1);
     return { ok: true as const, sectionId: section._id, enrollmentId };
   }
 });
