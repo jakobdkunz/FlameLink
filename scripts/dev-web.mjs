@@ -24,6 +24,7 @@ function baseEnv() {
     "PNPM_HOME",
     "NVM_DIR",
     "NODE_OPTIONS",
+    "LTI_DEV_SESSION_MAX_AGE_MS",
   ];
   for (const k of passKeys) {
     const v = process.env[k];

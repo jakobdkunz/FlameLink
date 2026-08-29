@@ -42,6 +42,16 @@ type SectionAccessStatus =
   | { status: "forbidden" | "not_found" };
 const STUDENT_PAGE_SIZE = 25;
 const HISTORY_QUERY_CACHE_TTL_MS = 5 * 60 * 1000;
+const LEGACY_HISTORY_API_HOSTS = new Set(['careful-cheetah-951.convex.cloud']);
+
+function usesLegacyHistoryApi() {
+  try {
+    const url = process.env.NEXT_PUBLIC_CONVEX_URL;
+    return Boolean(url && LEGACY_HISTORY_API_HOSTS.has(new URL(url).host));
+  } catch {
+    return false;
+  }
+}
 
 export default function HistoryPage() {
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
@@ -68,6 +78,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   const [limit, setLimit] = useState<number>(12);
   const sectionId = params.id as unknown as Id<'sections'>;
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
+  const isLegacyHistoryApi = usesLegacyHistoryApi();
   const demoArgs = useMemo(
     () => (isDemoMode && demoUserEmail ? { demoUserEmail } : {}),
     [isDemoMode, demoUserEmail]
@@ -107,7 +118,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   const section = sectionAccess?.status === "ok" ? sectionAccess.section : null;
   const rosterIndex = useQuery(
     api.functions.history.getSectionHistoryRosterIndex,
-    initialized && authReady && params.id && sectionAccess?.status === "ok"
+    !isLegacyHistoryApi && initialized && authReady && params.id && sectionAccess?.status === "ok"
       ? { sectionId, ...demoArgs }
       : "skip"
   ) as RosterIndex | undefined;
@@ -136,16 +147,18 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
     ? debouncedRosterSearchMatches.slice(0, visibleStudentLimit).map((student) => student.id as Id<'users'>)
     : undefined;
   const historyQueryArgs = authReady && params.id && sectionAccess?.status === "ok"
-    ? {
-        sectionId,
-        offset,
-        limit,
-        studentOffset: 0,
-        studentLimit: visibleStudentLimit,
-        studentSearch: rosterIndex ? undefined : studentSearchForQuery,
-        studentIds: debouncedRosterStudentIds,
-        ...demoArgs,
-      }
+    ? isLegacyHistoryApi
+      ? { sectionId, offset, limit, ...demoArgs }
+      : {
+          sectionId,
+          offset,
+          limit,
+          studentOffset: 0,
+          studentLimit: visibleStudentLimit,
+          studentSearch: rosterIndex ? undefined : studentSearchForQuery,
+          studentIds: debouncedRosterStudentIds,
+          ...demoArgs,
+        }
     : null;
   const historyCacheKey = historyQueryArgs ? JSON.stringify(historyQueryArgs) : null;
   const cachedHistory = useMemo(() => {
@@ -427,6 +440,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   );
   const attendanceSummaryQueries = useMemo<RequestForQueries>(() => {
     if (
+      isLegacyHistoryApi ||
       !showAbsenceTotals ||
       !authReady ||
       !params.id ||
@@ -447,7 +461,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
       };
     }
     return queries;
-  }, [absenceSummaryDayStart, authReady, demoUserEmail, displayedStudentIds, isDemoMode, params.id, sectionAccess?.status, sectionId, showAbsenceTotals]);
+  }, [absenceSummaryDayStart, authReady, demoUserEmail, displayedStudentIds, isDemoMode, isLegacyHistoryApi, params.id, sectionAccess?.status, sectionId, showAbsenceTotals]);
   const attendanceSummaryResults = useQueries(attendanceSummaryQueries) as {
     [key: string]: AttendanceSummaryResult | undefined | Error;
   };
@@ -456,6 +470,13 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   );
   const absenceTotalsByStudent = useMemo(() => {
     const byId = new Map<string, number>();
+    if (isLegacyHistoryApi) {
+      for (const student of students) {
+        if (student.totalAbsences !== undefined) {
+          byId.set(String(student.id), student.totalAbsences);
+        }
+      }
+    }
     for (const result of Object.values(attendanceSummaryResults)) {
       if (!result || result instanceof Error) continue;
       for (const summary of result.summaries) {
@@ -463,7 +484,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
       }
     }
     return byId;
-  }, [attendanceSummaryResults]);
+  }, [attendanceSummaryResults, isLegacyHistoryApi, students]);
   const missingAbsenceTotalStudentIds = useMemo(
     () => displayedStudentIds.filter((studentId) => !absenceTotalsByStudent.has(String(studentId))),
     [absenceTotalsByStudent, displayedStudentIds]
@@ -499,13 +520,14 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
 
   useEffect(() => {
     if (
+      isLegacyHistoryApi ||
       !showAbsenceTotals ||
       attendanceSummariesLoading ||
       missingAbsenceTotalStudentIds.length === 0 ||
       isStudentSearchPending
     ) return;
     void warmVisibleAbsenceTotals(missingAbsenceTotalStudentIds);
-  }, [attendanceSummariesLoading, isStudentSearchPending, missingAbsenceTotalStudentIds, showAbsenceTotals, warmVisibleAbsenceTotals]);
+  }, [attendanceSummariesLoading, isLegacyHistoryApi, isStudentSearchPending, missingAbsenceTotalStudentIds, showAbsenceTotals, warmVisibleAbsenceTotals]);
 
   function updateStudentSearch(value: string) {
     setStudentSearchInput(value);

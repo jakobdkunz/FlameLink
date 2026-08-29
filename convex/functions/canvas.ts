@@ -23,6 +23,7 @@ import { requireCanvasSessionForSection, requireGatewaySessionForSection } from 
 import {
   checkInStudentWithAttendanceCode,
   getLiveAttendanceCodeLookup,
+  setAttendancePausedForSection,
   startOrRotateAttendanceForSection,
 } from "./_attendanceCore";
 import {
@@ -487,6 +488,7 @@ async function getCanvasAttendanceStatusForSection(ctx: QueryCtx | MutationCtx, 
       expiresAt: null,
       codeIsActive: false,
       codeExpired: false,
+      codePaused: false,
     };
   }
 
@@ -504,6 +506,7 @@ async function getCanvasAttendanceStatusForSection(ctx: QueryCtx | MutationCtx, 
     expiresAt: classDay.attendanceCodeExpiresAt ?? null,
     codeIsActive,
     codeExpired: Boolean(classDay.attendanceCode) && !codeIsActive,
+    codePaused: Boolean(liveCode?.pausedAt),
   };
 }
 
@@ -887,6 +890,28 @@ export const startCanvasAttendance = mutation({
       classDayId: classDay._id,
       ...(await getCanvasAttendanceStatusForSection(ctx, args.sectionId)),
     };
+  },
+});
+
+export const setCanvasAttendancePaused = mutation({
+  args: {
+    sectionId: v.id("sections"),
+    paused: v.boolean(),
+    canvasSessionToken: v.string(),
+  },
+  handler: async (ctx, args) => {
+    await requireCanvasSessionForSection(ctx, {
+      sectionId: args.sectionId,
+      canvasSessionToken: args.canvasSessionToken,
+      role: "teacher",
+      scope: "attendance:write:section",
+    });
+
+    await setAttendancePausedForSection(ctx, {
+      sectionId: args.sectionId,
+      paused: args.paused,
+    });
+    return await getCanvasAttendanceStatusForSection(ctx, args.sectionId);
   },
 });
 

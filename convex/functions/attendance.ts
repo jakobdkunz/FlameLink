@@ -11,6 +11,7 @@ import {
   createOrRotateClassDayWithCode,
   getLiveAttendanceCodeLookup,
   pruneExpiredAttendanceCodes,
+  setAttendancePausedForSection,
   startOrRotateAttendanceForSection,
 } from "./_attendanceCore";
 
@@ -103,6 +104,7 @@ export const getAttendanceStatus = query({
         expiresAt: null,
         codeIsActive: false,
         codeExpired: false,
+        codePaused: false,
       };
     }
     
@@ -123,6 +125,7 @@ export const getAttendanceStatus = query({
       expiresAt: classDay.attendanceCodeExpiresAt ?? null,
       codeIsActive,
       codeExpired: Boolean(classDay.attendanceCode) && !codeIsActive,
+      codePaused: Boolean(liveCode?.pausedAt),
     };
   },
 });
@@ -259,6 +262,25 @@ export const startAttendance = mutation({
     await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
     return await startOrRotateAttendanceForSection(ctx, {
       sectionId: args.sectionId,
+    });
+  },
+});
+
+export const setAttendancePaused = mutation({
+  args: {
+    sectionId: v.id("sections"),
+    paused: v.boolean(),
+    date: v.optional(v.number()),
+    demoUserEmail: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx, args.demoUserEmail);
+    if (user.role !== "TEACHER") throw new Error("Forbidden");
+    await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
+    return await setAttendancePausedForSection(ctx, {
+      sectionId: args.sectionId,
+      paused: args.paused,
+      date: args.date,
     });
   },
 });

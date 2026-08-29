@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { env } from '../../_lib/lti-keys';
+import { brandedLtiErrorResponse } from '../../_lib/branded-error-response';
 
 type LoginParams = {
   issuer: string | null;
@@ -37,13 +38,12 @@ async function handleLogin(request: Request, formData: FormData | null = null) {
   const { issuer, clientId, loginHint, ltiMessageHint, targetLinkUri } = readLoginParams(url, formData);
 
   if (!issuer || !clientId || !loginHint || !ltiMessageHint || !targetLinkUri) {
-    return NextResponse.json(
-      {
-        error: 'Invalid LTI login initiation',
-        message: 'Missing issuer, client_id, login_hint, lti_message_hint, or target_link_uri.',
-      },
-      { status: 400 }
-    );
+    return brandedLtiErrorResponse({
+      status: 400,
+      title: 'Canvas could not start FlameLink',
+      message: 'The Canvas launch request was incomplete. Return to the course and open SnapRoll Attendance again.',
+      details: 'Invalid LTI login initiation: missing issuer, client_id, login_hint, lti_message_hint, or target_link_uri.',
+    });
   }
 
   const authorizationUrl = new URL(
@@ -63,10 +63,33 @@ async function handleLogin(request: Request, formData: FormData | null = null) {
   return NextResponse.redirect(authorizationUrl, { status: 303 });
 }
 
+async function safelyHandleLogin(request: Request, formData: FormData | null = null) {
+  try {
+    return await handleLogin(request, formData);
+  } catch (error) {
+    console.warn('Invalid LTI login initiation', error);
+    return brandedLtiErrorResponse({
+      status: 400,
+      title: 'Canvas could not start FlameLink',
+      message: 'FlameLink could not process the Canvas launch request. Return to the course and open SnapRoll Attendance again.',
+      details: error instanceof Error ? error.stack || error.message : String(error),
+    });
+  }
+}
+
 export async function GET(request: Request) {
-  return handleLogin(request);
+  return safelyHandleLogin(request);
 }
 
 export async function POST(request: Request) {
-  return handleLogin(request, await request.formData());
+  try {
+    return safelyHandleLogin(request, await request.formData());
+  } catch (error) {
+    return brandedLtiErrorResponse({
+      status: 400,
+      title: 'Canvas could not start FlameLink',
+      message: 'The Canvas launch request could not be read. Return to the course and open SnapRoll Attendance again.',
+      details: error instanceof Error ? error.stack || error.message : String(error),
+    });
+  }
 }

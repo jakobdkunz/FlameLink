@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, TextInput, Modal, Skeleton } from '@flamelink/ui';
+import { Button, Card, TextInput, Modal, Skeleton, hasSavedScrollPosition, saveScrollPosition, useRestoreScrollPosition } from '@flamelink/ui';
 import { HiOutlineCog6Tooth, HiOutlineUserGroup, HiOutlineDocumentChartBar, HiOutlinePlus, HiOutlineSparkles, HiOutlineTrash, HiOutlineChevronDown } from 'react-icons/hi2';
 import { api } from '@flamelink/convex-client';
 import { useQuery, useMutation } from 'convex/react';
@@ -14,6 +14,8 @@ import BiblePassageStartModal from './_components/BiblePassageStartModal';
 import { useDemoUser } from '../_components/DemoUserContext';
 
 type SectionDoc = Doc<'sections'>;
+
+let dashboardReturnCache: { teacherId: string; sections: SectionDoc[] } | null = null;
 
 // (dynamic modals are rendered inline at bottom via IIFE)
 
@@ -53,6 +55,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
   const router = useRouter();
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
   const [mounted, setMounted] = useState(false);
+  const [returningFromAttendance, setReturningFromAttendance] = useState(false);
   const [customizeModal, setCustomizeModal] = useState<{ open: boolean; section: SectionDoc | null }>({ open: false, section: null });
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createTitle, setCreateTitle] = useState('');
@@ -87,8 +90,16 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
     api.functions.sections.getByTeacher,
     teacherId ? { teacherId, ...demoArgs } : "skip"
   ) as SectionDoc[] | undefined;
-  const isSectionsLoading = !!teacherId && sectionsResult === undefined;
-  const sections = useMemo(() => (sectionsResult ?? []) as SectionDoc[], [sectionsResult]);
+  const cachedReturn = returningFromAttendance
+    && dashboardReturnCache
+    && (!teacherId || dashboardReturnCache.teacherId === teacherId)
+    ? dashboardReturnCache
+    : null;
+  const renderTeacherId = teacherId ?? (cachedReturn?.teacherId as Id<'users'> | undefined) ?? null;
+  const visibleSectionsResult = sectionsResult ?? cachedReturn?.sections;
+  const isSectionsLoading = !!renderTeacherId && visibleSectionsResult === undefined;
+  const sections = useMemo(() => (visibleSectionsResult ?? []) as SectionDoc[], [visibleSectionsResult]);
+  useRestoreScrollPosition('teacher-dashboard', mounted && Boolean(renderTeacherId) && !isSectionsLoading);
   const backfillJoinCodes = useMutation(api.functions.sections.backfillJoinCodesForTeacher);
   // const devMode = (process.env.NEXT_PUBLIC_DEV_MODE ?? 'false') === 'true';
 
@@ -113,7 +124,15 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
     return available[randomIndex] || 'gradient-3';
   }
 
-  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => {
+    setReturningFromAttendance(hasSavedScrollPosition('teacher-dashboard'));
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!teacherId || !sectionsResult) return;
+    dashboardReturnCache = { teacherId, sections: sectionsResult };
+  }, [sectionsResult, teacherId]);
 
   useEffect(() => {
     if (!sections || sections.length === 0) return;
@@ -222,7 +241,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
     );
   }
 
-  if (!teacherId || isSectionsLoading) {
+  if (!renderTeacherId || isSectionsLoading) {
     return (
       <div className="relative">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
@@ -327,7 +346,13 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                         </div>
                       )}
                       {/* Attendance button with responsive label */}
-                      <Button className="flex-1 truncate" onClick={() => router.push(`/attendance/${s._id}`)}>
+                      <Button
+                        className="flex-1 truncate"
+                        onClick={() => {
+                          saveScrollPosition('teacher-dashboard');
+                          router.push(`/attendance/${s._id}?gradient=${encodeURIComponent(s.gradient || 'gradient-1')}`);
+                        }}
+                      >
                         <span className="hidden sm:inline">Take Attendance</span>
                         <span className="sm:hidden">Attendance</span>
                       </Button>

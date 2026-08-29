@@ -2,8 +2,7 @@ import { NextResponse } from 'next/server';
 import { createCanvasClientToken, type CanvasClientScope } from '@flamelink/lti-core';
 import { requireGatewaySession } from '../../../_lib/session';
 import { requireSameOrigin } from '../../_lib/csrf';
-
-const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+import { resolveLtiSessionMaxAgeMs } from './session-duration';
 
 function scopesForRole(role: 'teacher' | 'student'): CanvasClientScope[] {
   if (role === 'teacher') {
@@ -35,7 +34,7 @@ export async function POST(request: Request) {
 
   const session = await requireGatewaySession(courseId);
   if (!session?.sectionId) {
-    return NextResponse.json({ error: 'Canvas session missing' }, { status: 401 });
+    return NextResponse.json({ error: 'Canvas session missing', code: 'session_missing' }, { status: 401 });
   }
 
   const secret = process.env.LTI_GATEWAY_SESSION_SECRET;
@@ -44,10 +43,14 @@ export async function POST(request: Request) {
   }
 
   const now = Date.now();
-  const launchedMax = session.launchedAt + TWELVE_HOURS_MS;
-  const expiresAt = Math.min(now + TWELVE_HOURS_MS, launchedMax);
+  const sessionMaxAgeMs = resolveLtiSessionMaxAgeMs({
+    nodeEnv: process.env.NODE_ENV,
+    developmentOverride: process.env.LTI_DEV_SESSION_MAX_AGE_MS,
+  });
+  const launchedMax = session.launchedAt + sessionMaxAgeMs;
+  const expiresAt = Math.min(now + sessionMaxAgeMs, launchedMax);
   if (expiresAt <= now) {
-    return NextResponse.json({ error: 'Canvas launch session expired' }, { status: 401 });
+    return NextResponse.json({ error: 'Canvas launch session expired', code: 'launch_expired' }, { status: 401 });
   }
 
   const clientToken = createCanvasClientToken(

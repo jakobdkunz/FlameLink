@@ -18,7 +18,7 @@ export function CourseChrome({ session, children }: CourseChromeProps) {
   return (
     <div className="min-h-dvh bg-transparent dark:bg-transparent">
       <header className="sticky top-0 z-50 border-b border-slate-200 dark:border-neutral-800 bg-white/80 dark:bg-neutral-950/80 backdrop-blur">
-        <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-4 sm:px-6 py-3 sm:py-4">
+        <div className="mx-auto grid w-full max-w-screen-2xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-4 sm:px-6 py-3 sm:py-4">
           <div className="min-w-0 overflow-hidden">
             <a href={href} className="relative flex max-w-full items-center gap-0.5 whitespace-nowrap overflow-hidden hover:opacity-80 transition" aria-label="FlameLink home">
               <span className="inline-flex items-center gap-0.5">
@@ -34,7 +34,7 @@ export function CourseChrome({ session, children }: CourseChromeProps) {
           </div>
         </div>
       </header>
-      <main className="relative z-0 mx-auto max-w-6xl px-4 sm:px-6 pt-6 sm:pt-8 pb-6 sm:pb-8">{children}</main>
+      <main className="relative z-0 mx-auto max-w-screen-2xl px-4 sm:px-6 pt-6 sm:pt-8 pb-6 sm:pb-8">{children}</main>
     </div>
   );
 }

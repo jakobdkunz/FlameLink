@@ -57,6 +57,10 @@ export function generateAttendanceCode() {
   return (ATTENDANCE_CODE_MIN + Math.floor(Math.random() * ATTENDANCE_CODE_SPACE)).toString();
 }
 
+export function attendancePausedMessage(sectionTitle: string) {
+  return `Attendance is paused for ${sectionTitle}. Ask your instructor to resume attendance or to manually mark your attendance.`;
+}
+
 async function archiveActiveAttendanceCode(ctx: MutationCtx, activeCode: Doc<"activeAttendanceCodes">) {
   await ctx.db.delete(activeCode._id);
 }
@@ -144,6 +148,7 @@ async function upsertActiveAttendanceCode(
       code: args.code,
       classDayId: args.classDayId,
       expiresAt: args.expiresAt,
+      pausedAt: undefined,
       updatedAt: args.now,
     });
     return existing._id;
@@ -324,6 +329,39 @@ export async function getLiveAttendanceCodeLookup(ctx: QueryCtx | MutationCtx, c
   return activeCode;
 }
 
+export async function setAttendancePausedForSection(
+  ctx: MutationCtx,
+  args: {
+    sectionId: Id<"sections">;
+    paused: boolean;
+    date?: number;
+  }
+) {
+  const now = Date.now();
+  const { startMs, nextStartMs } = getEasternDayBounds(args.date ?? now);
+  const classDay = await ctx.db
+    .query("classDays")
+    .withIndex("by_section_date", (q) =>
+      q.eq("sectionId", args.sectionId).gte("date", startMs).lt("date", nextStartMs)
+    )
+    .first();
+  if (!classDay) throw new Error("Start attendance before pausing it.");
+
+  const activeCode = await getLiveAttendanceCodeLookup(ctx, classDay, now);
+  if (!activeCode) throw new Error("This attendance code has expired. Create a new code to continue.");
+
+  await ctx.db.patch(activeCode._id, {
+    pausedAt: args.paused ? activeCode.pausedAt ?? now : undefined,
+    updatedAt: now,
+  });
+
+  return {
+    paused: args.paused,
+    attendanceCode: activeCode.code,
+    expiresAt: activeCode.expiresAt,
+  };
+}
+
 async function getCheckInBucket(ctx: MutationCtx, userId: Id<"users">, key: string, now: number) {
   const buckets = await ctx.db
     .query("rateLimits")
@@ -396,33 +434,24 @@ async function resolveClassDayForCheckIn(
     sectionId?: Id<"sections">;
     now: number;
   }
-): Promise<{ ok: true; target: ResolvedCheckInTarget } | { ok: false; error: string }> {
-  if (args.sectionId) {
-    const activeCode = await ctx.db
-      .query("activeAttendanceCodes")
-      .withIndex("by_section_code", (q) =>
-        q.eq("sectionId", args.sectionId!).eq("code", args.code)
-      )
-      .first();
-    if (!activeCode || activeCode.expiresAt < args.now) return { ok: false as const, error: GENERIC_CHECK_IN_FAILURE };
-
-    const enrollment = await ctx.db
-      .query("enrollments")
-      .withIndex("by_section_student", (q) =>
-        q.eq("sectionId", activeCode.sectionId).eq("studentId", args.studentId)
-      )
-      .first();
-    if (!enrollment || enrollment.removedAt !== undefined) {
-      return { ok: false as const, error: GENERIC_CHECK_IN_FAILURE };
-    }
-    return { ok: true as const, target: { classDayId: activeCode.classDayId, sectionId: activeCode.sectionId } };
+): Promise<
+  | { ok: true; target: ResolvedCheckInTarget }
+  | { ok: false; error: string; countAttempt: boolean }
+> {
+  const activeCode = args.sectionId
+    ? await ctx.db
+        .query("activeAttendanceCodes")
+        .withIndex("by_section_code", (q) =>
+          q.eq("sectionId", args.sectionId!).eq("code", args.code)
+        )
+        .first()
+    : await ctx.db
+        .query("activeAttendanceCodes")
+        .withIndex("by_code", (q) => q.eq("code", args.code))
+        .first();
+  if (!activeCode || activeCode.expiresAt < args.now) {
+    return { ok: false as const, error: GENERIC_CHECK_IN_FAILURE, countAttempt: true };
   }
-
-  const activeCode = await ctx.db
-    .query("activeAttendanceCodes")
-    .withIndex("by_code", (q) => q.eq("code", args.code))
-    .first();
-  if (!activeCode || activeCode.expiresAt < args.now) return { ok: false as const, error: GENERIC_CHECK_IN_FAILURE };
 
   const enrollment = await ctx.db
     .query("enrollments")
@@ -431,7 +460,15 @@ async function resolveClassDayForCheckIn(
     )
     .first();
   if (!enrollment || enrollment.removedAt !== undefined) {
-    return { ok: false as const, error: GENERIC_CHECK_IN_FAILURE };
+    return { ok: false as const, error: GENERIC_CHECK_IN_FAILURE, countAttempt: true };
+  }
+  if (activeCode.pausedAt !== undefined) {
+    const section = await ctx.db.get(activeCode.sectionId);
+    return {
+      ok: false as const,
+      error: attendancePausedMessage(section?.title ?? "this class"),
+      countAttempt: false,
+    };
   }
 
   return {
@@ -477,6 +514,16 @@ export async function checkInStudentWithAttendanceCode(
   }
 
   const now = Date.now();
+  const resolved = await resolveClassDayForCheckIn(ctx, {
+    studentId: args.studentId,
+    code,
+    sectionId: args.sectionId,
+    now,
+  });
+  if (resolved.ok === false && !resolved.countAttempt) {
+    return { ok: false, error: resolved.error };
+  }
+
   const { blocked, bucket } = await getCheckInBucket(ctx, args.studentId, args.rateLimitKey, now);
   if (blocked) {
     return {
@@ -487,12 +534,6 @@ export async function checkInStudentWithAttendanceCode(
     };
   }
 
-  const resolved = await resolveClassDayForCheckIn(ctx, {
-    studentId: args.studentId,
-    code,
-    sectionId: args.sectionId,
-    now,
-  });
   if (resolved.ok === false) {
     return await recordCheckInFailure(ctx, {
       bucket,

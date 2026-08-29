@@ -5,6 +5,7 @@ import { TeacherHeaderRight } from './_components/TeacherHeaderRight';
 import { DemoUserSwitcher, WordmarkLink } from './_components/WordmarkLink';
 import { AuthGuard } from './_components/AuthGuard';
 import { Providers } from './providers';
+import { RuntimeErrorGuard } from '@flamelink/ui';
 
 export const metadata: Metadata = {
   title: 'FlameLink – Instructor',
@@ -39,9 +40,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <Providers>
+          <RuntimeErrorGuard product="Instructor">
           <div className="min-h-dvh bg-transparent dark:bg-transparent">
           <header className="sticky top-0 z-50 border-b border-slate-200 dark:border-neutral-800 bg-white/80 dark:bg-neutral-950/80 backdrop-blur">
-            <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-4 sm:px-6 py-3 sm:py-4">
+            <div className="mx-auto grid w-full max-w-screen-2xl grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center px-4 sm:px-6 py-3 sm:py-4">
               <div className="min-w-0 overflow-hidden">
                 <WordmarkLink />
               </div>
@@ -54,8 +56,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </div>
           </header>
           <AuthGuard />
-          <main className="relative z-0 mx-auto max-w-6xl px-4 sm:px-6 pt-6 sm:pt-8 pb-6 sm:pb-8">{children}</main>
-        </div>
+          <main className="relative z-0 mx-auto max-w-screen-2xl px-4 sm:px-6 pt-6 sm:pt-8 pb-6 sm:pb-8">{children}</main>
+          </div>
+          </RuntimeErrorGuard>
         </Providers>
         <script src="/theme.js" />
       </body>

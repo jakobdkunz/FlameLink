@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Script from 'next/script';
 import './globals.css';
 import { Orbitron } from 'next/font/google';
+import { RuntimeErrorGuard } from './_components/runtime-error-guard';
 
 export const metadata: Metadata = {
   title: 'FlameLink LTI Gateway',
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         ` }} />
       </head>
       <body>
-        {children}
+        <RuntimeErrorGuard>{children}</RuntimeErrorGuard>
         <Script src="/theme.js" strategy="afterInteractive" />
       </body>
     </html>

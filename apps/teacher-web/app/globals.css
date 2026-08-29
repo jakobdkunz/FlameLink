@@ -48,6 +48,7 @@ body {
 html, body {
   height: 100%;
 }
+
 @supports (height: 100dvh) {
   .min-h-dvh { min-height: 100dvh; }
 }

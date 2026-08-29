@@ -2,6 +2,7 @@ import { createRemoteJWKSet, decodeJwt, jwtVerify } from 'jose';
 import { NextResponse } from 'next/server';
 import { createConvexHttpClient, api, type Id } from '../../_lib/convex';
 import { syncCanvasRosterFromLaunch } from '../../_lib/nrps';
+import { brandedLtiErrorResponse } from '../../_lib/branded-error-response';
 import {
   LtiLaunchClaimsSchema,
   courseShellHref,
@@ -59,18 +60,28 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const formData = await request.formData();
-  const idToken = readFormField(formData, 'id_token');
-  if (!idToken) {
-    return NextResponse.json({ error: 'Missing id_token' }, { status: 400 });
-  }
-
-  const sessionSecret = env('LTI_GATEWAY_SESSION_SECRET');
-  if (!sessionSecret) {
-    return NextResponse.json({ error: 'Missing LTI_GATEWAY_SESSION_SECRET' }, { status: 500 });
-  }
-
   try {
+    const formData = await request.formData();
+    const idToken = readFormField(formData, 'id_token');
+    if (!idToken) {
+      return brandedLtiErrorResponse({
+        status: 400,
+        title: 'Canvas launch was incomplete',
+        message: 'Canvas did not provide the signed launch information FlameLink requires. Return to the course and open SnapRoll Attendance again.',
+        details: 'Invalid LTI launch: missing id_token form field.',
+      });
+    }
+
+    const sessionSecret = env('LTI_GATEWAY_SESSION_SECRET');
+    if (!sessionSecret) {
+      return brandedLtiErrorResponse({
+        status: 500,
+        title: 'FlameLink launch configuration is incomplete',
+        message: 'The integration server is missing required launch configuration. Expand the technical details and provide them to your FlameLink administrator.',
+        details: 'Missing LTI_GATEWAY_SESSION_SECRET.',
+      });
+    }
+
     const claims = await parseClaims(idToken);
     const role = normalizeLtiRole(claims['https://purl.imsglobal.org/spec/lti/claim/roles']);
     const context = resolveCourseContext(claims);
@@ -122,12 +133,11 @@ export async function POST(request: Request) {
     return redirect;
   } catch (error) {
     console.warn('Invalid LTI launch', error);
-    return NextResponse.json(
-      {
-        error: 'Invalid LTI launch',
-        message: error instanceof Error ? error.message : String(error),
-      },
-      { status: 400 }
-    );
+    return brandedLtiErrorResponse({
+      status: 400,
+      title: 'Canvas launch failed',
+      message: 'FlameLink could not verify this Canvas launch. Return to the course and open SnapRoll Attendance again.',
+      details: error instanceof Error ? error.stack || error.message : String(error),
+    });
   }
 }

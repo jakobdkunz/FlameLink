@@ -57,6 +57,8 @@ export default defineSchema({
     // If policy mode, capture the policy parameters used
     policyTimesPerWeek: v.optional(v.number()),
     policyDuration: v.optional(v.union(v.literal("semester"), v.literal("8week"))),
+    attendanceCheckinPoints: v.optional(v.number()), // Legacy participation setting.
+    participationCountsAttendance: v.optional(v.boolean()), // Legacy participation setting.
     participationCreditPointsPossible: v.optional(v.number()),
   })
     .index("by_teacher", ["teacherId"])
@@ -104,6 +106,7 @@ export default defineSchema({
     sectionId: v.id("sections"),
     classDayId: v.id("classDays"),
     expiresAt: v.number(),
+    pausedAt: v.optional(v.number()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -182,6 +185,7 @@ export default defineSchema({
     closedAt: v.optional(v.number()),
     instructorLastSeenAt: v.optional(v.number()),
     countsForParticipation: v.optional(v.boolean()),
+    points: v.optional(v.number()), // Legacy sessions created before participation scoring changed.
   })
     .index("by_section", ["sectionId"])
     .index("by_section_active", ["sectionId", "closedAt"]),
@@ -206,6 +210,7 @@ export default defineSchema({
     closedAt: v.optional(v.number()),
     instructorLastSeenAt: v.optional(v.number()),
     countsForParticipation: v.optional(v.boolean()),
+    points: v.optional(v.number()), // Legacy sessions created before participation scoring changed.
   })
     .index("by_section", ["sectionId"])
     .index("by_section_active", ["sectionId", "closedAt"]),

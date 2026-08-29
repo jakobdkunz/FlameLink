@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Card, Skeleton } from '@flamelink/ui';
+import { AttendanceBackdropAccents, AttendanceCodeSkeleton, Button, Card, FullscreenButton, Skeleton } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 import { useMutation, useQuery } from 'convex/react';
-import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineDevicePhoneMobile, HiOutlineGlobeAlt, HiOutlineUserGroup } from 'react-icons/hi2';
+import { useRouter } from 'next/navigation';
+import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineDevicePhoneMobile, HiOutlineGlobeAlt, HiOutlinePause, HiOutlinePlay, HiOutlineUserGroup } from 'react-icons/hi2';
 import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
 
 type AttendanceStatus = {
@@ -17,6 +18,7 @@ type AttendanceStatus = {
   expiresAt: number | null;
   codeIsActive: boolean;
   codeExpired: boolean;
+  codePaused: boolean;
 };
 
 export function TeacherCanvasAttendance({
@@ -28,14 +30,18 @@ export function TeacherCanvasAttendance({
   courseTitle: string;
   gradient: string;
   }) {
+    const router = useRouter();
     const [code, setCode] = useState('....');
     const [isStarting, setIsStarting] = useState(false);
+    const [isTogglingPause, setIsTogglingPause] = useState(false);
+    const [isExiting, setIsExiting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [codePulse, setCodePulse] = useState(false);
     const prevCodeRef = useRef<string | null>(null);
     const startedOnLoadRef = useRef(false);
   const { session, loading: sessionLoading, error: sessionError } = useLtiClientSession();
   const startCanvasAttendance = useMutation(api.functions.canvas.startCanvasAttendance);
+  const setCanvasAttendancePaused = useMutation(api.functions.canvas.setCanvasAttendancePaused);
   const status = useQuery(
     api.functions.canvas.getCanvasAttendanceStatus,
     session
@@ -66,6 +72,23 @@ export function TeacherCanvasAttendance({
     }
   }, [session, startCanvasAttendance]);
 
+  const togglePause = useCallback(async () => {
+    if (!session || !status?.codeIsActive || isTogglingPause) return;
+    setIsTogglingPause(true);
+    setError(null);
+    try {
+      await setCanvasAttendancePaused({
+        sectionId: session.sectionId as Id<'sections'>,
+        canvasSessionToken: session.clientToken,
+        paused: !status.codePaused,
+      });
+    } catch (pauseError) {
+      setError(pauseError instanceof Error ? pauseError.message : 'Unable to update attendance');
+    } finally {
+      setIsTogglingPause(false);
+    }
+  }, [isTogglingPause, session, setCanvasAttendancePaused, status?.codeIsActive, status?.codePaused]);
+
   useEffect(() => {
     if (status && (!status.hasActiveAttendance || !status.attendanceCode) && !startedOnLoadRef.current) {
       startedOnLoadRef.current = true;
@@ -89,10 +112,30 @@ export function TeacherCanvasAttendance({
   }, [code]);
 
   const codeExpired = Boolean(status?.codeExpired);
+  const loadedAttendanceCode = code !== '....' ? code : status?.attendanceCode ?? null;
+  const displayedCode = loadedAttendanceCode ?? '0000';
+  const codeLoading = sessionLoading || !status;
+
+  const leaveAttendance = useCallback(() => {
+    if (isExiting) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      router.push(`/course/${encodeURIComponent(courseId)}/teacher`);
+      return;
+    }
+    setIsExiting(true);
+  }, [courseId, isExiting, router]);
 
   return (
     <div className="relative" style={{ height: 'calc(100vh - 120px - 80px)' }}>
-      <div className={`pointer-events-none fixed inset-0 ${gradient}`} style={{ opacity: 0.45 }} />
+      <div
+        className={`pointer-events-none fixed inset-0 ${gradient}`}
+        style={gradient === 'gradient-1'
+          ? {
+              background: 'linear-gradient(135deg, #6b21a8 0%, #3730a3 100%)',
+              opacity: 0.48,
+            }
+          : { opacity: 0.45 }}
+      />
       <div className="pointer-events-none fixed inset-0 bg-white/12 dark:bg-black/30" />
       <div
         className="pointer-events-none fixed -inset-[20%] opacity-30 animate-[gradient_drift_14s_linear_infinite]"
@@ -103,15 +146,24 @@ export function TeacherCanvasAttendance({
               : 'radial-gradient(40% 60% at 30% 30%, rgba(99,102,241,0.32), transparent), radial-gradient(50% 40% at 70% 60%, rgba(16,185,129,0.32), transparent)'
         }}
       />
-      <div className="relative z-10 flex flex-col h-full">
+      <AttendanceBackdropAccents />
+      <div
+        className={`attendance-page-content relative z-10 flex h-full flex-col ${isExiting ? 'attendance-page-exit' : ''}`}
+        onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (isExiting) router.push(`/course/${encodeURIComponent(courseId)}/teacher`);
+        }}
+      >
         <div className="grid grid-cols-[1fr,auto,1fr] items-center mb-6">
-          <Button variant="ghost" className="inline-flex items-center gap-2 bg-white/80 dark:bg-neutral-900/80 hover:bg-white dark:hover:bg-neutral-800 text-slate-900 dark:text-neutral-100 border border-slate-200 dark:border-neutral-800 rounded-xl justify-self-start" onClick={() => { window.location.href = `/course/${encodeURIComponent(courseId)}/teacher`; }}>
+          <Button variant="ghost" className="inline-flex items-center gap-2 !border-white/70 !bg-white/60 text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-xl backdrop-saturate-150 hover:!bg-white/75 dark:!border-white/10 dark:!bg-neutral-900/60 dark:text-neutral-100 dark:hover:!bg-neutral-900/75 rounded-xl justify-self-start" onClick={leaveAttendance}>
             <HiOutlineArrowLeft className="h-5 w-5" /> Back
           </Button>
           <div className="justify-self-center text-center">
             <div className="text-lg font-semibold truncate max-w-[80vw]">{courseTitle}</div>
           </div>
-          <div className="justify-self-end" />
+          <div className="justify-self-end">
+            <FullscreenButton showLabel />
+          </div>
         </div>
 
         {error || sessionError ? (
@@ -119,83 +171,86 @@ export function TeacherCanvasAttendance({
         ) : null}
 
         <div className="flex-1 flex items-center justify-center">
-          <Card className="p-6 sm:p-10 text-center bg-white/80 dark:bg-neutral-900/80 backdrop-blur">
-            <div className="text-sm uppercase tracking-wide text-slate-500">
-              Attendance Code
-            </div>
-            {sessionLoading || !status ? (
-              <div className="mt-4 grid place-items-center gap-4">
-                <Skeleton className="h-12 w-48" />
-                <Skeleton className="h-10 w-40" />
+          <Card className="!border-white/70 !bg-white/60 p-6 text-center shadow-[0_20px_60px_rgba(15,23,42,0.18)] backdrop-blur-2xl backdrop-saturate-150 dark:!border-white/10 dark:!bg-neutral-900/55 sm:p-10">
+            {!status?.codePaused ? (
+              <div className="text-sm uppercase tracking-wide text-slate-500">
+                Attendance Code
               </div>
-            ) : (
-              <>
-                {codeExpired ? (
-                  <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100">
-                    <div className="text-lg font-semibold">This attendance code has expired.</div>
-                    <div className="mt-1 text-sm">Generate a new code before asking students to check in.</div>
-                  </div>
-                ) : null}
-                <div className={`mt-4 flex items-center justify-center ${codeExpired ? 'opacity-45 grayscale' : ''}`}>
-                  <div className={`transition-transform duration-200 ${codePulse ? 'scale-105' : 'scale-100'}`}>
-                    <div className="flex items-center">
-                      <HiOutlineUserGroup className="w-24 h-24 text-slate-800 dark:text-slate-200 flex-shrink-0 mr-6 sm:mr-8" />
-                      <div className="flex gap-3 sm:gap-4">
-                        {code.split('').map((ch, i) => (
-                          <div key={i} className="rounded-2xl bg-white dark:bg-neutral-800 shadow-soft px-4 sm:px-6 py-3 sm:py-5 tabular-nums font-extrabold text-[3.5rem] sm:text-[5rem] leading-none text-slate-900 dark:text-neutral-100">
-                            {ch}
-                          </div>
-                        ))}
-                      </div>
+            ) : null}
+            {codeExpired ? (
+              <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100">
+                <div className="text-lg font-semibold">This attendance code has expired.</div>
+                <div className="mt-1 text-sm">Generate a new code before asking students to check in.</div>
+              </div>
+            ) : null}
+            {status?.codePaused ? (
+              <div className="rounded-2xl border border-sky-200 bg-sky-50/85 px-5 py-4 text-sky-950 dark:border-sky-800 dark:bg-sky-950/45 dark:text-sky-100">
+                <div className="text-lg font-semibold">Attendance is paused.</div>
+                <div className="mt-1 text-sm">Students cannot use this code until attendance resumes.</div>
+              </div>
+            ) : null}
+            <div className={`mt-4 flex items-center justify-center ${(codeExpired || status?.codePaused) ? 'opacity-45 grayscale' : ''}`}>
+              <HiOutlineUserGroup className="mr-6 h-24 w-24 shrink-0 text-slate-800 dark:text-slate-200 sm:mr-8" />
+              {codeLoading ? (
+                <AttendanceCodeSkeleton />
+              ) : (
+                <div className={`flex gap-3 transition-transform duration-200 sm:gap-4 ${codePulse ? 'scale-105' : 'scale-100'}`}>
+                  {displayedCode.split('').map((character, index) => (
+                    <div
+                      key={index}
+                      className={`grid h-20 w-14 place-items-center rounded-2xl border border-white/80 bg-white/70 tabular-nums text-[3.5rem] font-extrabold leading-none shadow-[0_10px_30px_rgba(15,23,42,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-neutral-800/70 sm:h-[7.5rem] sm:w-[5.5rem] sm:text-[5rem] ${loadedAttendanceCode ? 'text-slate-900 dark:text-neutral-100' : 'text-slate-400 dark:text-neutral-500'}`}
+                    >
+                      {character}
                     </div>
-                  </div>
+                  ))}
                 </div>
-                <div className="mt-6 text-slate-600 dark:text-slate-300 text-base flex items-center justify-center gap-6">
-                  <span className="inline-flex items-center gap-2">
-                    <HiOutlineGlobeAlt className="h-6 w-6" />
-                    <span>Enter at&nbsp;<span className="font-medium">FlameLink.app</span></span>
-                  </span>
-                  <span className="inline-flex items-center gap-2"><HiOutlineDevicePhoneMobile className="h-6 w-6" /> or use the FlameLink app</span>
-                </div>
-              </>
-            )}
+              )}
+            </div>
+            <div className="mt-6 flex items-center justify-center gap-6 text-base text-slate-600 dark:text-slate-300">
+              <span className="inline-flex items-center gap-2">
+                <HiOutlineGlobeAlt className="h-6 w-6" />
+                <span>Enter at&nbsp;<span className="font-medium">FlameLink.app</span></span>
+              </span>
+              <span className="inline-flex items-center gap-2"><HiOutlineDevicePhoneMobile className="h-6 w-6" /> or use the FlameLink app</span>
+            </div>
           </Card>
         </div>
 
         <div className="mb-20 flex justify-center">
-          <Card className="p-6 w-full max-w-3xl bg-white/80 dark:bg-neutral-900/80 backdrop-blur">
-            {!sessionLoading && status ? (
-              <>
-                <div className="text-center mb-4">
-                  <div className="text-2xl font-bold text-blue-500 dark:text-blue-400">
-                    {status.checkedIn}/{status.totalStudents}
-                  </div>
-                  <div className="text-sm text-slate-500 dark:text-slate-400">students checked in</div>
+          <Card className="w-full max-w-3xl !border-white/70 !bg-white/60 p-6 shadow-[0_16px_48px_rgba(15,23,42,0.16)] backdrop-blur-2xl backdrop-saturate-150 dark:!border-white/10 dark:!bg-neutral-900/55">
+            <div className="mb-4 text-center">
+              {status ? (
+                <div className="text-2xl font-bold text-blue-500 dark:text-blue-400">
+                  {status.checkedIn}/{status.totalStudents}
                 </div>
-                <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-5 mb-1">
-                  <div
-                    className="bg-blue-500 dark:bg-blue-400 h-5 rounded-full transition-all duration-300"
-                    style={{ width: `${status.progress}%` }}
-                  />
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="text-center mb-4">
-                  <div className="mt-2 grid place-items-center gap-2">
-                    <Skeleton className="h-6 w-24" />
-                    <Skeleton className="h-4 w-40" />
-                  </div>
-                </div>
-                <Skeleton className="w-full h-5 rounded-full" />
-              </>
-            )}
+              ) : (
+                <div className="grid h-8 place-items-center"><Skeleton className="h-7 w-20" /></div>
+              )}
+              <div className="text-sm text-slate-500 dark:text-slate-400">students checked in</div>
+            </div>
+            <div className="mb-1 h-5 w-full overflow-hidden rounded-full bg-slate-400/70 shadow-[inset_0_1px_3px_rgba(15,23,42,0.15)] dark:bg-slate-600/70">
+              <div
+                className="h-5 rounded-full bg-blue-500 transition-all duration-300 dark:bg-blue-400"
+                style={{ width: `${status?.progress ?? 0}%` }}
+              />
+            </div>
           </Card>
         </div>
 
-        <div className="fixed bottom-5 left-0 right-0 flex justify-center px-4">
-          <Button className="inline-flex items-center gap-2 shadow-soft" onClick={start} disabled={isStarting}>
-            <HiOutlineArrowPath className="h-5 w-5" /> {isStarting ? 'Generating…' : codeExpired ? 'Generate Replacement Code' : 'Generate New Code'}
+        <div className="fixed bottom-5 left-0 right-0 flex justify-center gap-3 px-4">
+          <Button
+            variant={status?.codePaused ? 'primary' : 'secondary'}
+            className={`inline-flex items-center gap-2 backdrop-blur-xl ${status?.codePaused
+              ? '!border-white/25 !bg-blue-600/90 shadow-lg shadow-blue-950/20 hover:!bg-blue-600'
+              : '!border-white/70 !bg-white/70 shadow-lg shadow-slate-950/15 hover:!bg-white/85 dark:!border-white/15 dark:!bg-neutral-900/70 dark:hover:!bg-neutral-900/85'}`}
+            onClick={togglePause}
+            disabled={!status?.codeIsActive || isStarting || isTogglingPause}
+          >
+            {status?.codePaused ? <HiOutlinePlay className="h-5 w-5" /> : <HiOutlinePause className="h-5 w-5" />}
+            {isTogglingPause ? 'Updating…' : status?.codePaused ? 'Resume Attendance' : 'Freeze Attendance'}
+          </Button>
+          <Button variant="secondary" className="inline-flex items-center gap-2 !border-white/70 !bg-white/70 shadow-lg shadow-slate-950/15 backdrop-blur-xl hover:!bg-white/85 dark:!border-white/15 dark:!bg-neutral-900/70 dark:hover:!bg-neutral-900/85" onClick={start} disabled={isStarting || isTogglingPause}>
+            <HiOutlineArrowPath className="h-5 w-5" /> {isStarting ? 'Generating…' : 'New Code'}
           </Button>
         </div>
       </div>
