@@ -33,8 +33,8 @@ export function AttendanceBackdropAccents() {
           animation: attendance-page-exit 260ms cubic-bezier(0.4, 0, 1, 1) both;
         }
         .attendance-stage {
-          min-height: max(34rem, calc(100vh - 9.5rem));
-          min-height: max(34rem, calc(100dvh - 9.5rem));
+          min-height: max(28rem, calc(100vh - 8rem));
+          min-height: max(28rem, calc(100dvh - 8rem));
         }
         .attendance-layout {
           min-height: inherit;
@@ -52,8 +52,8 @@ export function AttendanceBackdropAccents() {
         .attendance-code-region {
           display: flex;
           min-height: 0;
-          flex: 1 1 auto;
-          align-items: center;
+          flex: 0 1 auto;
+          align-items: flex-start;
           justify-content: center;
         }
         .attendance-code-panel {
@@ -97,6 +97,7 @@ export function AttendanceBackdropAccents() {
           display: flex;
           flex: 0 0 auto;
           justify-content: center;
+          margin-top: auto;
         }
         .attendance-progress-panel {
           width: 100%;
@@ -131,8 +132,8 @@ export function AttendanceBackdropAccents() {
         }
         @media (max-width: 420px) {
           .attendance-stage {
-            min-height: max(32rem, calc(100vh - 8rem));
-            min-height: max(32rem, calc(100dvh - 8rem));
+            min-height: max(28rem, calc(100vh - 7rem));
+            min-height: max(28rem, calc(100dvh - 7rem));
           }
           .attendance-toolbar {
             gap: 0.5rem;
