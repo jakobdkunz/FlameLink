@@ -263,7 +263,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
 
 
   return (
-    <div ref={containerRef} className="relative" style={{ height: 'calc(100vh - 120px - 80px)' }}>
+    <div ref={containerRef} className="attendance-stage relative">
       {/* Animated, washed-out section gradient background */}
       <div
         className={`pointer-events-none fixed inset-0 ${sectionGradient ?? ''}`}
@@ -297,23 +297,23 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
       `}</style>
       <AttendanceBackdropAccents />
       <div
-        className={`attendance-page-content relative z-10 flex h-full flex-col ${isExiting ? 'attendance-page-exit' : ''}`}
+        className={`attendance-layout attendance-page-content relative z-10 flex flex-col ${isExiting ? 'attendance-page-exit' : ''}`}
         onAnimationEnd={(event) => {
           if (event.target !== event.currentTarget) return;
           if (isExiting) router.back();
         }}
       >
-        <div className="grid grid-cols-[1fr,auto,1fr] items-center mb-6">
+        <div className="attendance-toolbar">
           <Button variant="ghost" className="inline-flex items-center gap-2 !border-white/70 !bg-white/60 text-slate-900 shadow-lg shadow-slate-900/10 backdrop-blur-xl backdrop-saturate-150 hover:!bg-white/75 dark:!border-white/10 dark:!bg-neutral-900/60 dark:text-neutral-100 dark:hover:!bg-neutral-900/75 rounded-xl justify-self-start" onClick={leaveAttendance}>
-            <HiOutlineArrowLeft className="h-5 w-5" /> Back
+            <HiOutlineArrowLeft className="h-5 w-5" /> <span className="attendance-back-label">Back</span>
           </Button>
           <div className="justify-self-center text-center">
-            <div className="text-lg font-semibold truncate max-w-[80vw]">{sectionTitle || 'Section'}</div>
+            <div className="attendance-title truncate text-lg font-semibold">{sectionTitle || 'Section'}</div>
           </div>
           <div className="flex items-center justify-self-end gap-2">
             {joinCode && (
               <div className="inline-flex items-center gap-2 rounded-xl border border-white/70 bg-white/60 px-3 py-1.5 text-sm text-slate-700 shadow-lg shadow-slate-900/10 backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:bg-neutral-900/60 dark:text-neutral-200">
-                <span className="uppercase tracking-wide text-slate-500 dark:text-slate-400">Join code</span>
+                <span className="attendance-join-label uppercase tracking-wide text-slate-500 dark:text-slate-400">Join code</span>
                 <span className="tabular-nums font-semibold">{joinCode}</span>
               </div>
             )}
@@ -343,35 +343,35 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
         ) : null}
         
         {/* Attendance Code Widget - Centered */}
-        <div className="flex-1 flex items-center justify-center">
-          <Card className="!border-white/70 !bg-white/60 p-6 text-center shadow-[0_20px_60px_rgba(15,23,42,0.18)] backdrop-blur-2xl backdrop-saturate-150 dark:!border-white/10 dark:!bg-neutral-900/55 sm:p-10">
+        <div className="attendance-code-region">
+          <Card className="attendance-code-panel !border-white/70 !bg-white/60 text-center shadow-[0_20px_60px_rgba(15,23,42,0.18)] backdrop-blur-2xl backdrop-saturate-150 dark:!border-white/10 dark:!bg-neutral-900/55">
             {!status?.codePaused ? (
               <div className="text-sm uppercase tracking-wide text-slate-500">
                 Attendance Code
               </div>
             ) : null}
             {codeExpired ? (
-              <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100">
+              <div className="attendance-state-notice mt-3 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-900/30 dark:text-amber-100">
                 <div className="text-lg font-semibold">This attendance code has expired.</div>
                 <div className="mt-1 text-sm">Generate a new code before asking students to check in.</div>
               </div>
             ) : null}
             {status?.codePaused ? (
-              <div className="rounded-2xl border border-sky-200 bg-sky-50/85 px-5 py-4 text-sky-950 dark:border-sky-800 dark:bg-sky-950/45 dark:text-sky-100">
+              <div className="attendance-state-notice rounded-2xl border border-sky-200 bg-sky-50/85 text-sky-950 dark:border-sky-800 dark:bg-sky-950/45 dark:text-sky-100">
                 <div className="text-lg font-semibold">Attendance is paused.</div>
                 <div className="mt-1 text-sm">Students cannot use this code until attendance resumes.</div>
               </div>
             ) : null}
-            <div className={`mt-4 flex items-center justify-center ${(codeExpired || status?.codePaused) ? 'opacity-45 grayscale' : ''}`}>
-              <HiOutlineUserGroup className="mr-6 h-24 w-24 shrink-0 text-slate-800 dark:text-slate-200 sm:mr-8" />
+            <div className={`attendance-code-row flex items-center justify-center ${(codeExpired || status?.codePaused) ? 'opacity-45 grayscale' : ''}`}>
+              <HiOutlineUserGroup className="attendance-code-icon shrink-0 text-slate-800 dark:text-slate-200" />
               {!status ? (
                 <AttendanceCodeSkeleton />
               ) : (
-                <div className={`flex gap-3 transition-transform duration-200 sm:gap-4 ${codePulse ? 'scale-105' : 'scale-100'}`}>
+                <div className={`attendance-code-digits flex transition-transform duration-200 ${codePulse ? 'scale-105' : 'scale-100'}`}>
                   {displayedCode.split('').map((character, index) => (
                     <div
                       key={index}
-                      className={`grid h-20 w-14 place-items-center rounded-2xl border border-white/80 bg-white/70 tabular-nums text-[3.5rem] font-extrabold leading-none shadow-[0_10px_30px_rgba(15,23,42,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-neutral-800/70 sm:h-[7.5rem] sm:w-[5.5rem] sm:text-[5rem] ${loadedAttendanceCode ? 'text-slate-900 dark:text-neutral-100' : 'text-slate-400 dark:text-neutral-500'}`}
+                      className={`attendance-code-digit grid place-items-center border border-white/80 bg-white/70 tabular-nums font-extrabold leading-none shadow-[0_10px_30px_rgba(15,23,42,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-neutral-800/70 ${loadedAttendanceCode ? 'text-slate-900 dark:text-neutral-100' : 'text-slate-400 dark:text-neutral-500'}`}
                     >
                       {character}
                     </div>
@@ -379,7 +379,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
                 </div>
               )}
             </div>
-            <div className="mt-6 flex items-center justify-center gap-6 text-base text-slate-600 dark:text-slate-300">
+            <div className="attendance-code-directions text-slate-600 dark:text-slate-300">
               <span className="inline-flex items-center gap-2">
                 <HiOutlineGlobeAlt className="h-6 w-6" />
                 <span>Enter at&nbsp;<span className="font-medium">FlameLink.app</span></span>
@@ -390,9 +390,9 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
         </div>
 
         {/* Progress Bar Widget - Bottom */}
-        <div className="mb-20 flex justify-center">
-          <Card className="w-full max-w-3xl !border-white/70 !bg-white/60 p-6 shadow-[0_16px_48px_rgba(15,23,42,0.16)] backdrop-blur-2xl backdrop-saturate-150 dark:!border-white/10 dark:!bg-neutral-900/55">
-            <div className="mb-4 text-center">
+        <div className="attendance-progress-region">
+          <Card className="attendance-progress-panel !border-white/70 !bg-white/60 shadow-[0_16px_48px_rgba(15,23,42,0.16)] backdrop-blur-2xl backdrop-saturate-150 dark:!border-white/10 dark:!bg-neutral-900/55">
+            <div className="attendance-progress-summary text-center">
               {status ? (
                 <div className="text-2xl font-bold text-blue-500 dark:text-blue-400">
                   {status.checkedIn}/{status.totalStudents}
@@ -411,7 +411,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
           </Card>
         </div>
 
-        <div className="fixed bottom-5 left-0 right-0 flex justify-center gap-3 px-4">
+        <div className="attendance-actions">
           <Button
             variant={status?.codePaused ? 'primary' : 'secondary'}
             className={`inline-flex items-center gap-2 backdrop-blur-xl ${status?.codePaused

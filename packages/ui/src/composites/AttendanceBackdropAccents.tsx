@@ -32,6 +32,177 @@ export function AttendanceBackdropAccents() {
         .attendance-page-content.attendance-page-exit {
           animation: attendance-page-exit 260ms cubic-bezier(0.4, 0, 1, 1) both;
         }
+        .attendance-stage {
+          min-height: max(34rem, calc(100vh - 9.5rem));
+          min-height: max(34rem, calc(100dvh - 9.5rem));
+        }
+        .attendance-layout {
+          min-height: inherit;
+          gap: clamp(0.75rem, 2vh, 1.5rem);
+        }
+        .attendance-toolbar {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+          align-items: center;
+          gap: 0.75rem;
+        }
+        .attendance-title {
+          max-width: min(48vw, 40rem);
+        }
+        .attendance-code-region {
+          display: flex;
+          min-height: 0;
+          flex: 1 1 auto;
+          align-items: center;
+          justify-content: center;
+        }
+        .attendance-code-panel {
+          width: min(100%, 58rem);
+          padding: clamp(1rem, 3vh, 2.5rem) clamp(0.75rem, 3vw, 2.5rem);
+        }
+        .attendance-state-notice {
+          padding: clamp(0.75rem, 2vh, 1rem) clamp(0.75rem, 2.5vw, 1.25rem);
+        }
+        .attendance-code-row {
+          margin-top: clamp(0.75rem, 2vh, 1rem);
+        }
+        .attendance-code-icon {
+          width: clamp(3rem, 9vw, 6rem);
+          height: clamp(3rem, 9vw, 6rem);
+          margin-right: clamp(0.5rem, 3vw, 2rem);
+        }
+        .attendance-code-digits,
+        .attendance-code-skeleton {
+          gap: clamp(0.4rem, 1.5vw, 1rem);
+        }
+        .attendance-code-digit,
+        .attendance-code-skeleton > * {
+          width: clamp(2.55rem, 12vw, 5.5rem);
+          height: clamp(4rem, 16vw, 7.5rem);
+          border-radius: clamp(0.75rem, 2vw, 1rem);
+        }
+        .attendance-code-digit {
+          font-size: clamp(2.5rem, 9vw, 5rem);
+        }
+        .attendance-code-directions {
+          margin-top: clamp(0.75rem, 2.5vh, 1.5rem);
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem clamp(0.75rem, 3vw, 1.5rem);
+          font-size: clamp(0.8rem, 2vw, 1rem);
+        }
+        .attendance-progress-region {
+          display: flex;
+          flex: 0 0 auto;
+          justify-content: center;
+        }
+        .attendance-progress-panel {
+          width: 100%;
+          max-width: 48rem;
+          padding: clamp(0.875rem, 2.5vh, 1.5rem);
+        }
+        .attendance-progress-summary {
+          margin-bottom: clamp(0.5rem, 1.5vh, 1rem);
+        }
+        .attendance-actions {
+          position: sticky;
+          bottom: max(0.75rem, env(safe-area-inset-bottom));
+          z-index: 20;
+          display: flex;
+          flex: 0 0 auto;
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 0.75rem;
+          padding-inline: 0.25rem;
+        }
+        @media (max-width: 700px) {
+          .attendance-toolbar {
+            grid-template-columns: auto minmax(0, 1fr) auto;
+          }
+          .attendance-title {
+            max-width: none;
+          }
+          .attendance-join-label,
+          .attendance-fullscreen-label {
+            display: none;
+          }
+        }
+        @media (max-width: 420px) {
+          .attendance-stage {
+            min-height: max(32rem, calc(100vh - 8rem));
+            min-height: max(32rem, calc(100dvh - 8rem));
+          }
+          .attendance-toolbar {
+            gap: 0.5rem;
+          }
+          .attendance-back-label {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            white-space: nowrap;
+            border: 0;
+          }
+          .attendance-code-icon {
+            width: 2.5rem;
+            height: 2.5rem;
+          }
+          .attendance-code-digit,
+          .attendance-code-skeleton > * {
+            width: clamp(2.25rem, 12vw, 3rem);
+            height: clamp(3.5rem, 18vw, 4.5rem);
+          }
+          .attendance-code-digit {
+            font-size: clamp(2.25rem, 11vw, 3rem);
+          }
+          .attendance-actions > button {
+            flex: 1 1 11rem;
+          }
+        }
+        @media (max-height: 760px) {
+          .attendance-stage {
+            min-height: calc(100vh - 7rem);
+            min-height: calc(100dvh - 7rem);
+          }
+          .attendance-layout {
+            gap: 0.625rem;
+          }
+          .attendance-code-region {
+            flex: 0 0 auto;
+          }
+          .attendance-code-panel {
+            padding-block: 0.875rem;
+          }
+          .attendance-state-notice {
+            padding-block: 0.625rem;
+          }
+          .attendance-code-icon {
+            width: 3.5rem;
+            height: 3.5rem;
+          }
+          .attendance-code-digit,
+          .attendance-code-skeleton > * {
+            width: clamp(2.75rem, 8vw, 3.75rem);
+            height: clamp(4rem, 12vh, 5rem);
+          }
+          .attendance-code-digit {
+            font-size: clamp(2.75rem, 9vh, 3.5rem);
+          }
+          .attendance-code-directions {
+            margin-top: 0.625rem;
+          }
+          .attendance-progress-panel {
+            padding-block: 0.75rem;
+          }
+          .attendance-progress-summary {
+            margin-bottom: 0.375rem;
+          }
+        }
         @media (prefers-reduced-motion: reduce) {
           .attendance-backdrop-shape,
           .attendance-page-content { animation: none !important; }
