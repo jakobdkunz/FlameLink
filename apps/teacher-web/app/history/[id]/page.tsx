@@ -3,11 +3,16 @@ import { useCallback, useEffect, useRef, useState, useLayoutEffect, useMemo } fr
 import { createPortal } from 'react-dom';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { Card, Badge, Button, Skeleton, Modal } from '@flamelink/ui';
-import { HiOutlineDocumentArrowDown } from 'react-icons/hi2';
-import { formatDateMDY, getEasternDayBounds, getEasternStartOfDay } from '@flamelink/lib';
+import { HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
+import {
+  batchAttendanceSummaryStudentIds,
+  formatDateMDY,
+  getEasternDayBounds,
+  getEasternStartOfDay,
+} from '@flamelink/lib';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
-import { useQuery, useMutation, useConvex } from 'convex/react';
+import { useQuery, useMutation, useConvex, useQueries, type RequestForQueries } from 'convex/react';
 import { useParams, useRouter } from 'next/navigation';
 import { SectionHeader } from '../../modify/[id]/_components/SectionHeader';
 import { useDemoUser } from '../../_components/DemoUserContext';
@@ -84,7 +89,6 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
     const { nextStartMs } = getEasternDayBounds(now);
     const timeout = window.setTimeout(() => {
       setAbsenceSummaryDayStart(getEasternStartOfDay());
-      lastWarmedAbsenceTotalsKeyRef.current = '';
     }, Math.max(1_000, nextStartMs - now + 1_000));
     return () => window.clearTimeout(timeout);
   }, [absenceSummaryDayStart, showAbsenceTotals]);
@@ -421,52 +425,87 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
     () => displayedStudents.map((student) => student.id as Id<'users'>),
     [displayedStudents]
   );
-  const attendanceSummaryResult = useQuery(
-    api.functions.history.getSectionAttendanceSummaries,
-    showAbsenceTotals && authReady && params.id && sectionAccess?.status === "ok" && displayedStudentIds.length > 0
-      ? {
-          sectionId,
-          studentIds: displayedStudentIds,
-          currentDayStart: absenceSummaryDayStart,
-          ...demoArgs,
-        }
-      : "skip"
-  ) as AttendanceSummaryResult | undefined;
+  const attendanceSummaryQueries = useMemo<RequestForQueries>(() => {
+    if (
+      !showAbsenceTotals ||
+      !authReady ||
+      !params.id ||
+      sectionAccess?.status !== 'ok' ||
+      displayedStudentIds.length === 0
+    ) return {};
+    const queries: RequestForQueries = {};
+    for (const studentIds of batchAttendanceSummaryStudentIds(displayedStudentIds)) {
+      const args: RequestForQueries[string]['args'] = {
+        sectionId,
+        studentIds,
+        currentDayStart: absenceSummaryDayStart,
+      };
+      if (isDemoMode && demoUserEmail) args.demoUserEmail = demoUserEmail;
+      queries[studentIds.join('|')] = {
+        query: api.functions.history.getSectionAttendanceSummaries,
+        args,
+      };
+    }
+    return queries;
+  }, [absenceSummaryDayStart, authReady, demoUserEmail, displayedStudentIds, isDemoMode, params.id, sectionAccess?.status, sectionId, showAbsenceTotals]);
+  const attendanceSummaryResults = useQueries(attendanceSummaryQueries) as {
+    [key: string]: AttendanceSummaryResult | undefined | Error;
+  };
+  const attendanceSummariesLoading = Object.values(attendanceSummaryResults).some(
+    (result) => result === undefined
+  );
   const absenceTotalsByStudent = useMemo(() => {
     const byId = new Map<string, number>();
-    for (const summary of attendanceSummaryResult?.summaries ?? []) {
-      byId.set(String(summary.studentId), summary.totalAbsences);
+    for (const result of Object.values(attendanceSummaryResults)) {
+      if (!result || result instanceof Error) continue;
+      for (const summary of result.summaries) {
+        byId.set(String(summary.studentId), summary.totalAbsences);
+      }
     }
     return byId;
-  }, [attendanceSummaryResult]);
+  }, [attendanceSummaryResults]);
   const missingAbsenceTotalStudentIds = useMemo(
     () => displayedStudentIds.filter((studentId) => !absenceTotalsByStudent.has(String(studentId))),
     [absenceTotalsByStudent, displayedStudentIds]
   );
-  const missingAbsenceTotalStudentIdsKey = missingAbsenceTotalStudentIds.join('|');
-  const lastWarmedAbsenceTotalsKeyRef = useRef('');
-
-  const warmVisibleAbsenceTotals = useCallback(async (studentIds = displayedStudentIds) => {
+  const warmingAbsenceStudentIdsRef = useRef(new Set<string>());
+  const warmVisibleAbsenceTotals = useCallback(async (studentIds: Id<'users'>[]) => {
     if (studentIds.length === 0) return;
-    const warmKey = studentIds.map((studentId) => String(studentId)).join('|');
-    lastWarmedAbsenceTotalsKeyRef.current = warmKey;
+    const studentIdsToWarm = studentIds.filter(
+      (studentId) => !warmingAbsenceStudentIdsRef.current.has(String(studentId))
+    );
+    if (studentIdsToWarm.length === 0) return;
+    for (const studentId of studentIdsToWarm) {
+      warmingAbsenceStudentIdsRef.current.add(String(studentId));
+    }
     setWarmingAbsenceTotals(true);
     try {
-      await warmSectionAttendanceSummaries({
-        sectionId,
-        studentIds,
-        ...demoArgs,
-      });
+      for (const batch of batchAttendanceSummaryStudentIds(studentIdsToWarm)) {
+        await warmSectionAttendanceSummaries({
+          sectionId,
+          studentIds: batch,
+          ...demoArgs,
+        });
+      }
+    } catch (warmError) {
+      console.error('Unable to load absence totals:', warmError);
     } finally {
-      setWarmingAbsenceTotals(false);
+      for (const studentId of studentIdsToWarm) {
+        warmingAbsenceStudentIdsRef.current.delete(String(studentId));
+      }
+      setWarmingAbsenceTotals(warmingAbsenceStudentIdsRef.current.size > 0);
     }
-  }, [demoArgs, displayedStudentIds, sectionId, warmSectionAttendanceSummaries]);
+  }, [demoArgs, sectionId, warmSectionAttendanceSummaries]);
 
   useEffect(() => {
-    if (!showAbsenceTotals || missingAbsenceTotalStudentIds.length === 0 || isStudentSearchPending) return;
-    if (lastWarmedAbsenceTotalsKeyRef.current === missingAbsenceTotalStudentIdsKey) return;
+    if (
+      !showAbsenceTotals ||
+      attendanceSummariesLoading ||
+      missingAbsenceTotalStudentIds.length === 0 ||
+      isStudentSearchPending
+    ) return;
     void warmVisibleAbsenceTotals(missingAbsenceTotalStudentIds);
-  }, [isStudentSearchPending, missingAbsenceTotalStudentIds, missingAbsenceTotalStudentIdsKey, showAbsenceTotals, warmVisibleAbsenceTotals]);
+  }, [attendanceSummariesLoading, isStudentSearchPending, missingAbsenceTotalStudentIds, showAbsenceTotals, warmVisibleAbsenceTotals]);
 
   function updateStudentSearch(value: string) {
     setStudentSearchInput(value);
@@ -553,10 +592,6 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
         ...demoArgs,
       });
       clearHistoryCache();
-      if (showAbsenceTotals) {
-        lastWarmedAbsenceTotalsKeyRef.current = '';
-        void warmVisibleAbsenceTotals();
-      }
       // Convex reactivity will refresh the history query automatically
     } catch (error) {
       console.error('Failed to update status:', error);
@@ -759,14 +794,18 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
         </div>
       </div>
       <div className={`mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${isCompact ? 'pl-2 pr-2' : 'pl-4 pr-4'}`}>
-        <label className="flex flex-1 flex-col gap-1 text-sm text-slate-600 dark:text-slate-300 sm:max-w-md">
+        <label className="relative flex flex-1 flex-col gap-1 text-sm text-slate-600 dark:text-slate-300 sm:max-w-md">
           <span className="sr-only">Search students</span>
+          <HiOutlineMagnifyingGlass
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 dark:text-neutral-500"
+          />
           <input
             type="search"
             value={studentSearchInput}
             onChange={(event) => updateStudentSearch(event.target.value)}
             placeholder="Search students by name or email"
-            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:focus:border-neutral-500 dark:focus:ring-neutral-800"
+            className="h-10 rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:focus:border-neutral-500 dark:focus:ring-neutral-800"
           />
         </label>
         <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -782,7 +821,6 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
                     } else {
                       setAbsenceSummaryDayStart(getEasternStartOfDay());
                       setShowAbsenceTotals(true);
-                      void warmVisibleAbsenceTotals();
                     }
                   }}
                   className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-950 dark:text-slate-300 dark:decoration-neutral-600 dark:hover:text-white"

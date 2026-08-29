@@ -24,6 +24,8 @@ export { getWorkosRedirectUri } from './workos';
 export {
   ATTENDANCE_CODE_LENGTH,
   ATTENDANCE_CODE_PATTERN,
+  ATTENDANCE_SUMMARY_BATCH_SIZE,
+  batchAttendanceSummaryStudentIds,
   createEmptyAttendanceCodeDigits,
   isValidAttendanceCode,
 } from './attendance';

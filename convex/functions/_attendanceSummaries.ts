@@ -3,18 +3,22 @@ import {
   resolveEffectiveAttendanceStatus,
   type AttendanceStatus,
 } from "../../packages/lib/src/attendance-status";
+import { ATTENDANCE_SUMMARY_BATCH_SIZE } from "../../packages/lib/src/attendance";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getEasternDayBounds, getEasternStartOfDay } from "./_tz";
 
-const MAX_SUMMARY_STUDENTS = 25;
 const MAX_CLASS_DAYS_PER_SECTION = 2_000;
 const MAX_FACTS_PER_STUDENT_SECTION = 5_000;
 
 function uniqueStudentIds(studentIds: Id<"users">[]) {
-  return Array.from(new Set(studentIds.map((studentId) => String(studentId))))
-    .slice(0, MAX_SUMMARY_STUDENTS)
-    .map((studentId) => studentId as Id<"users">);
+  const ids = Array.from(new Set(studentIds.map((studentId) => String(studentId))));
+  if (ids.length > ATTENDANCE_SUMMARY_BATCH_SIZE) {
+    throw new Error(
+      `Attendance summary requests support at most ${ATTENDANCE_SUMMARY_BATCH_SIZE} students`,
+    );
+  }
+  return ids.map((studentId) => studentId as Id<"users">);
 }
 
 async function takeBounded<T>(promise: Promise<T[]>, limit: number, label: string) {

@@ -4,9 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, Skeleton } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
-import { useMutation, useQuery } from 'convex/react';
-import { HiOutlineDocumentArrowDown } from 'react-icons/hi2';
-import { getEasternDayBounds, getEasternStartOfDay } from '@flamelink/lib';
+import { useMutation, useQueries, useQuery, type RequestForQueries } from 'convex/react';
+import { HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
+import {
+  batchAttendanceSummaryStudentIds,
+  getEasternDayBounds,
+  getEasternStartOfDay,
+} from '@flamelink/lib';
 import { SectionHeader } from '../_components/SectionHeader';
 import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
 import {
@@ -92,7 +96,6 @@ export function TeacherCanvasHistory({
     const { nextStartMs } = getEasternDayBounds(now);
     const timeout = window.setTimeout(() => {
       setAbsenceSummaryDayStart(getEasternStartOfDay());
-      lastWarmedAbsenceTotalsKeyRef.current = '';
     }, Math.max(1_000, nextStartMs - now + 1_000));
     return () => window.clearTimeout(timeout);
   }, [absenceSummaryDayStart, showAbsenceTotals]);
@@ -257,50 +260,80 @@ export function TeacherCanvasHistory({
     () => displayedStudents.map((student) => student.id as Id<'users'>),
     [displayedStudents]
   );
-  const attendanceSummaryResult = useQuery(
-    api.functions.canvas.getCanvasSectionAttendanceSummaries,
-    showAbsenceTotals && session && displayedStudentIds.length > 0
-      ? {
+  const attendanceSummaryQueries = useMemo<RequestForQueries>(() => {
+    if (!showAbsenceTotals || !session || displayedStudentIds.length === 0) return {};
+    const queries: RequestForQueries = {};
+    for (const studentIds of batchAttendanceSummaryStudentIds(displayedStudentIds)) {
+      queries[studentIds.join('|')] = {
+        query: api.functions.canvas.getCanvasSectionAttendanceSummaries,
+        args: {
           sectionId: session.sectionId as Id<'sections'>,
           canvasSessionToken: session.clientToken,
-          studentIds: displayedStudentIds,
+          studentIds,
           currentDayStart: absenceSummaryDayStart,
-        }
-      : 'skip'
-  ) as AttendanceSummaryResult | undefined;
+        },
+      };
+    }
+    return queries;
+  }, [absenceSummaryDayStart, displayedStudentIds, session, showAbsenceTotals]);
+  const attendanceSummaryResults = useQueries(attendanceSummaryQueries) as Record<
+    string,
+    AttendanceSummaryResult | undefined | Error
+  >;
+  const attendanceSummariesLoading = Object.values(attendanceSummaryResults).some(
+    (result) => result === undefined
+  );
   const absenceTotalsByStudent = useMemo(() => {
     const byId = new Map<string, number>();
-    for (const summary of attendanceSummaryResult?.summaries ?? []) {
-      byId.set(String(summary.studentId), summary.totalAbsences);
+    for (const result of Object.values(attendanceSummaryResults)) {
+      if (!result || result instanceof Error) continue;
+      for (const summary of result.summaries) {
+        byId.set(String(summary.studentId), summary.totalAbsences);
+      }
     }
     return byId;
-  }, [attendanceSummaryResult]);
+  }, [attendanceSummaryResults]);
   const missingAbsenceTotalStudentIds = useMemo(
     () => displayedStudentIds.filter((studentId) => !absenceTotalsByStudent.has(String(studentId))),
     [absenceTotalsByStudent, displayedStudentIds]
   );
-  const missingAbsenceTotalStudentIdsKey = missingAbsenceTotalStudentIds.join('|');
-  const lastWarmedAbsenceTotalsKeyRef = useRef('');
-  const warmVisibleAbsenceTotals = useCallback(async (studentIds = displayedStudentIds) => {
+  const warmingAbsenceStudentIdsRef = useRef(new Set<string>());
+  const warmVisibleAbsenceTotals = useCallback(async (studentIds: Id<'users'>[]) => {
     if (!session || studentIds.length === 0) return;
-    const warmKey = studentIds.map((studentId) => String(studentId)).join('|');
-    lastWarmedAbsenceTotalsKeyRef.current = warmKey;
+    const studentIdsToWarm = studentIds.filter(
+      (studentId) => !warmingAbsenceStudentIdsRef.current.has(String(studentId))
+    );
+    if (studentIdsToWarm.length === 0) return;
+    for (const studentId of studentIdsToWarm) {
+      warmingAbsenceStudentIdsRef.current.add(String(studentId));
+    }
     setWarmingAbsenceTotals(true);
     try {
-      await warmCanvasSectionAttendanceSummaries({
-        sectionId: session.sectionId as Id<'sections'>,
-        canvasSessionToken: session.clientToken,
-        studentIds,
-      });
+      for (const batch of batchAttendanceSummaryStudentIds(studentIdsToWarm)) {
+        await warmCanvasSectionAttendanceSummaries({
+          sectionId: session.sectionId as Id<'sections'>,
+          canvasSessionToken: session.clientToken,
+          studentIds: batch,
+        });
+      }
+    } catch (warmError) {
+      setError(warmError instanceof Error ? warmError.message : 'Unable to load absence totals');
     } finally {
-      setWarmingAbsenceTotals(false);
+      for (const studentId of studentIdsToWarm) {
+        warmingAbsenceStudentIdsRef.current.delete(String(studentId));
+      }
+      setWarmingAbsenceTotals(warmingAbsenceStudentIdsRef.current.size > 0);
     }
-  }, [displayedStudentIds, session, warmCanvasSectionAttendanceSummaries]);
+  }, [session, warmCanvasSectionAttendanceSummaries]);
   useEffect(() => {
-    if (!showAbsenceTotals || missingAbsenceTotalStudentIds.length === 0 || isStudentSearchPending) return;
-    if (lastWarmedAbsenceTotalsKeyRef.current === missingAbsenceTotalStudentIdsKey) return;
+    if (
+      !showAbsenceTotals ||
+      attendanceSummariesLoading ||
+      missingAbsenceTotalStudentIds.length === 0 ||
+      isStudentSearchPending
+    ) return;
     void warmVisibleAbsenceTotals(missingAbsenceTotalStudentIds);
-  }, [isStudentSearchPending, missingAbsenceTotalStudentIds, missingAbsenceTotalStudentIdsKey, showAbsenceTotals, warmVisibleAbsenceTotals]);
+  }, [attendanceSummariesLoading, isStudentSearchPending, missingAbsenceTotalStudentIds, showAbsenceTotals, warmVisibleAbsenceTotals]);
   const canPrevious = offset > 0;
   const canNext = visibleAttendance ? offset + Math.min(limit, visibleAttendance.days.length) < visibleAttendance.totalDays : false;
   const visibleStart = totalDays > 0 ? Math.min(totalDays, offset + 1) : 0;
@@ -365,16 +398,12 @@ export function TeacherCanvasHistory({
         status,
       });
       clearAttendanceCache();
-      if (showAbsenceTotals) {
-        lastWarmedAbsenceTotalsKeyRef.current = '';
-        void warmVisibleAbsenceTotals();
-      }
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : 'Unable to update attendance status');
     } finally {
       setUpdatingCell(null);
     }
-  }, [session, updateCanvasManualStatus, clearAttendanceCache, showAbsenceTotals, warmVisibleAbsenceTotals]);
+  }, [session, updateCanvasManualStatus, clearAttendanceCache]);
 
   function renderStatusCell(
     record: {
@@ -480,14 +509,18 @@ export function TeacherCanvasHistory({
             </div>
           </div>
           <div className="mb-3 flex flex-col gap-2 px-2 sm:flex-row sm:items-center sm:justify-between sm:px-4">
-            <label className="flex flex-1 flex-col gap-1 text-sm text-slate-600 dark:text-slate-300 sm:max-w-md">
+            <label className="relative flex flex-1 flex-col gap-1 text-sm text-slate-600 dark:text-slate-300 sm:max-w-md">
               <span className="sr-only">Search students</span>
+              <HiOutlineMagnifyingGlass
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400 dark:text-neutral-500"
+              />
               <input
                 type="search"
                 value={studentSearchInput}
                 onChange={(event) => updateStudentSearch(event.target.value)}
                 placeholder="Search students by name or email"
-                className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:focus:border-neutral-500 dark:focus:ring-neutral-800"
+                className="h-10 rounded-xl border border-slate-200 bg-white py-2 pl-10 pr-3 text-sm text-slate-900 outline-none transition focus:border-slate-400 focus:ring-2 focus:ring-slate-200 dark:border-neutral-700 dark:bg-neutral-900 dark:text-slate-100 dark:focus:border-neutral-500 dark:focus:ring-neutral-800"
               />
             </label>
             <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
@@ -503,7 +536,6 @@ export function TeacherCanvasHistory({
                         } else {
                           setAbsenceSummaryDayStart(getEasternStartOfDay());
                           setShowAbsenceTotals(true);
-                          void warmVisibleAbsenceTotals();
                         }
                       }}
                       className="font-medium text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-950 dark:text-slate-300 dark:decoration-neutral-600 dark:hover:text-white"
