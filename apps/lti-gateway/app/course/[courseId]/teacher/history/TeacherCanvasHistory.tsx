@@ -70,7 +70,7 @@ export function TeacherCanvasHistory({
   gradient: string;
 }) {
   const [offset, setOffset] = useState(0);
-  const [limit] = useState(12);
+  const [limit, setLimit] = useState(12);
   const [studentSearchInput, setStudentSearchInput] = useState('');
   const [debouncedStudentSearch, setDebouncedStudentSearch] = useState('');
   const [visibleStudentLimit, setVisibleStudentLimit] = useState(STUDENT_PAGE_SIZE);
@@ -89,6 +89,32 @@ export function TeacherCanvasHistory({
   const [tooltip, setTooltip] = useState<{ visible: boolean; text: string; anchorX: number; anchorY: number }>(
     { visible: false, text: '', anchorX: 0, anchorY: 0 }
   );
+  const gridContainerRef = useRef<HTMLDivElement | null>(null);
+  const [isCompactGrid, setIsCompactGrid] = useState(false);
+  const [gridContainerWidth, setGridContainerWidth] = useState(0);
+  const [studentColumnWidth, setStudentColumnWidth] = useState(220);
+  const [gridFillerWidth, setGridFillerWidth] = useState(0);
+  const dayColumnWidth = isCompactGrid ? 48 : 96;
+  const dayColumnPadding = 12;
+
+  const recomputeVisibleDays = useCallback(() => {
+    const container = gridContainerRef.current;
+    if (!container) return;
+    const width = container.getBoundingClientRect().width || container.clientWidth || 0;
+    if (width < 1) return;
+
+    const compact = width < 640;
+    const baseStudentWidth = compact ? 120 : 220;
+    const perDayWidth = (compact ? 48 : 96) + dayColumnPadding;
+    const nextLimit = Math.min(
+      60,
+      Math.max(1, Math.floor((Math.max(0, width - baseStudentWidth) + 4) / perDayWidth))
+    );
+
+    setIsCompactGrid(compact);
+    setGridContainerWidth(Math.round(width));
+    setLimit((current) => current === nextLimit ? current : nextLimit);
+  }, []);
 
   useEffect(() => {
     if (!showAbsenceTotals) return;
@@ -215,7 +241,7 @@ export function TeacherCanvasHistory({
   const loading = sessionLoading || !visibleAttendance;
 
   const students = useMemo(() => visibleAttendance?.students ?? [], [visibleAttendance?.students]);
-  const days = visibleAttendance?.days ?? [];
+  const days = (visibleAttendance?.days ?? []).slice(0, limit);
   const totalDays = visibleAttendance?.totalDays ?? 0;
   const totalStudents = visibleAttendance?.totalStudents ?? students.length;
   const expectedStudentIdsKey = debouncedRosterStudentIds?.join('|') ?? '';
@@ -242,6 +268,14 @@ export function TeacherCanvasHistory({
         .includes(search)
     );
   }, [rosterIndex, rosterSearchMatches, studentSearchInput, students, visibleStudentLimit]);
+  useEffect(() => {
+    recomputeVisibleDays();
+    const container = gridContainerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(recomputeVisibleDays);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [displayedStudents.length, loading, recomputeVisibleDays, totalDays]);
   const recordByStudentId = useMemo(() => {
     const byId = new Map<string, AttendanceHistory['records'][number]>();
     for (const row of visibleAttendance?.records ?? []) {
@@ -338,6 +372,23 @@ export function TeacherCanvasHistory({
   const canNext = visibleAttendance ? offset + Math.min(limit, visibleAttendance.days.length) < visibleAttendance.totalDays : false;
   const visibleStart = totalDays > 0 ? Math.min(totalDays, offset + 1) : 0;
   const visibleEnd = totalDays > 0 ? Math.min(totalDays, offset + days.length) : 0;
+
+  useEffect(() => {
+    if (!visibleAttendance) return;
+    const maxOffset = Math.max(0, visibleAttendance.totalDays - Math.max(1, limit));
+    if (offset > maxOffset) setOffset(maxOffset);
+  }, [limit, offset, visibleAttendance]);
+
+  useEffect(() => {
+    if (!gridContainerWidth) return;
+    const baseStudentWidth = isCompactGrid ? 120 : 220;
+    const perDayWidth = dayColumnWidth + dayColumnPadding;
+    const slack = Math.max(0, gridContainerWidth - baseStudentWidth - perDayWidth * days.length);
+    const maxStudentGrowth = isCompactGrid ? 56 : 120;
+    const studentGrowth = Math.min(slack, maxStudentGrowth);
+    setStudentColumnWidth(Math.round(baseStudentWidth + studentGrowth));
+    setGridFillerWidth(Math.round(Math.max(0, slack - studentGrowth)));
+  }, [dayColumnWidth, days.length, gridContainerWidth, isCompactGrid]);
 
   function updateStudentSearch(value: string) {
     setStudentSearchInput(value);
@@ -575,18 +626,35 @@ export function TeacherCanvasHistory({
               </div>
             </div>
           ) : (
-            <div className="relative overflow-x-auto w-full">
-              <table className="border-separate border-spacing-0 table-fixed min-w-full">
+            <div ref={gridContainerRef} className="relative w-full overflow-hidden">
+              <table className="w-full table-fixed border-separate border-spacing-0">
                 <colgroup>
-                  <col style={{ width: 220 }} />
-                  {days.map((day) => <col key={day.id} style={{ width: 96 }} />)}
+                  <col style={{ width: studentColumnWidth, minWidth: studentColumnWidth, maxWidth: studentColumnWidth }} />
+                  <col style={{ width: gridFillerWidth, minWidth: gridFillerWidth, maxWidth: gridFillerWidth }} />
+                  {days.map((day) => (
+                    <col key={day.id} style={{ width: dayColumnWidth, minWidth: dayColumnWidth, maxWidth: dayColumnWidth }} />
+                  ))}
                 </colgroup>
                 <thead>
                   <tr>
-                    <th className="sticky left-0 z-10 bg-white dark:bg-neutral-900 pl-4 pr-1 py-2 text-left">Student</th>
+                    <th
+                      className={`sticky left-0 z-10 bg-white py-2 pr-1 text-left dark:bg-neutral-900 ${isCompactGrid ? 'pl-2' : 'pl-4'}`}
+                      style={{ width: studentColumnWidth, minWidth: studentColumnWidth, maxWidth: studentColumnWidth }}
+                    >
+                      Student
+                    </th>
+                    <th
+                      aria-hidden
+                      className="bg-white p-0 dark:bg-neutral-900"
+                      style={{ width: gridFillerWidth, minWidth: gridFillerWidth, maxWidth: gridFillerWidth }}
+                    />
                     {days.map((day) => (
-                      <th key={day.id} className="pl-1 pr-2 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 text-center whitespace-nowrap">
-                        {formatDateMDY(day.date)}
+                      <th
+                        key={day.id}
+                        className="whitespace-nowrap py-2 pl-1 pr-2 text-center text-sm font-medium text-slate-600 dark:text-slate-300"
+                        style={{ width: dayColumnWidth, minWidth: dayColumnWidth, maxWidth: dayColumnWidth }}
+                      >
+                        {isCompactGrid ? day.date.slice(5).replace('-', '/') : formatDateMDY(day.date)}
                       </th>
                     ))}
                   </tr>
@@ -601,7 +669,10 @@ export function TeacherCanvasHistory({
                     const absenceTotal = absenceTotalsByStudent.get(String(student.id));
                     return (
                       <tr key={student.id} className="odd:bg-slate-50 dark:odd:bg-neutral-900">
-                        <td className="sticky left-0 z-10 bg-white dark:bg-neutral-900 pl-4 pr-1 py-1 text-sm">
+                        <td
+                          className={`sticky left-0 z-10 bg-white py-1 pr-1 text-sm dark:bg-neutral-900 ${isCompactGrid ? 'pl-2' : 'pl-4'}`}
+                          style={{ width: studentColumnWidth, minWidth: studentColumnWidth, maxWidth: studentColumnWidth }}
+                        >
                           <div className="font-medium truncate whitespace-nowrap overflow-hidden sr-student-name">{name}</div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 truncate whitespace-nowrap overflow-hidden hidden sm:block">{student.email}</div>
                           {showAbsenceTotals ? (
@@ -615,10 +686,19 @@ export function TeacherCanvasHistory({
                             </div>
                           ) : null}
                         </td>
+                        <td
+                          aria-hidden
+                          className="bg-white p-0 odd:bg-slate-50 dark:bg-neutral-900 dark:odd:bg-neutral-800"
+                          style={{ width: gridFillerWidth, minWidth: gridFillerWidth, maxWidth: gridFillerWidth }}
+                        />
                         {days.map((day, dayIndex) => {
                           const record = attendanceRows[dayIndex];
                           return (
-                            <td key={`${student.id}-${day.id}`} className="pl-1 pr-2 py-2 text-center">
+                            <td
+                              key={`${student.id}-${day.id}`}
+                              className="py-2 pl-1 pr-2 text-center"
+                              style={{ width: dayColumnWidth, minWidth: dayColumnWidth, maxWidth: dayColumnWidth }}
+                            >
                               {record ? (
                                 renderStatusCell(record, name, day.date)
                               ) : isAttendanceRowLoading ? (
