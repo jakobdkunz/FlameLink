@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, useLayoutEffect, useMemo } fr
 import { createPortal } from 'react-dom';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { Card, Badge, Button, Skeleton, Modal } from '@flamelink/ui';
-import { HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
+import { HiOutlineArrowPath, HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
 import {
   batchAttendanceSummaryStudentIds,
   formatDateMDY,
@@ -98,6 +98,7 @@ function HistoryPageCore({
   const [studentSearchInput, setStudentSearchInput] = useState('');
   const [debouncedStudentSearch, setDebouncedStudentSearch] = useState('');
   const [visibleStudentLimit, setVisibleStudentLimit] = useState(STUDENT_PAGE_SIZE);
+  const [isLoadingMoreStudents, setIsLoadingMoreStudents] = useState(false);
   const [showAbsenceTotals, setShowAbsenceTotals] = useState(false);
   const [warmingAbsenceTotals, setWarmingAbsenceTotals] = useState(false);
   const [absenceSummaryDayStart, setAbsenceSummaryDayStart] = useState(() => getEasternStartOfDay());
@@ -205,6 +206,9 @@ function HistoryPageCore({
     historyQueryArgs && !cachedHistory && !instantCachedHistory ? historyQueryArgs : "skip"
   ) as any;
   const history = instantCachedHistory ?? liveHistory ?? cachedHistory;
+  useEffect(() => {
+    if (isLoadingMoreStudents && history) setIsLoadingMoreStudents(false);
+  }, [history, isLoadingMoreStudents]);
   useEffect(() => {
     if (!liveHistory || !historyCacheKey) return;
     historyCacheRef.current.set(historyCacheKey, { value: liveHistory, cachedAt: Date.now() });
@@ -543,9 +547,16 @@ function HistoryPageCore({
 
   function updateStudentSearch(value: string) {
     setStudentSearchInput(value);
+    setIsLoadingMoreStudents(false);
     if (!hasCompleteUnfilteredRoster) {
       setVisibleStudentLimit(STUDENT_PAGE_SIZE);
     }
+  }
+
+  function showMoreStudents() {
+    if (isLoadingMoreStudents) return;
+    setIsLoadingMoreStudents(true);
+    setVisibleStudentLimit((value) => value + STUDENT_PAGE_SIZE);
   }
 
 
@@ -964,10 +975,13 @@ function HistoryPageCore({
           <div className="flex justify-center border-t border-slate-100 px-4 py-4 dark:border-neutral-800">
             <Button
               variant="ghost"
-              onClick={() => setVisibleStudentLimit((value) => value + STUDENT_PAGE_SIZE)}
-              disabled={isFetching}
+              onClick={showMoreStudents}
+              disabled={isFetching || isLoadingMoreStudents}
+              aria-busy={isLoadingMoreStudents}
+              className="inline-flex items-center gap-2"
             >
-              Show More Students
+              {isLoadingMoreStudents ? <HiOutlineArrowPath className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+              {isLoadingMoreStudents ? 'Loading Students...' : 'Show More Students'}
             </Button>
           </div>
         )}

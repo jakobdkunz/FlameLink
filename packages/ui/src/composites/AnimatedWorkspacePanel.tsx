@@ -108,19 +108,20 @@ export function AnimatedWorkspacePanel({
           willChange: 'transform, opacity',
         }}
       >
-        <header className="relative z-10 flex min-h-16 shrink-0 items-center border-b border-slate-200/80 bg-white/70 px-3 backdrop-blur-xl sm:px-5 dark:border-white/10 dark:bg-neutral-950/70">
+        <header className="relative z-10 grid min-h-16 shrink-0 grid-cols-[5rem_minmax(0,1fr)_5rem] items-center border-b border-slate-200/80 bg-white/70 px-3 backdrop-blur-xl sm:grid-cols-[6rem_minmax(0,1fr)_6rem] sm:px-5 dark:border-white/10 dark:bg-neutral-950/70">
           <button
             ref={closeButtonRef}
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200/70 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-200 dark:hover:bg-white/10"
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200/70 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-200 dark:hover:bg-white/10"
           >
             <HiOutlineArrowLeft className="h-5 w-5" aria-hidden="true" />
             Back
           </button>
-          <h1 className="pointer-events-none absolute inset-x-20 text-center text-base font-semibold text-slate-900 sm:text-lg dark:text-white">
+          <h1 className="min-w-0 select-text truncate px-2 text-center text-base font-semibold text-slate-900 sm:text-lg dark:text-white" title={title}>
             {title}
           </h1>
+          <div aria-hidden="true" />
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <div className="mx-auto w-full max-w-screen-2xl px-4 py-5 sm:px-6 sm:py-6">

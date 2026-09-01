@@ -269,7 +269,7 @@ export function TeacherCanvasAttendance({
       </div>
       <AnimatedWorkspacePanel
         open={manualAttendancePanel.open}
-        title="Manual Attendance"
+        title={`Manual Attendance — ${courseTitle}`}
         onClose={manualAttendancePanel.closePanel}
       >
         <TeacherCanvasHistory

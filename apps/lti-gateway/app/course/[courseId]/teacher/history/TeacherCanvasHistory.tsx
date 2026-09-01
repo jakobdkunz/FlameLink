@@ -5,7 +5,7 @@ import { Button, Card, Skeleton } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 import { useMutation, useQueries, useQuery, type RequestForQueries } from 'convex/react';
-import { HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
+import { HiOutlineArrowPath, HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
 import {
   batchAttendanceSummaryStudentIds,
   getEasternDayBounds,
@@ -76,6 +76,7 @@ export function TeacherCanvasHistory({
   const [studentSearchInput, setStudentSearchInput] = useState('');
   const [debouncedStudentSearch, setDebouncedStudentSearch] = useState('');
   const [visibleStudentLimit, setVisibleStudentLimit] = useState(STUDENT_PAGE_SIZE);
+  const [isLoadingMoreStudents, setIsLoadingMoreStudents] = useState(false);
   const [showAbsenceTotals, setShowAbsenceTotals] = useState(false);
   const [warmingAbsenceTotals, setWarmingAbsenceTotals] = useState(false);
   const [absenceSummaryDayStart, setAbsenceSummaryDayStart] = useState(() => getEasternStartOfDay());
@@ -219,6 +220,9 @@ export function TeacherCanvasHistory({
     attendanceQueryArgs && !cachedAttendanceForQuery && !instantCachedAttendance ? attendanceQueryArgs : 'skip'
   ) as AttendanceHistory | undefined;
   const attendance = instantCachedAttendance ?? liveAttendance ?? cachedAttendanceForQuery;
+  useEffect(() => {
+    if (isLoadingMoreStudents && attendance) setIsLoadingMoreStudents(false);
+  }, [attendance, isLoadingMoreStudents]);
   useEffect(() => {
     if (!attendance) return;
     if (liveAttendance && attendanceCacheKey) {
@@ -394,9 +398,16 @@ export function TeacherCanvasHistory({
 
   function updateStudentSearch(value: string) {
     setStudentSearchInput(value);
+    setIsLoadingMoreStudents(false);
     if (!hasCompleteUnfilteredRoster) {
       setVisibleStudentLimit(STUDENT_PAGE_SIZE);
     }
+  }
+
+  function showMoreStudents() {
+    if (isLoadingMoreStudents) return;
+    setIsLoadingMoreStudents(true);
+    setVisibleStudentLimit((value) => value + STUDENT_PAGE_SIZE);
   }
 
   function showTooltip(text: string, rect: DOMRect) {
@@ -720,10 +731,13 @@ export function TeacherCanvasHistory({
                 <div className="flex justify-center border-t border-slate-100 px-4 py-4 dark:border-neutral-800">
                   <Button
                     variant="ghost"
-                    onClick={() => setVisibleStudentLimit((value) => value + STUDENT_PAGE_SIZE)}
-                    disabled={loading}
+                    onClick={showMoreStudents}
+                    disabled={loading || isLoadingMoreStudents}
+                    aria-busy={isLoadingMoreStudents}
+                    className="inline-flex items-center gap-2"
                   >
-                    Show More Students
+                    {isLoadingMoreStudents ? <HiOutlineArrowPath className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                    {isLoadingMoreStudents ? 'Loading Students...' : 'Show More Students'}
                   </Button>
                 </div>
               ) : null}

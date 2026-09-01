@@ -441,7 +441,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
       </div>
       <AnimatedWorkspacePanel
         open={manualAttendancePanel.open}
-        title="Manual Attendance"
+        title={`Manual Attendance — ${sectionTitle || 'Course'}`}
         onClose={manualAttendancePanel.closePanel}
       >
         <EmbeddedHistoryProvider>
