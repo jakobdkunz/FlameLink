@@ -1,12 +1,19 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "jsx": "react-native"
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@flamelink/ui": ["../../packages/ui/src"],
+      "@flamelink/lib": ["../../packages/lib/src"],
+      "@flamelink/convex-client": ["../../packages/convex-client/src"],
+      "next/navigation": ["src/adapters/next-navigation.ts"],
+      "next/link": ["src/adapters/next-link.tsx"],
+      "next/image": ["src/adapters/next-image.tsx"],
+      "@workos-inc/authkit-nextjs/components": ["src/adapters/workos-next.ts"]
+    }
   },
-  "include": [
-    "app",
-    "./*.ts",
-    "./*.tsx",
-    "nativewind-env.d.ts"
-  ]
+  "include": ["src", "vite.config.ts", "capacitor.config.ts"],
+  "exclude": ["node_modules", "dist", "ios", "android"]
 }

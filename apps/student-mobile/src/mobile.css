@@ -1,0 +1,27 @@
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mobile-safe-header {
+  padding-top: env(safe-area-inset-top);
+}
+
+.mobile-safe-main {
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">FlameLink</string>
+    <string name="title_activity_main">FlameLink</string>
+    <string name="package_name">app.flamelink.student</string>
+    <string name="custom_url_scheme">app.flamelink.student</string>
+</resources>
