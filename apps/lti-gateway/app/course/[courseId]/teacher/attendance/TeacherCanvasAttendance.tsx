@@ -42,6 +42,7 @@ export function TeacherCanvasAttendance({
   const { session, loading: sessionLoading, error: sessionError } = useLtiClientSession();
   const startCanvasAttendance = useMutation(api.functions.canvas.startCanvasAttendance);
   const setCanvasAttendancePaused = useMutation(api.functions.canvas.setCanvasAttendancePaused);
+  const resetCanvasAttendance = useMutation(api.functions.canvas.resetCanvasAttendance);
   const status = useQuery(
     api.functions.canvas.getCanvasAttendanceStatus,
     session
@@ -254,6 +255,13 @@ export function TeacherCanvasAttendance({
             generating={isStarting}
             onGenerateNewCode={start}
             onManualAttendance={() => router.push(`/course/${encodeURIComponent(courseId)}/teacher/history`)}
+            onResetAttendance={() => {
+              if (!session) throw new Error('Canvas session is not ready');
+              return resetCanvasAttendance({
+                sectionId: session.sectionId as Id<'sections'>,
+                canvasSessionToken: session.clientToken,
+              });
+            }}
           />
         </div>
       </div>

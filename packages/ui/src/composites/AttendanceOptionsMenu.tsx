@@ -8,12 +8,16 @@ import {
   HiOutlineMapPin,
   HiOutlineTrash,
 } from 'react-icons/hi2';
+import { Button } from '../primitives/Button';
+import { Card } from '../primitives/Card';
+import { Modal } from '../primitives/Modal';
 
 type AttendanceOptionsMenuProps = {
   disabled?: boolean;
   generating?: boolean;
   onGenerateNewCode: () => void | Promise<void>;
   onManualAttendance: () => void;
+  onResetAttendance: () => unknown | Promise<unknown>;
 };
 
 function MenuIcon({ children }: { children: ReactNode }) {
@@ -29,8 +33,12 @@ export function AttendanceOptionsMenu({
   generating = false,
   onGenerateNewCode,
   onManualAttendance,
+  onResetAttendance,
 }: AttendanceOptionsMenuProps) {
   const [open, setOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,6 +58,19 @@ export function AttendanceOptionsMenu({
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [open]);
+
+  async function confirmReset() {
+    setResetting(true);
+    setResetError(null);
+    try {
+      await onResetAttendance();
+      setResetConfirmOpen(false);
+    } catch (error) {
+      setResetError(error instanceof Error ? error.message : 'Unable to reset attendance');
+    } finally {
+      setResetting(false);
+    }
+  }
 
   return (
     <div className="relative" ref={menuRef}>
@@ -122,8 +143,12 @@ export function AttendanceOptionsMenu({
         <button
           type="button"
           role="menuitem"
-          disabled
-          className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 dark:text-slate-500"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
+          onClick={() => {
+            setOpen(false);
+            setResetError(null);
+            setResetConfirmOpen(true);
+          }}
         >
           <MenuIcon>
             <HiOutlineTrash aria-hidden="true" className="h-5 w-5" />
@@ -131,6 +156,47 @@ export function AttendanceOptionsMenu({
           Reset Attendance
         </button>
       </div>
+
+      <Modal
+        open={resetConfirmOpen}
+        onClose={() => {
+          if (!resetting) {
+            setResetConfirmOpen(false);
+            setResetError(null);
+          }
+        }}
+      >
+        <Card className="w-[min(92vw,30rem)] p-6 text-left text-slate-900 dark:text-slate-100">
+          <h2 className="text-xl font-semibold">Reset today&apos;s attendance?</h2>
+          <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
+            This clears every automatic check-in and manual attendance change for today. The current attendance code will remain active, and students can check in again.
+          </p>
+          {resetError ? (
+            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">
+              {resetError}
+            </div>
+          ) : null}
+          <div className="mt-6 flex justify-end gap-3">
+            <Button
+              variant="ghost"
+              disabled={resetting}
+              onClick={() => {
+                setResetConfirmOpen(false);
+                setResetError(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              className="!bg-red-600 hover:!bg-red-700 focus:!ring-red-600"
+              disabled={resetting}
+              onClick={() => void confirmReset()}
+            >
+              {resetting ? 'Resetting…' : 'Reset Attendance'}
+            </Button>
+          </div>
+        </Card>
+      </Modal>
     </div>
   );
 }

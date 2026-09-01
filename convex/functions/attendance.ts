@@ -11,6 +11,7 @@ import {
   createOrRotateClassDayWithCode,
   getLiveAttendanceCodeLookup,
   pruneExpiredAttendanceCodes,
+  resetAttendanceForSection,
   setAttendancePausedForSection,
   startOrRotateAttendanceForSection,
 } from "./_attendanceCore";
@@ -282,6 +283,24 @@ export const setAttendancePaused = mutation({
       paused: args.paused,
       date: args.date,
     });
+  },
+});
+
+export const resetAttendance = mutation({
+  args: {
+    sectionId: v.id("sections"),
+    demoUserEmail: v.optional(v.string()),
+  },
+  returns: v.object({
+    classDayId: v.union(v.id("classDays"), v.null()),
+    attendanceRecordsDeleted: v.number(),
+    manualChangesDeleted: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    const user = await requireCurrentUser(ctx, args.demoUserEmail);
+    if (user.role !== "TEACHER") throw new Error("Forbidden");
+    await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
+    return await resetAttendanceForSection(ctx, args.sectionId);
   },
 });
 

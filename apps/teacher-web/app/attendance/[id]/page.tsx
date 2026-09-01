@@ -52,6 +52,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
   const startAttendance = useMutation(api.functions.attendance.startAttendance);
   const startAttendanceForDate = useMutation(api.functions.attendance.startAttendanceForDate);
   const setAttendancePaused = useMutation(api.functions.attendance.setAttendancePaused);
+  const resetAttendance = useMutation(api.functions.attendance.resetAttendance);
   const sectionId = (params.id as unknown) as Id<'sections'>;
   const [selectedDate, setSelectedDate] = useState<string>(() => new Date().toISOString().slice(0,10));
   const devMode = (process.env.NEXT_PUBLIC_DEV_MODE ?? "false") === "true";
@@ -428,6 +429,10 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
             generating={isStarting}
             onGenerateNewCode={start}
             onManualAttendance={() => router.push(`/history/${params.id}`)}
+            onResetAttendance={() => resetAttendance({
+              sectionId,
+              ...demoArgs,
+            })}
           />
         </div>
       </div>

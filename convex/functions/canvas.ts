@@ -23,6 +23,7 @@ import { requireCanvasSessionForSection, requireGatewaySessionForSection } from 
 import {
   checkInStudentWithAttendanceCode,
   getLiveAttendanceCodeLookup,
+  resetAttendanceForSection,
   setAttendancePausedForSection,
   startOrRotateAttendanceForSection,
 } from "./_attendanceCore";
@@ -912,6 +913,27 @@ export const setCanvasAttendancePaused = mutation({
       paused: args.paused,
     });
     return await getCanvasAttendanceStatusForSection(ctx, args.sectionId);
+  },
+});
+
+export const resetCanvasAttendance = mutation({
+  args: {
+    sectionId: v.id("sections"),
+    canvasSessionToken: v.string(),
+  },
+  returns: v.object({
+    classDayId: v.union(v.id("classDays"), v.null()),
+    attendanceRecordsDeleted: v.number(),
+    manualChangesDeleted: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    await requireCanvasSessionForSection(ctx, {
+      sectionId: args.sectionId,
+      canvasSessionToken: args.canvasSessionToken,
+      role: "teacher",
+      scope: "attendance:write:section",
+    });
+    return await resetAttendanceForSection(ctx, args.sectionId);
   },
 });
 

@@ -18,6 +18,8 @@ const CHECK_IN_WINDOW_MS = 30 * 60 * 1000;
 const CHECK_IN_MAX_ATTEMPTS = 6;
 const CHECK_IN_BLOCK_MS = 30 * 60 * 1000;
 const DEFAULT_CODE_EXPIRY_MS = 24 * 60 * 60 * 1000;
+const RESET_ATTENDANCE_MAX_ROWS_PER_TABLE = 2_000;
+const RESET_ATTENDANCE_MAX_COUNTER_SHARDS = 64;
 const GENERIC_CHECK_IN_FAILURE = "The code you entered is invalid, expired, or for a course you are not enrolled in.";
 
 type RateLimitBucket = Doc<"rateLimits">;
@@ -359,6 +361,66 @@ export async function setAttendancePausedForSection(
     paused: args.paused,
     attendanceCode: activeCode.code,
     expiresAt: activeCode.expiresAt,
+  };
+}
+
+export async function resetAttendanceForSection(
+  ctx: MutationCtx,
+  sectionId: Id<"sections">
+) {
+  const { startMs, nextStartMs } = getEasternDayBounds(Date.now());
+  const classDay = await ctx.db
+    .query("classDays")
+    .withIndex("by_section_date", (q) =>
+      q.eq("sectionId", sectionId).gte("date", startMs).lt("date", nextStartMs)
+    )
+    .first();
+
+  if (!classDay) {
+    return {
+      classDayId: null,
+      attendanceRecordsDeleted: 0,
+      manualChangesDeleted: 0,
+    };
+  }
+
+  const [attendanceRecords, manualChanges, counterShards] = await Promise.all([
+    ctx.db
+      .query("attendanceRecords")
+      .withIndex("by_classDay", (q) => q.eq("classDayId", classDay._id))
+      .take(RESET_ATTENDANCE_MAX_ROWS_PER_TABLE + 1),
+    ctx.db
+      .query("manualStatusChanges")
+      .withIndex("by_classDay", (q) => q.eq("classDayId", classDay._id))
+      .take(RESET_ATTENDANCE_MAX_ROWS_PER_TABLE + 1),
+    ctx.db
+      .query("attendanceCountShards")
+      .withIndex("by_classDay", (q) => q.eq("classDayId", classDay._id))
+      .take(RESET_ATTENDANCE_MAX_COUNTER_SHARDS + 1),
+  ]);
+
+  if (
+    attendanceRecords.length > RESET_ATTENDANCE_MAX_ROWS_PER_TABLE ||
+    manualChanges.length > RESET_ATTENDANCE_MAX_ROWS_PER_TABLE ||
+    counterShards.length > RESET_ATTENDANCE_MAX_COUNTER_SHARDS
+  ) {
+    throw new Error("Attendance could not be reset safely. Contact FlameLink support.");
+  }
+
+  await Promise.all([
+    ...attendanceRecords.map((record) => ctx.db.delete(record._id)),
+    ...manualChanges.map((change) => ctx.db.delete(change._id)),
+    ...counterShards.map((shard) => ctx.db.delete(shard._id)),
+  ]);
+
+  if (attendanceRecords.length > 0 || manualChanges.length > 0) {
+    await advanceAttendanceSummaryRevision(ctx, sectionId);
+  }
+
+  return {
+    classDayId: classDay._id,
+    attendanceRecordsDeleted: attendanceRecords.length,
+    manualChangesDeleted: manualChanges.length,
   };
 }
 
