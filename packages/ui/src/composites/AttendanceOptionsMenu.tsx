@@ -1,6 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  HiOutlineArrowPath,
+  HiOutlineArrowPathRoundedSquare,
+  HiOutlineDocumentChartBar,
+  HiOutlineEllipsisVertical,
+  HiOutlineMapPin,
+} from 'react-icons/hi2';
 
 type AttendanceOptionsMenuProps = {
   disabled?: boolean;
@@ -16,8 +23,6 @@ function MenuIcon({ children }: { children: ReactNode }) {
     </span>
   );
 }
-
-const iconClassName = 'h-5 w-5';
 
 export function AttendanceOptionsMenu({
   disabled = false,
@@ -56,9 +61,7 @@ export function AttendanceOptionsMenu({
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
       >
-        <svg aria-hidden="true" className={iconClassName} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.75a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Zm0 6a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Zm0 6a.75.75 0 1 1 0-1.5.75.75 0 0 1 0 1.5Z" />
-        </svg>
+        <HiOutlineEllipsisVertical aria-hidden="true" className="h-5 w-5" />
         Options
       </button>
 
@@ -79,9 +82,7 @@ export function AttendanceOptionsMenu({
           }}
         >
           <MenuIcon>
-            <svg aria-hidden="true" className={iconClassName} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992V4.356m-.39 5.385a8.25 8.25 0 1 0 2.135 8.01" />
-            </svg>
+            <HiOutlineArrowPath aria-hidden="true" className="h-5 w-5" />
           </MenuIcon>
           {generating ? 'Generating…' : 'Generate New Code'}
         </button>
@@ -96,10 +97,7 @@ export function AttendanceOptionsMenu({
           }}
         >
           <MenuIcon>
-            <svg aria-hidden="true" className={iconClassName} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5A3.375 3.375 0 0 0 10.125 2.25H6.75A2.25 2.25 0 0 0 4.5 4.5v15a2.25 2.25 0 0 0 2.25 2.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-5.25Z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 17.25v-4.5m3 4.5v-6m3 6v-2.25" />
-            </svg>
+            <HiOutlineDocumentChartBar aria-hidden="true" className="h-5 w-5" />
           </MenuIcon>
           Manual Attendance
         </button>
@@ -111,10 +109,7 @@ export function AttendanceOptionsMenu({
           className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 dark:text-slate-500"
         >
           <MenuIcon>
-            <svg aria-hidden="true" className={iconClassName} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 21s6-5.1 6-11a6 6 0 1 0-12 0c0 5.9 6 11 6 11Z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 12.25a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5Z" />
-            </svg>
+            <HiOutlineMapPin aria-hidden="true" className="h-5 w-5" />
           </MenuIcon>
           <span className="flex-1">Location-based Attendance</span>
           <span aria-hidden="true" className="h-5 w-9 rounded-full bg-slate-200 p-0.5 dark:bg-neutral-700">
@@ -131,9 +126,7 @@ export function AttendanceOptionsMenu({
           className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 dark:text-slate-500"
         >
           <MenuIcon>
-            <svg aria-hidden="true" className={iconClassName} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M14.74 9 14.4 19.2a2.25 2.25 0 0 1-2.25 2.175h-.3A2.25 2.25 0 0 1 9.6 19.2L9.26 9m8.49 0-.72 10.8A3.75 3.75 0 0 1 13.29 23.25h-2.58a3.75 3.75 0 0 1-3.74-3.45L6.25 9m11.5 0H6.25m3-3.75h5.5m-4-3h2.5" />
-            </svg>
+            <HiOutlineArrowPathRoundedSquare aria-hidden="true" className="h-5 w-5" />
           </MenuIcon>
           Reset Attendance
         </button>
