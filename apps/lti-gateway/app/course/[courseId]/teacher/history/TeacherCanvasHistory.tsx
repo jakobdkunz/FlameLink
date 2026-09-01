@@ -64,10 +64,12 @@ export function TeacherCanvasHistory({
   courseId,
   courseTitle,
   gradient,
+  embedded = false,
 }: {
   courseId: string;
   courseTitle: string;
   gradient: string;
+  embedded?: boolean;
 }) {
   const [offset, setOffset] = useState(0);
   const [limit, setLimit] = useState(12);
@@ -533,7 +535,7 @@ export function TeacherCanvasHistory({
 
   return (
     <div className="space-y-6">
-      <SectionHeader loaded title={courseTitle} gradient={gradient} />
+      {!embedded ? <SectionHeader loaded title={courseTitle} gradient={gradient} /> : null}
       <TooltipOverlay visible={tooltip.visible} text={tooltip.text} anchorX={tooltip.anchorX} anchorY={tooltip.anchorY} />
       <div className="-mx-4 sm:mx-0 px-[5px] sm:px-0">
         <Card className="pt-4 pb-4 px-2 sm:px-4">

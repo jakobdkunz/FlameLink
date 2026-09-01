@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { AttendanceBackdropAccents, AttendanceCodeSkeleton, AttendanceOptionsMenu, Card, Button, FullscreenButton, Skeleton, TextInput } from '@flamelink/ui';
+import { AnimatedWorkspacePanel, AttendanceBackdropAccents, AttendanceCodeSkeleton, AttendanceOptionsMenu, Card, Button, FullscreenButton, Skeleton, TextInput, useHistoryBackedPanel } from '@flamelink/ui';
 import { HiOutlineArrowLeft, HiOutlineGlobeAlt, HiOutlineDevicePhoneMobile, HiOutlinePause, HiOutlinePlay, HiOutlineUserGroup } from 'react-icons/hi2';
 import React from 'react';
 import { api } from '@flamelink/convex-client';
@@ -9,6 +9,8 @@ import { useQuery, useMutation } from 'convex/react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { useDemoUser } from '../../_components/DemoUserContext';
+import TeacherHistoryReport from '../../history/[id]/page';
+import { EmbeddedHistoryProvider } from '../../history/[id]/embedded-history-context';
 
 type AttendanceStatus = {
   hasActiveAttendance: boolean;
@@ -45,6 +47,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const manualAttendancePanel = useHistoryBackedPanel(`manual-attendance:${params.id}`);
   const [code, setCode] = useState<string>('....');
   const [status, setStatus] = useState<AttendanceStatus | null>(null);
 
@@ -428,7 +431,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
             disabled={isTogglingPause}
             generating={isStarting}
             onGenerateNewCode={start}
-            onManualAttendance={() => router.push(`/history/${params.id}`)}
+            onManualAttendance={manualAttendancePanel.openPanel}
             onResetAttendance={() => resetAttendance({
               sectionId,
               ...demoArgs,
@@ -436,6 +439,15 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
           />
         </div>
       </div>
+      <AnimatedWorkspacePanel
+        open={manualAttendancePanel.open}
+        title="Manual Attendance"
+        onClose={manualAttendancePanel.closePanel}
+      >
+        <EmbeddedHistoryProvider>
+          <TeacherHistoryReport />
+        </EmbeddedHistoryProvider>
+      </AnimatedWorkspacePanel>
     </div>
   );
 }

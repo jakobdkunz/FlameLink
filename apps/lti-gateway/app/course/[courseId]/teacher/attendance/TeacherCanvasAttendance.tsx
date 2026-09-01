@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AttendanceBackdropAccents, AttendanceCodeSkeleton, AttendanceOptionsMenu, Button, Card, FullscreenButton, Skeleton } from '@flamelink/ui';
+import { AnimatedWorkspacePanel, AttendanceBackdropAccents, AttendanceCodeSkeleton, AttendanceOptionsMenu, Button, Card, FullscreenButton, Skeleton, useHistoryBackedPanel } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 import { useMutation, useQuery } from 'convex/react';
 import { useRouter } from 'next/navigation';
 import { HiOutlineArrowLeft, HiOutlineDevicePhoneMobile, HiOutlineGlobeAlt, HiOutlinePause, HiOutlinePlay, HiOutlineUserGroup } from 'react-icons/hi2';
 import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
+import { TeacherCanvasHistory } from '../history/TeacherCanvasHistory';
 
 type AttendanceStatus = {
   hasActiveAttendance: boolean;
@@ -31,6 +32,7 @@ export function TeacherCanvasAttendance({
   gradient: string;
   }) {
     const router = useRouter();
+    const manualAttendancePanel = useHistoryBackedPanel(`canvas-manual-attendance:${courseId}`);
     const [code, setCode] = useState('....');
     const [isStarting, setIsStarting] = useState(false);
     const [isTogglingPause, setIsTogglingPause] = useState(false);
@@ -254,7 +256,7 @@ export function TeacherCanvasAttendance({
             disabled={isTogglingPause}
             generating={isStarting}
             onGenerateNewCode={start}
-            onManualAttendance={() => router.push(`/course/${encodeURIComponent(courseId)}/teacher/history`)}
+            onManualAttendance={manualAttendancePanel.openPanel}
             onResetAttendance={() => {
               if (!session) throw new Error('Canvas session is not ready');
               return resetCanvasAttendance({
@@ -265,6 +267,18 @@ export function TeacherCanvasAttendance({
           />
         </div>
       </div>
+      <AnimatedWorkspacePanel
+        open={manualAttendancePanel.open}
+        title="Manual Attendance"
+        onClose={manualAttendancePanel.closePanel}
+      >
+        <TeacherCanvasHistory
+          courseId={courseId}
+          courseTitle={courseTitle}
+          gradient={gradient}
+          embedded
+        />
+      </AnimatedWorkspacePanel>
     </div>
   );
 }

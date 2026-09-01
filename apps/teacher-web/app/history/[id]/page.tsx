@@ -16,6 +16,7 @@ import { useQuery, useMutation, useConvex, useQueries, type RequestForQueries } 
 import { useParams, useRouter } from 'next/navigation';
 import { SectionHeader } from '../../modify/[id]/_components/SectionHeader';
 import { useDemoUser } from '../../_components/DemoUserContext';
+import { useEmbeddedHistory } from './embedded-history-context';
 
 type Student = { id: string; firstName: string; lastName: string; email: string; totalAbsences?: number };
 type RosterIndexStudent = { id: string; firstName: string; lastName: string; email: string };
@@ -54,22 +55,33 @@ function usesLegacyHistoryApi() {
 }
 
 export default function HistoryPage() {
+  const embedded = useEmbeddedHistory();
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
-  return isDemoMode ? <HistoryPageDemo /> : <HistoryPageWorkOS />;
+  return isDemoMode
+    ? <HistoryPageDemo embedded={embedded} />
+    : <HistoryPageWorkOS embedded={embedded} />;
 }
 
-function HistoryPageDemo() {
+function HistoryPageDemo({ embedded }: { embedded: boolean }) {
   const { demoUserEmail } = useDemoUser();
-  return <HistoryPageCore authReady={true} demoUserEmail={demoUserEmail} />;
+  return <HistoryPageCore authReady={true} demoUserEmail={demoUserEmail} embedded={embedded} />;
 }
 
-function HistoryPageWorkOS() {
+function HistoryPageWorkOS({ embedded }: { embedded: boolean }) {
   const { user, loading } = useAuth();
   const authReady = !loading && !!user;
-  return <HistoryPageCore authReady={authReady} />;
+  return <HistoryPageCore authReady={authReady} embedded={embedded} />;
 }
 
-function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; demoUserEmail?: string }) {
+function HistoryPageCore({
+  authReady,
+  demoUserEmail,
+  embedded,
+}: {
+  authReady: boolean;
+  demoUserEmail?: string;
+  embedded: boolean;
+}) {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   //
@@ -779,7 +791,7 @@ function HistoryPageCore({ authReady, demoUserEmail }: { authReady: boolean; dem
   // Render shell with loading overlay instead of blank screen
   return (
     <div className="space-y-6">
-      <SectionHeader loaded={sectionLoaded} title={sectionTitle} gradient={sectionGradient} />
+      {!embedded ? <SectionHeader loaded={sectionLoaded} title={sectionTitle} gradient={sectionGradient} /> : null}
       <div className="-mx-4 sm:mx-0 px-[5px] sm:px-0">
         <Card className="pt-4 pb-4 px-2 sm:px-4">
       {process.env.NEXT_PUBLIC_DEBUG_HISTORY === 'true' && debug && (
