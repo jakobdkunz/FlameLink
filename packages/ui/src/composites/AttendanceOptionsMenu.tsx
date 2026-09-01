@@ -132,7 +132,7 @@ export function AttendanceOptionsMenu({
           <MenuIcon>
             <HiOutlineMapPin aria-hidden="true" className="h-5 w-5" />
           </MenuIcon>
-          <span className="flex-1">Verify Location</span>
+          <span className="flex-1 text-left">Verify Location</span>
           <span aria-hidden="true" className="h-5 w-9 rounded-full bg-slate-200 p-0.5 dark:bg-neutral-700">
             <span className="block h-4 w-4 rounded-full bg-white/80 dark:bg-neutral-500" />
           </span>
