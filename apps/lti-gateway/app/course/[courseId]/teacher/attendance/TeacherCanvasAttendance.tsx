@@ -1,12 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AttendanceBackdropAccents, AttendanceCodeSkeleton, Button, Card, FullscreenButton, Skeleton } from '@flamelink/ui';
+import { AttendanceBackdropAccents, AttendanceCodeSkeleton, AttendanceOptionsMenu, Button, Card, FullscreenButton, Skeleton } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 import { useMutation, useQuery } from 'convex/react';
 import { useRouter } from 'next/navigation';
-import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineDevicePhoneMobile, HiOutlineGlobeAlt, HiOutlinePause, HiOutlinePlay, HiOutlineUserGroup } from 'react-icons/hi2';
+import { HiOutlineArrowLeft, HiOutlineDevicePhoneMobile, HiOutlineGlobeAlt, HiOutlinePause, HiOutlinePlay, HiOutlineUserGroup } from 'react-icons/hi2';
 import { useLtiClientSession } from '../../../../_components/lti-convex-provider';
 
 type AttendanceStatus = {
@@ -249,9 +249,12 @@ export function TeacherCanvasAttendance({
             {status?.codePaused ? <HiOutlinePlay className="h-5 w-5" /> : <HiOutlinePause className="h-5 w-5" />}
             {isTogglingPause ? 'Updating…' : status?.codePaused ? 'Resume Attendance' : 'Freeze Attendance'}
           </Button>
-          <Button variant="secondary" className="inline-flex items-center gap-2 !border-white/70 !bg-white/70 shadow-lg shadow-slate-950/15 backdrop-blur-xl hover:!bg-white/85 dark:!border-white/15 dark:!bg-neutral-900/70 dark:hover:!bg-neutral-900/85" onClick={start} disabled={isStarting || isTogglingPause}>
-            <HiOutlineArrowPath className="h-5 w-5" /> {isStarting ? 'Generating…' : 'New Code'}
-          </Button>
+          <AttendanceOptionsMenu
+            disabled={isTogglingPause}
+            generating={isStarting}
+            onGenerateNewCode={start}
+            onManualAttendance={() => router.push(`/course/${encodeURIComponent(courseId)}/teacher/history`)}
+          />
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
-import { AttendanceBackdropAccents, AttendanceCodeSkeleton, Card, Button, FullscreenButton, Skeleton, TextInput } from '@flamelink/ui';
-import { HiOutlineArrowPath, HiOutlineArrowLeft, HiOutlineGlobeAlt, HiOutlineDevicePhoneMobile, HiOutlinePause, HiOutlinePlay, HiOutlineUserGroup } from 'react-icons/hi2';
+import { AttendanceBackdropAccents, AttendanceCodeSkeleton, AttendanceOptionsMenu, Card, Button, FullscreenButton, Skeleton, TextInput } from '@flamelink/ui';
+import { HiOutlineArrowLeft, HiOutlineGlobeAlt, HiOutlineDevicePhoneMobile, HiOutlinePause, HiOutlinePlay, HiOutlineUserGroup } from 'react-icons/hi2';
 import React from 'react';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
@@ -423,9 +423,12 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
             {status?.codePaused ? <HiOutlinePlay className="h-5 w-5" /> : <HiOutlinePause className="h-5 w-5" />}
             {isTogglingPause ? 'Updating…' : status?.codePaused ? 'Resume Attendance' : 'Freeze Attendance'}
           </Button>
-          <Button variant="secondary" className="inline-flex items-center gap-2 !border-white/70 !bg-white/70 shadow-lg shadow-slate-950/15 backdrop-blur-xl hover:!bg-white/85 dark:!border-white/15 dark:!bg-neutral-900/70 dark:hover:!bg-neutral-900/85" onClick={start} disabled={isStarting || isTogglingPause}>
-            <HiOutlineArrowPath className="h-5 w-5" /> {isStarting ? 'Generating…' : 'New Code'}
-          </Button>
+          <AttendanceOptionsMenu
+            disabled={isTogglingPause}
+            generating={isStarting}
+            onGenerateNewCode={start}
+            onManualAttendance={() => router.push(`/history/${params.id}`)}
+          />
         </div>
       </div>
     </div>
