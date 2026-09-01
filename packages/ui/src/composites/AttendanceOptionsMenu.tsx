@@ -132,7 +132,7 @@ export function AttendanceOptionsMenu({
           <MenuIcon>
             <HiOutlineMapPin aria-hidden="true" className="h-5 w-5" />
           </MenuIcon>
-          <span className="flex-1">Location-based Attendance</span>
+          <span className="flex-1">Verify Location</span>
           <span aria-hidden="true" className="h-5 w-9 rounded-full bg-slate-200 p-0.5 dark:bg-neutral-700">
             <span className="block h-4 w-4 rounded-full bg-white/80 dark:bg-neutral-500" />
           </span>
@@ -169,7 +169,7 @@ export function AttendanceOptionsMenu({
         <Card className="w-[min(92vw,30rem)] p-6 text-left text-slate-900 dark:text-slate-100">
           <h2 className="text-xl font-semibold">Reset today&apos;s attendance?</h2>
           <p className="mt-3 text-sm leading-6 text-slate-600 dark:text-slate-300">
-            This clears every automatic check-in and manual attendance change for today. The current attendance code will remain active, and students can check in again.
+            This will clear today&apos;s attendance records for this course, even those you manually changed.
           </p>
           {resetError ? (
             <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">

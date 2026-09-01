@@ -6,7 +6,7 @@ import { HiOutlineArrowPath } from 'react-icons/hi2';
 import { InfoTooltip } from '../../../../_components/attendance-history-ui';
 
 const CANVAS_ROSTER_TOOLTIP =
-  "This course roster is managed in Canvas. To add or remove students, modify the course roster in Canvas, then select 'Sync from Canvas.'";
+  "This course roster is managed in Canvas. To add or remove students, modify the Canvas course roster, then select 'Sync from Canvas.'";
 
 function formatSyncTime(value: number | null | undefined) {
   if (!value) return 'Not synced yet';
