@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   HiOutlineArrowPath,
-  HiOutlineArrowPathRoundedSquare,
   HiOutlineDocumentChartBar,
   HiOutlineEllipsisVertical,
   HiOutlineMapPin,
+  HiOutlineTrash,
 } from 'react-icons/hi2';
 
 type AttendanceOptionsMenuProps = {
@@ -126,7 +126,7 @@ export function AttendanceOptionsMenu({
           className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 dark:text-slate-500"
         >
           <MenuIcon>
-            <HiOutlineArrowPathRoundedSquare aria-hidden="true" className="h-5 w-5" />
+            <HiOutlineTrash aria-hidden="true" className="h-5 w-5" />
           </MenuIcon>
           Reset Attendance
         </button>
