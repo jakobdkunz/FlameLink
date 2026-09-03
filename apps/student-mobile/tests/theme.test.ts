@@ -1,4 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+const { nativeSupported, nativeCrossfade } = vi.hoisted(() => ({
+  nativeSupported: vi.fn(), nativeCrossfade: vi.fn(),
+}));
+vi.mock('../src/native-theme', () => ({
+  supportsNativeThemeTransition: nativeSupported,
+  NativeTheme: { crossfade: nativeCrossfade },
+}));
 import { initializeTheme } from '../src/theme';
 
 let classes: Set<string>;
@@ -8,6 +15,8 @@ let deviceDark: boolean;
 let transition: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
+  nativeSupported.mockReset().mockReturnValue(false);
+  nativeCrossfade.mockReset().mockResolvedValue(undefined);
   classes = new Set();
   preferences = new Map();
   reduceMotion = false;
@@ -41,6 +50,48 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('mobile theme transitions', () => {
+  it('uses UIKit instead of a web transition on supported iOS builds', async () => {
+    nativeSupported.mockReturnValue(true);
+    initializeTheme();
+    window.__theme!.set('dark');
+    await vi.waitFor(() => expect(classes.has('dark')).toBe(true));
+    expect(nativeCrossfade).toHaveBeenCalledWith({ dark: true });
+    expect(transition).not.toHaveBeenCalled();
+  });
+
+  it('still applies the theme if the native bridge fails', async () => {
+    nativeSupported.mockReturnValue(true);
+    nativeCrossfade.mockRejectedValue(new Error('Snapshot unavailable'));
+    initializeTheme();
+    window.__theme!.set('dark');
+    await vi.waitFor(() => expect(classes.has('dark')).toBe(true));
+  });
+
+  it('skips native animation for reduced motion', async () => {
+    nativeSupported.mockReturnValue(true);
+    reduceMotion = true;
+    initializeTheme();
+    window.__theme!.set('dark');
+    await vi.waitFor(() => expect(classes.has('dark')).toBe(true));
+    expect(nativeCrossfade).not.toHaveBeenCalled();
+  });
+
+  it('serializes native changes so the last selection wins during a fade', async () => {
+    nativeSupported.mockReturnValue(true);
+    let finish!: () => void;
+    nativeCrossfade.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
+    initializeTheme();
+    window.__theme!.set('dark');
+    await Promise.resolve();
+    window.__theme!.set('light');
+    expect(nativeCrossfade).toHaveBeenCalledTimes(1);
+    finish();
+    await vi.waitFor(() => expect(nativeCrossfade).toHaveBeenCalledTimes(2));
+    expect(nativeCrossfade).toHaveBeenLastCalledWith({ dark: false });
+    expect(classes.has('dark')).toBe(false);
+    expect(preferences.get('theme')).toBe('light');
+  });
+
   it('applies the saved theme on startup without animating', () => {
     preferences.set('theme', 'dark');
     initializeTheme();
