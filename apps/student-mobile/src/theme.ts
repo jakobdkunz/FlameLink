@@ -6,9 +6,13 @@ declare global {
   }
 }
 
-function applyTheme(preference: ThemePreference) {
-  const dark = preference === 'dark' ||
+function isDarkTheme(preference: ThemePreference) {
+  return preference === 'dark' ||
     (preference === 'device' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+
+function applyTheme(preference: ThemePreference) {
+  const dark = isDarkTheme(preference);
   document.documentElement.classList.toggle('dark', dark);
   document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
 }
@@ -19,7 +23,18 @@ export function initializeTheme() {
   window.__theme = {
     set(nextPreference) {
       localStorage.setItem('theme', nextPreference);
-      applyTheme(nextPreference);
+      const alreadyApplied = document.documentElement.classList.contains('dark') === isDarkTheme(nextPreference);
+      if (alreadyApplied || !document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        applyTheme(nextPreference);
+        return;
+      }
+      try {
+        const transition = document.startViewTransition(() => applyTheme(nextPreference));
+        // Interrupted transitions still apply the theme, but reject `ready`.
+        void transition.ready.catch(() => {});
+      } catch {
+        applyTheme(nextPreference);
+      }
     },
   };
 
