@@ -8,9 +8,10 @@ import MyAttendancePage from '../../student-web/app/my-attendance/page';
 import { StudentHeaderRight } from '../../student-web/app/_components/StudentHeaderRight';
 import { WordmarkLink } from '../../student-web/app/_components/WordmarkLink';
 import { usePathname, useRouter } from './adapters/next-navigation';
+import { openAuthUrl } from './native-auth';
 
 function SignInScreen() {
-  const { signIn, signUp } = useAuth();
+  const { getSignInUrl, getSignUpUrl } = useAuth();
   return (
     <div className="grid min-h-dvh place-items-center bg-slate-50 p-5 dark:bg-neutral-950">
       <Card className="w-full max-w-md space-y-5 p-6 text-center">
@@ -22,8 +23,8 @@ function SignInScreen() {
           <h1 className="text-xl font-semibold">Student</h1>
           <p className="text-sm text-slate-600 dark:text-slate-300">Sign in to check attendance and join live class activities.</p>
         </div>
-        <Button className="w-full" onClick={() => void signIn()}>Sign In</Button>
-        <Button className="w-full" variant="secondary" onClick={() => void signUp()}>Create Account</Button>
+        <Button className="w-full" onClick={() => void openAuthUrl(getSignInUrl)}>Sign In</Button>
+        <Button className="w-full" variant="secondary" onClick={() => void openAuthUrl(getSignUpUrl)}>Create Account</Button>
       </Card>
     </div>
   );

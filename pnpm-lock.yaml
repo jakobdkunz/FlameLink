@@ -174,6 +174,9 @@ importers:
       '@capacitor/app':
         specifier: 8.0.1
         version: 8.0.1(@capacitor/core@8.5.1)
+      '@capacitor/browser':
+        specifier: 8.0.1
+        version: 8.0.1(@capacitor/core@8.5.1)
       '@capacitor/core':
         specifier: 8.5.1
         version: 8.5.1
@@ -674,6 +677,14 @@ packages:
       - react-native-b4a
       - supports-color
     dev: true
+
+  /@capacitor/browser@8.0.1(@capacitor/core@8.5.1):
+    resolution: {integrity: sha512-cCEYK9DGJvamfCKOh95QP+VafApblySDR/eodOcl1Qt+d/Y+NNPzc8NYm/dztQlRf3aMLJ7ne1HrRCfu2UOMnw==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
+    dependencies:
+      '@capacitor/core': 8.5.1
+    dev: false
 
   /@capacitor/cli@5.7.8:
     resolution: {integrity: sha512-qN8LDlREMhrYhOvVXahoJVNkP8LP55/YPRJrzTAFrMqlNJC18L3CzgWYIblFPnuwfbH/RxbfoZT/ydkwgVpMrw==}

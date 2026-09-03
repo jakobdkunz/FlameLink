@@ -3,6 +3,7 @@ import { AuthKitProvider, useAuth } from '@workos-inc/authkit-react';
 import { Capacitor } from '@capacitor/core';
 import { ConvexProviderWithAuth } from 'convex/react';
 import { createConvexClient } from '@flamelink/convex-client';
+import { NATIVE_AUTH_REDIRECT_URI } from './native-auth';
 
 function useConvexAuth() {
   const { getAccessToken, isLoading, user } = useAuth();
@@ -33,7 +34,7 @@ export function MobileProviders({ children }: { children: ReactNode }) {
   const apiHostname = import.meta.env.VITE_WORKOS_API_HOSTNAME?.trim();
   const configuredRedirectUri = import.meta.env.VITE_WORKOS_REDIRECT_URI?.trim();
   const redirectUri = configuredRedirectUri || (
-    Capacitor.getPlatform() === 'ios' ? 'capacitor://localhost' : window.location.origin
+    Capacitor.isNativePlatform() ? NATIVE_AUTH_REDIRECT_URI : window.location.origin
   );
   const devMode = !Capacitor.isNativePlatform() && import.meta.env.DEV;
 
