@@ -19,7 +19,7 @@ export default defineConfig({
       'next/image': source('./src/adapters/next-image.tsx'),
       '@workos-inc/authkit-nextjs/components': source('./src/adapters/workos-next.ts'),
     },
-    dedupe: ['react', 'react-dom'],
+    dedupe: ['react', 'react-dom', 'convex'],
   },
   define: {
     'process.env.NEXT_PUBLIC_DEMO_MODE': JSON.stringify('false'),

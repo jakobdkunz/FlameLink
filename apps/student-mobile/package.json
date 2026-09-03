@@ -26,7 +26,7 @@
     "@flamelink/ui": "workspace:*",
     "@fontsource/orbitron": "5.2.8",
     "@workos-inc/authkit-react": "0.16.2",
-    "convex": "1.26.1",
+    "convex": "1.31.0",
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "react-icons": "4.12.0"
