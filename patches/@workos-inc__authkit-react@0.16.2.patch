@@ -1,0 +1,72 @@
+diff --git a/dist/index.js b/dist/index.js
+index cd2cbeb6c9bba31b923259dd6eee9a4fd7263cd1..4059a21c4f1b3b3894c208ce1ef09f4622ec1782 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -115,6 +115,7 @@ function AuthKitProvider(props) {
+   const {
+     clientId,
+     devMode,
++    refreshTokenStorage,
+     apiHostname,
+     https,
+     port,
+@@ -169,6 +170,7 @@ function AuthKitProvider(props) {
+           https,
+           redirectUri,
+           devMode,
++          refreshTokenStorage,
+           onRedirectCallback,
+           onRefresh: handleRefresh,
+           onRefreshFailure,
+@@ -236,4 +238,3 @@ var import_authkit_js2 = require("@workos-inc/authkit-js");
+   getClaims,
+   useAuth
+ });
+-//# sourceMappingURL=index.js.map
+\ No newline at end of file
+diff --git a/dist/index.mjs b/dist/index.mjs
+index a5feb22483295ab01ba357ca528c94a8039a4229..d351fab759727cc8e181fb4e164f754ed2ba75cb 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -82,6 +82,7 @@ function AuthKitProvider(props) {
+   const {
+     clientId,
+     devMode,
++    refreshTokenStorage,
+     apiHostname,
+     https,
+     port,
+@@ -136,6 +137,7 @@ function AuthKitProvider(props) {
+           https,
+           redirectUri,
+           devMode,
++          refreshTokenStorage,
+           onRedirectCallback,
+           onRefresh: handleRefresh,
+           onRefreshFailure,
+@@ -206,4 +208,3 @@ export {
+   getClaims2 as getClaims,
+   useAuth
+ };
+-//# sourceMappingURL=index.mjs.map
+\ No newline at end of file
+diff --git a/src/provider.tsx b/src/provider.tsx
+index 1e18ba1088d20f06a24204dd03e5190f2bee28ca..824aa3487b12d44426a5a6eaa1a8e555f9a3636f 100644
+--- a/src/provider.tsx
++++ b/src/provider.tsx
+@@ -20,6 +20,7 @@ export function AuthKitProvider(props: AuthKitProviderProps) {
+   const {
+     clientId,
+     devMode,
++    refreshTokenStorage,
+     apiHostname,
+     https,
+     port,
+@@ -81,6 +82,7 @@ export function AuthKitProvider(props: AuthKitProviderProps) {
+           https,
+           redirectUri,
+           devMode,
++          refreshTokenStorage,
+           onRedirectCallback,
+           onRefresh: handleRefresh,
+           onRefreshFailure,

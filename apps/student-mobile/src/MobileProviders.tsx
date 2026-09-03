@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { ConvexProviderWithAuth } from 'convex/react';
 import { createConvexClient } from '@flamelink/convex-client';
 import { NATIVE_AUTH_REDIRECT_URI } from './native-auth';
+import { nativeSessionStorage } from './native-session-storage';
 
 function useConvexAuth() {
   const { getAccessToken, isLoading, user } = useAuth();
@@ -57,6 +58,7 @@ export function MobileProviders({ children }: { children: ReactNode }) {
       apiHostname={apiHostname || undefined}
       redirectUri={redirectUri}
       devMode={devMode}
+      refreshTokenStorage={Capacitor.isNativePlatform() ? nativeSessionStorage : undefined}
       onRedirectCallback={() => {
         if (!window.location.hash) window.location.hash = '/dashboard';
       }}

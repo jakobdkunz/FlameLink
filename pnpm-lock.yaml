@@ -8,6 +8,14 @@ overrides:
   react: 19.1.0
   react-dom: 19.1.0
 
+patchedDependencies:
+  '@workos-inc/authkit-js@0.20.2':
+    hash: r4rqrhacjjiips6f7t33eos2si
+    path: patches/@workos-inc__authkit-js@0.20.2.patch
+  '@workos-inc/authkit-react@0.16.2':
+    hash: e2ewq4vjnm456xhqdqjco3bbsu
+    path: patches/@workos-inc__authkit-react@0.16.2.patch
+
 importers:
 
   .:
@@ -168,6 +176,9 @@ importers:
 
   apps/student-mobile:
     dependencies:
+      '@aparajita/capacitor-secure-storage':
+        specifier: 8.0.0
+        version: 8.0.0
       '@capacitor/android':
         specifier: 8.5.1
         version: 8.5.1(@capacitor/core@8.5.1)
@@ -200,7 +211,7 @@ importers:
         version: 5.2.8
       '@workos-inc/authkit-react':
         specifier: 0.16.2
-        version: 0.16.2(react@19.1.0)
+        version: 0.16.2(patch_hash=e2ewq4vjnm456xhqdqjco3bbsu)(react@19.1.0)
       convex:
         specifier: 1.31.0
         version: 1.31.0(react@19.1.0)
@@ -229,6 +240,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 5.1.4
         version: 5.1.4(vite@7.3.6)
+      '@workos-inc/authkit-js':
+        specifier: 0.20.2
+        version: 0.20.2(patch_hash=r4rqrhacjjiips6f7t33eos2si)
       autoprefixer:
         specifier: 10.4.21
         version: 10.4.21(postcss@8.5.6)
@@ -434,6 +448,17 @@ packages:
   /@alloc/quick-lru@5.2.0:
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
     engines: {node: '>=10'}
+
+  /@aparajita/capacitor-secure-storage@8.0.0:
+    resolution: {integrity: sha512-oYnwSjdIh23aRNgz8982+TmFvQH/2yZkEdw1iIg+H2ziFJoOVELPTc7u6Ez2HwOuDIW5AGqBX75GvrzQ+D70Qg==}
+    engines: {node: '>=20.0.0'}
+    dependencies:
+      '@capacitor/android': 8.5.1(@capacitor/core@8.5.1)
+      '@capacitor/app': 8.0.1(@capacitor/core@8.5.1)
+      '@capacitor/core': 8.5.1
+      '@capacitor/ios': 8.5.1(@capacitor/core@8.5.1)
+      '@capacitor/keyboard': 8.0.5(@capacitor/core@8.5.1)
+    dev: false
 
   /@babel/code-frame@7.29.7:
     resolution: {integrity: sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw==}
@@ -749,6 +774,14 @@ packages:
     resolution: {integrity: sha512-0EVqwCYf3RUp2JAjUGZ04xmG6dSpIsPmPacI9zKxn6mu9RSiHhmFF230ghe00HrkyB6ig6SfNdoADvVODxYhlQ==}
     peerDependencies:
       '@capacitor/core': ^8.5.0
+    dependencies:
+      '@capacitor/core': 8.5.1
+    dev: false
+
+  /@capacitor/keyboard@8.0.5(@capacitor/core@8.5.1):
+    resolution: {integrity: sha512-oFXygC4eKYA5l2MdpTR06L2M/4x6e2SLD5yS1T9+UBDKTkzyvhWKEhbYLUaTIBPpLKqlfGudJw1X73S1H9eUzQ==}
+    peerDependencies:
+      '@capacitor/core': '>=8.0.0'
     dependencies:
       '@capacitor/core': 8.5.1
     dev: false
@@ -2655,9 +2688,9 @@ packages:
       tinyrainbow: 2.0.0
     dev: true
 
-  /@workos-inc/authkit-js@0.20.2:
+  /@workos-inc/authkit-js@0.20.2(patch_hash=r4rqrhacjjiips6f7t33eos2si):
     resolution: {integrity: sha512-EEo8VitBko7ON5shVRS4AMmgezWhWfxKKtGV7QpJMgsejKBXi0DujCFf7blR7z46z3xr3Ge55yVEMSrOMtMOzg==}
-    dev: false
+    patched: true
 
   /@workos-inc/authkit-nextjs@2.12.2(next@14.2.35)(react-dom@19.1.0)(react@19.1.0):
     resolution: {integrity: sha512-pBKtrDRl3n9koGPfXAlOTLUST8X87jt0esPofG9Z5IL/p48HowSWTXj0GbT8byh1WNaHph8x63kLZ/u9JDj3OQ==}
@@ -2678,14 +2711,15 @@ packages:
       - koa
     dev: false
 
-  /@workos-inc/authkit-react@0.16.2(react@19.1.0):
+  /@workos-inc/authkit-react@0.16.2(patch_hash=e2ewq4vjnm456xhqdqjco3bbsu)(react@19.1.0):
     resolution: {integrity: sha512-Q10bTJ3sd8zfbIlxl8KavLeHLuW7v2aJLfq+syyWsVa9VzbrBVFyr7HNxt3aAVJq1kcMfTJu1p9gSJT3Gswulg==}
     peerDependencies:
       react: 19.1.0
     dependencies:
-      '@workos-inc/authkit-js': 0.20.2
+      '@workos-inc/authkit-js': 0.20.2(patch_hash=r4rqrhacjjiips6f7t33eos2si)
       react: 19.1.0
     dev: false
+    patched: true
 
   /@workos-inc/node@7.79.3(next@14.2.35):
     resolution: {integrity: sha512-gqkq8LB6mwZqkzvC0ciIN6pJNxtFf76ztZoVFi3wMwn+lyzfW9M8n6jm1sk5NN0PhQGF2K1+oYs4JIlATP4Tzw==}

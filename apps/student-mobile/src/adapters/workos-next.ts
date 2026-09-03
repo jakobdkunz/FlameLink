@@ -10,13 +10,9 @@ export function useAuth() {
       return;
     }
 
-    try {
-      // Invalidate the WorkOS session without navigating the WebView through
-      // the hosted logout page or opening the system browser.
-      await auth.signOut({ navigate: false });
-    } finally {
-      window.location.replace(`${window.location.origin}/#/dashboard`);
-    }
+    // Wait for secure storage to be cleared before reloading the WebView.
+    await auth.signOut({ navigate: false });
+    window.location.replace(`${window.location.origin}/#/dashboard`);
   }, [auth.signOut]);
 
   return {

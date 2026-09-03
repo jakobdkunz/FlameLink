@@ -21,6 +21,26 @@ Native authentication opens in the system browser and returns through the app-sp
 
 The staging application is named `FlameLink Student Mobile`. Production will need an HTTPS callback associated with the signed mobile application before release; Capacitor's private origins are suitable only for staging.
 
+## Session persistence
+
+Native sessions use `@aparajita/capacitor-secure-storage`: the iOS Keychain or
+Android Keystore-backed encrypted storage. Only the refresh token is persisted;
+access tokens stay in memory. Sessions are restored and rotated through WorkOS,
+not inferred from cached user data. Explicit sign-out removes the saved token.
+iCloud synchronization and migration to another iOS device are disabled.
+
+The pinned AuthKit SDKs have small pnpm patches in `patches/` to add an optional
+asynchronous `refreshTokenStorage` adapter and forward it through the React
+provider. Without that option, their browser behavior is unchanged. Do not
+replace this with `devMode: true` on native: that stores tokens in localStorage.
+When upgrading either SDK, rebase/remove the patches and run the mobile session
+tests (`pnpm exec vitest run apps/student-mobile/tests`). Both source and bundled
+SDK entry points are patched; published source maps are not used for those bundles.
+
+After installing the persistence fix, sign in once, force-close the app, and
+relaunch it. Reinstallation with the same bundle ID should also preserve the
+session; deleting the app may behave differently between iOS and Android.
+
 ## Browser development
 
 ### Real-auth development backend
