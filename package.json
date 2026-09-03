@@ -27,6 +27,7 @@
     "test": "vitest run",
     "typecheck": "turbo run typecheck",
     "convex:dev": "npx convex dev",
+    "convex:deploy:auth-dev": "convex deploy --env-file .env.auth-dev.local",
     "convex:deploy": "npx convex deploy",
     "convex:codegen": "npx convex codegen",
     "build:teacher-web": "turbo run build --filter=@flamelink/teacher-web",

@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
-import { useAuth } from '@workos-inc/authkit-react';
 import { Button, Card, Skeleton } from '@flamelink/ui';
 import { HiOutlineArrowRightOnRectangle } from 'react-icons/hi2';
 import DashboardPage from '../../student-web/app/dashboard/page';
@@ -8,6 +7,7 @@ import MyAttendancePage from '../../student-web/app/my-attendance/page';
 import { StudentHeaderRight } from '../../student-web/app/_components/StudentHeaderRight';
 import { WordmarkLink } from '../../student-web/app/_components/WordmarkLink';
 import { usePathname, useRouter } from './adapters/next-navigation';
+import { useAuth } from './adapters/workos-next';
 import { openAuthUrl } from './native-auth';
 
 function SignInScreen() {

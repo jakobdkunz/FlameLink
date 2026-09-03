@@ -23,6 +23,39 @@ The staging application is named `FlameLink Student Mobile`. Production will nee
 
 ## Browser development
 
+### Real-auth development backend
+
+Mobile development uses `dev/auth-dev` (`https://fabulous-peccary-560.convex.cloud`),
+with `DEMO_MODE=false` and the existing WorkOS staging environment. This backend
+is also available for real-auth standalone web development; it is not mobile-only.
+It was populated from a production snapshot. Its data is independent afterward.
+
+The public demo's `effervescent-lyrebird-276` deployment must remain in demo mode.
+The root `.env.local` still targets that deployment. Do not turn off its demo mode
+or import real-account data into it.
+
+To deploy backend changes to auth-dev, run from the repository root:
+
+```bash
+pnpm convex:deploy:auth-dev
+```
+
+This uses the ignored `.env.auth-dev.local`, containing a deployment-scoped key,
+so this deploy command cannot target production and does not change the root
+deployment selection. Avoid `convex dev --env-file` here: the CLI still rewrites
+the root `.env.local` during setup. Keep the scoped environment file private and
+never put its deploy key into a frontend `VITE_*` or `NEXT_PUBLIC_*` variable.
+On another development machine, an authorized team member can create their own key:
+
+```bash
+pnpm dlx convex@latest deployment token create local-auth-dev --deployment fabulous-peccary-560 --save-env .env.auth-dev.local
+```
+
+Set `VITE_CONVEX_URL=https://fabulous-peccary-560.convex.cloud` in the mobile
+`.env.local` and rebuild/sync the native bundle after changing the URL.
+
+### Vite server
+
 ```bash
 pnpm dev:mobile
 ```

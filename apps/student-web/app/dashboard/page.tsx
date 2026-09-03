@@ -29,18 +29,40 @@ function SectionsPageDemo() {
 }
 
 function SectionsPageWorkOS() {
-  const { user, loading } = useAuth();
+  const { user, loading, signOut } = useAuth();
   const authReady = !loading && !!user;
+  const handleWrongAccountSignOut = useCallback(async () => {
+    await signOut({ returnTo: '/' });
+  }, [signOut]);
   // Pass user info for upsert (WorkOS JWT doesn't include email, but user object does)
   const userInfo = user ? {
     email: user.email ?? undefined,
     firstName: user.firstName ?? undefined,
     lastName: user.lastName ?? undefined,
   } : undefined;
-  return <SectionsPageCore authReady={authReady} canUpsert={authReady} userInfo={userInfo} />;
+  return (
+    <SectionsPageCore
+      authReady={authReady}
+      canUpsert={authReady}
+      userInfo={userInfo}
+      onWrongAccountSignOut={handleWrongAccountSignOut}
+    />
+  );
 }
 
-function SectionsPageCore({ authReady: _authReady, canUpsert, userInfo, demoUserEmail }: { authReady: boolean; canUpsert: boolean; userInfo?: { email?: string; firstName?: string; lastName?: string }; demoUserEmail?: string }) {
+function SectionsPageCore({
+  authReady: _authReady,
+  canUpsert,
+  userInfo,
+  demoUserEmail,
+  onWrongAccountSignOut,
+}: {
+  authReady: boolean;
+  canUpsert: boolean;
+  userInfo?: { email?: string; firstName?: string; lastName?: string };
+  demoUserEmail?: string;
+  onWrongAccountSignOut?: () => Promise<void>;
+}) {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
   const [studentName, setStudentName] = useState<string | null>(null);
@@ -402,7 +424,10 @@ function SectionsPageCore({ authReady: _authReady, canUpsert, userInfo, demoUser
           </div>
           <Button
             className="w-full mt-4"
-            onClick={() => { window.location.href = '/logout'; }}
+            onClick={() => {
+              if (onWrongAccountSignOut) void onWrongAccountSignOut();
+              else window.location.href = '/logout';
+            }}
           >
             Sign Out
           </Button>
