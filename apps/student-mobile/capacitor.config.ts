@@ -5,7 +5,8 @@ const config: CapacitorConfig = {
   appName: 'FlameLink',
   webDir: 'dist',
   ios: {
-    contentInset: 'automatic',
+    // CSS owns safe-area spacing; native insets would add it a second time.
+    contentInset: 'never',
   },
   android: {
     backgroundColor: '#f8fafc',
