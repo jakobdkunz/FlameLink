@@ -56,15 +56,17 @@ function AuthenticatedMobileApp() {
   if (!user) return <SignInScreen />;
 
   return (
-    <div className="min-h-dvh bg-transparent dark:bg-transparent">
-      <header className="mobile-safe-header sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/80">
+    <div className="flex h-dvh flex-col overflow-hidden bg-transparent dark:bg-transparent">
+      <header className="mobile-safe-header relative z-10 shrink-0 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/80">
         <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center px-4 py-3 sm:px-6 sm:py-4">
           <div className="min-w-0 overflow-hidden"><WordmarkLink /></div>
           <div className="justify-self-end"><StudentHeaderRight /></div>
         </div>
       </header>
-      <main className="mobile-safe-main relative z-0 mx-auto max-w-6xl px-4 pb-6 pt-6 sm:px-6 sm:pb-8 sm:pt-8">
-        {pathname === '/my-attendance' ? <MyAttendancePage /> : <DashboardPage />}
+      <main className="mobile-safe-main relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <div className="mx-auto max-w-6xl px-4 pb-6 pt-6 sm:px-6 sm:pb-8 sm:pt-8">
+          {pathname === '/my-attendance' ? <MyAttendancePage /> : <DashboardPage />}
+        </div>
       </main>
     </div>
   );

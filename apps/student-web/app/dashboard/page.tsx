@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Route } from 'next';
 import { Card, Button, TextInput, Skeleton, Modal } from '@flamelink/ui';
-import { HiOutlineUserGroup } from 'react-icons/hi2';
+import { HiOutlineExclamationTriangle, HiOutlineUserGroup } from 'react-icons/hi2';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 import { ATTENDANCE_CODE_LENGTH, createEmptyAttendanceCodeDigits, isValidAttendanceCode } from '@flamelink/lib';
@@ -390,7 +390,9 @@ function SectionsPageCore({ authReady: _authReady, canUpsert, userInfo, demoUser
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-6">
         <Card className="p-8 max-w-md text-center space-y-4">
-          <div className="text-red-500 text-5xl mb-2">⚠️</div>
+          <div className="mx-auto mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-500 dark:bg-red-950/40 dark:text-red-400">
+            <HiOutlineExclamationTriangle className="h-8 w-8" aria-hidden="true" />
+          </div>
           <div className="text-xl font-semibold text-slate-800 dark:text-slate-100">Wrong Account Type</div>
           <div className="text-slate-600 dark:text-slate-400">
             You&apos;re signed in as <span className="font-medium">{currentUser.email}</span>, which is registered as a <span className="font-semibold capitalize">{currentUser.role?.toLowerCase()}</span> account.
