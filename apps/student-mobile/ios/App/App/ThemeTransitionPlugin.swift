@@ -28,6 +28,11 @@ public class ThemeTransitionPlugin: CAPPlugin, CAPBridgedPlugin {
             }
 
             var overlay: UIImageView?
+            // Control Center makes the scene inactive, but it is still onscreen.
+            func isVisible() -> Bool {
+                guard let state = webView.window?.windowScene?.activationState else { return false }
+                return state == .foregroundActive || state == .foregroundInactive
+            }
             var completed = false
             var timeout: DispatchWorkItem?
             func finish() {
@@ -60,7 +65,7 @@ public class ThemeTransitionPlugin: CAPPlugin, CAPBridgedPlugin {
                     // Still fade the snapshot rather than abruptly removing it.
                     guard let snapshot = overlay,
                           !UIAccessibility.isReduceMotionEnabled,
-                          webView.window?.windowScene?.activationState == .foregroundActive else {
+                          isVisible() else {
                         finish()
                         return
                     }
@@ -71,7 +76,7 @@ public class ThemeTransitionPlugin: CAPPlugin, CAPBridgedPlugin {
             }
 
             guard !UIAccessibility.isReduceMotionEnabled,
-                  webView.window?.windowScene?.activationState == .foregroundActive else {
+                  isVisible() else {
                 updateTheme()
                 return
             }

@@ -61,7 +61,7 @@ export function initializeTheme() {
 
   const media = window.matchMedia('(prefers-color-scheme: dark)');
   const handleDeviceTheme = () => {
-    if ((localStorage.getItem('theme') ?? 'device') === 'device') applyTheme('device');
+    if ((localStorage.getItem('theme') ?? 'device') === 'device') window.__theme?.set('device');
   };
   media.addEventListener('change', handleDeviceTheme);
 }

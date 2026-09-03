@@ -13,6 +13,7 @@ let preferences: Map<string, string>;
 let reduceMotion: boolean;
 let deviceDark: boolean;
 let transition: ReturnType<typeof vi.fn>;
+let deviceThemeChanged: () => void;
 
 beforeEach(() => {
   nativeSupported.mockReset().mockReturnValue(false);
@@ -32,7 +33,9 @@ beforeEach(() => {
   vi.stubGlobal('window', {
     matchMedia: (query: string) => ({
       matches: query.includes('reduced-motion') ? reduceMotion : deviceDark,
-      addEventListener: vi.fn(),
+      addEventListener: (_event: string, listener: () => void) => {
+        if (query === '(prefers-color-scheme: dark)') deviceThemeChanged = listener;
+      },
     }),
   });
   vi.stubGlobal('document', {
@@ -50,6 +53,31 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('mobile theme transitions', () => {
+  it('crossfades system appearance changes when following Device', async () => {
+    nativeSupported.mockReturnValue(true);
+    initializeTheme();
+    deviceDark = true;
+    deviceThemeChanged();
+    await vi.waitFor(() => expect(classes.has('dark')).toBe(true));
+    expect(nativeCrossfade).toHaveBeenCalledWith({ dark: true });
+    deviceDark = false;
+    deviceThemeChanged();
+    await vi.waitFor(() => expect(classes.has('dark')).toBe(false));
+    expect(nativeCrossfade).toHaveBeenLastCalledWith({ dark: false });
+    expect(preferences.get('theme')).toBe('device');
+  });
+
+  it('ignores system appearance changes with an explicit theme preference', () => {
+    nativeSupported.mockReturnValue(true);
+    preferences.set('theme', 'light');
+    initializeTheme();
+    deviceDark = true;
+    deviceThemeChanged();
+    expect(classes.has('dark')).toBe(false);
+    expect(nativeCrossfade).not.toHaveBeenCalled();
+    expect(preferences.get('theme')).toBe('light');
+  });
+
   it('uses UIKit instead of a web transition on supported iOS builds', async () => {
     nativeSupported.mockReturnValue(true);
     initializeTheme();
