@@ -35,6 +35,7 @@ export function MobileProviders({ children }: { children: ReactNode }) {
   const redirectUri = configuredRedirectUri || (
     Capacitor.getPlatform() === 'ios' ? 'capacitor://localhost' : window.location.origin
   );
+  const devMode = !Capacitor.isNativePlatform() && import.meta.env.DEV;
 
   if (!convexUrl || !clientId) {
     return (
@@ -54,7 +55,7 @@ export function MobileProviders({ children }: { children: ReactNode }) {
       clientId={clientId}
       apiHostname={apiHostname || undefined}
       redirectUri={redirectUri}
-      devMode={import.meta.env.VITE_WORKOS_DEV_MODE === 'true'}
+      devMode={devMode}
       onRedirectCallback={() => {
         if (!window.location.hash) window.location.hash = '/dashboard';
       }}

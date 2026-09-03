@@ -4,12 +4,17 @@ This is a bundled Capacitor application. It consumes the standalone student scre
 
 ## Configuration
 
-Copy `.env.example` to `.env.local` and configure a WorkOS mobile application plus the Convex deployment URL. Register both Capacitor origins as WorkOS redirect URIs and allowed origins:
+Copy `.env.example` to `.env.local` and configure a separate WorkOS AuthKit application plus the Convex deployment URL. The mobile application shares users with the web application while keeping its own client ID and session settings.
+
+Register these values as redirect URIs, logout URIs, and allowed web origins on the WorkOS mobile application:
 
 - iOS: `capacitor://localhost`
 - Android: `https://localhost`
+- Local browser development: `http://localhost:5173`
 
-Use a custom WorkOS authentication API domain in production. Keep `VITE_WORKOS_DEV_MODE=false` for native builds so tokens are not stored in localStorage.
+Browser development stores its test session locally. Native builds use WorkOS's cookie-backed session mode instead of storing refresh tokens in localStorage.
+
+The staging application is named `FlameLink Student Mobile`. Production will need an HTTPS callback associated with the signed mobile application before release; Capacitor's private origins are suitable only for staging.
 
 ## Browser development
 
