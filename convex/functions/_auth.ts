@@ -182,10 +182,15 @@ export async function requireStudent(
 export async function requireTeacherOwnsSection(
   ctx: QueryCtx | MutationCtx,
   sectionId: Id<"sections">,
-  teacherUserId?: Id<"users">
+  teacherUserId?: Id<"users">,
+  allowArchived = false,
 ) {
   const section = await ctx.db.get(sectionId);
   if (!section) throw new Error("Forbidden");
+  // Reads remain available for historical reports. Only derived-cache writes may opt in.
+  if (!allowArchived && "insert" in ctx.db && section.archivedAt !== undefined) {
+    throw new Error("This course is archived. Restore it before making changes.");
+  }
   const teacherIdToCheck = teacherUserId ?? (await requireTeacher(ctx))._id;
   if (section.teacherId === teacherIdToCheck) return section;
 
@@ -247,6 +252,8 @@ export async function requireStudentEnrollment(
   demoUserEmail?: string
 ) {
   const user = await requireStudent(ctx, demoUserEmail);
+  const section = await ctx.db.get(sectionId);
+  if (!section || section.archivedAt !== undefined) throw new Error("Forbidden");
   const enrollment = await ctx.db
     .query("enrollments")
     .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", user._id))

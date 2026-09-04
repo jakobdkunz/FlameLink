@@ -70,8 +70,11 @@ export const getByStudent = query({
       .query("enrollments")
       .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
       .collect();
-    if (args.includeRemoved) return rows;
-    return rows.filter((e) => e.removedAt === undefined);
+    const visible = await Promise.all(rows.map(async e => {
+      const section = await ctx.db.get(e.sectionId);
+      return section && section.archivedAt === undefined && (args.includeRemoved || e.removedAt === undefined) ? e : null;
+    }));
+    return visible.filter(e => e !== null);
   },
 });
 
@@ -115,7 +118,7 @@ export const joinByCode = mutation({
       .query("sections")
       .withIndex("by_joinCode", (q) => q.eq("joinCode", code))
       .first();
-    if (!section) {
+    if (!section || section.archivedAt !== undefined) {
       return { ok: false as const, error: "No course matches that join code." };
     }
     // Check if already enrolled

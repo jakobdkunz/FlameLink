@@ -597,6 +597,9 @@ export const upsertCanvasLaunchSection = mutation({
       };
     }
 
+    if (section.archivedAt !== undefined) {
+      throw new Error("This course is archived. An instructor must restore it before launching it from Canvas.");
+    }
     const patch: Partial<Omit<Doc<"sections">, "_id">> = {};
     if (!section.source || section.source !== "canvas") patch.source = "canvas";
     if (section.canvasIssuer !== claims.iss) patch.canvasIssuer = claims.iss;

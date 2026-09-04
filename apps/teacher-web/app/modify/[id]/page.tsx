@@ -16,7 +16,7 @@ import { useDemoUser } from '../../_components/DemoUserContext';
 
 type Student = { id: Id<'users'>; email: string; firstName: string; lastName: string };
 type SectionAccessStatus =
-  | { status: "ok"; section: { title?: string; gradient?: string } }
+  | { status: "ok"; section: { title?: string; gradient?: string; archivedAt?: number } }
   | { status: "forbidden" | "not_found" };
 
 export default function ModifyPage() {
@@ -481,6 +481,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
   return (
     <div className="space-y-6">
       <SectionHeader loaded={sectionLoaded} title={sectionTitle} gradient={sectionGradient} />
+      {section?.archivedAt !== undefined && <p className="text-amber-900 dark:text-amber-300">This course is archived. Restore it from Options to change its roster.</p>}
 
       <Card className="p-4 sm:p-6">
         <div className="mb-4 sm:mb-6 flex items-center justify-between">
@@ -488,7 +489,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
             <div className="font-medium text-lg">Roster</div>
             <div className="text-sm text-slate-500">{students.length} student{students.length === 1 ? '' : 's'}</div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className={section?.archivedAt !== undefined ? 'hidden' : 'flex items-center gap-2'}>
             <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={onImportCsv} disabled={importing || importWorking} />
             <Button variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={importing || importWorking} className="inline-flex items-center gap-2">
               <HiOutlineArrowUpTray className="h-5 w-5" /> {importWorking ? 'Importing…' : 'Import CSV'}
@@ -527,6 +528,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
           ) : students.map((s) => (
             <RosterRow
               key={String(s.id)}
+              readOnly={section?.archivedAt !== undefined}
               student={{ id: String(s.id), email: s.email, firstName: s.firstName, lastName: s.lastName }}
               isEditing={editId === s.id}
               editEmail={editEmail}
@@ -558,7 +560,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
             />
           ))}
         </div>
-        <div className="mt-6 space-y-3">
+        <div className={section?.archivedAt !== undefined ? 'hidden' : 'mt-6 space-y-3'}>
           <div className="font-medium">Add Student</div>
           <TextInput placeholder="Email" value={newEmail} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setNewEmail(e.target.value); setNeedNames(false); setNewFirstName(''); setNewLastName(''); }} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
           {needNames && (

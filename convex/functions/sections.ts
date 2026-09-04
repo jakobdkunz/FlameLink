@@ -11,7 +11,7 @@ export const get = query({
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     // Allow teachers who own or co-instruct the section; allow students if enrolled
     if (user.role === "TEACHER" && await teacherCanAccessSection(ctx, args.id, user._id)) return section;
-    if (user.role === "STUDENT") {
+    if (user.role === "STUDENT" && section.archivedAt === undefined) {
       const enrollment = await ctx.db
         .query("enrollments")
         .withIndex("by_section_student", (q) => q.eq("sectionId", args.id).eq("studentId", user._id))
@@ -42,7 +42,7 @@ export const getAccessStatus = query({
     if (user.role === "TEACHER" && await teacherCanAccessSection(ctx, normalizedId, user._id)) {
       return { status: "ok" as const, section };
     }
-    if (user.role === "STUDENT") {
+    if (user.role === "STUDENT" && section.archivedAt === undefined) {
       const enrollment = await ctx.db
         .query("enrollments")
         .withIndex("by_section_student", (q) => q.eq("sectionId", normalizedId).eq("studentId", user._id))
@@ -56,11 +56,11 @@ export const getAccessStatus = query({
 });
 
 export const getByTeacher = query({
-  args: { teacherId: v.id("users"), demoUserEmail: v.optional(v.string()) },
+  args: { teacherId: v.id("users"), archived: v.optional(v.boolean()), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
-    return await getTeacherAccessibleSections(ctx, user._id);
+    return (await getTeacherAccessibleSections(ctx, user._id)).filter(s => (s.archivedAt !== undefined) === (args.archived === true));
   },
 });
 
@@ -149,7 +149,7 @@ export const list = query({
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
-    return await getTeacherAccessibleSections(ctx, user._id);
+    return (await getTeacherAccessibleSections(ctx, user._id)).filter(s => s.archivedAt === undefined);
   },
 });
 
@@ -222,12 +222,35 @@ export const update = mutation({
 
 export const deleteSection = mutation({
   args: { id: v.id("sections"), demoUserEmail: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    throw new Error("Course deletion is no longer available. Archive the course instead.");
+  },
+});
+
+export const setArchived = mutation({
+  args: { id: v.id("sections"), archived: v.boolean(), demoUserEmail: v.optional(v.string()) },
+  returns: v.null(),
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
     const section = await ctx.db.get(args.id);
     if (!section || !(await teacherCanAccessSection(ctx, args.id, user._id))) throw new Error("Forbidden");
-    return await ctx.db.delete(args.id);
+    if ((section.archivedAt !== undefined) === args.archived) return null;
+    const now = Date.now();
+    await ctx.db.patch(args.id, { archivedAt: args.archived ? now : undefined });
+    if (args.archived) {
+      // End live sessions without rewriting the roster or historical attendance.
+      const codes = await ctx.db.query("activeAttendanceCodes").withIndex("by_section", q => q.eq("sectionId", args.id)).take(100);
+      if (codes.length === 100) throw new Error("Too many active codes. Contact support to archive this course.");
+      for (const code of codes) await ctx.db.delete(code._id);
+      for (const table of ["wordCloudSessions", "pollSessions", "biblePassageSessions"] as const) {
+        const sessions = await ctx.db.query(table).withIndex("by_section_active", q => q.eq("sectionId", args.id).eq("closedAt", undefined)).take(100);
+        if (sessions.length === 100) throw new Error("Too many active activities. Contact support to archive this course.");
+        for (const session of sessions) await ctx.db.patch(session._id, { closedAt: now });
+      }
+    }
+    return null;
   },
 });
 
@@ -235,7 +258,7 @@ export const getByIds = query({
   args: { ids: v.array(v.id("sections")), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
-    const docs = await Promise.all(args.ids.map((id) => ctx.db.get(id)));
+    const docs = (await Promise.all(args.ids.map((id) => ctx.db.get(id)))).filter(s => user.role === "TEACHER" || s?.archivedAt === undefined);
     const sections = docs.filter(Boolean) as Array<{ _id: Id<'sections'>; teacherId: Id<'users'>; title: string; gradient?: string; permittedAbsences?: number | null }>;
     if (user.role === "TEACHER") {
       const allowed = new Set<Id<'sections'>>();
@@ -265,7 +288,7 @@ export const getDetailsByIds = query({
   args: { ids: v.array(v.id("sections")), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
-    const docs = await Promise.all(args.ids.map((id) => ctx.db.get(id)));
+    const docs = (await Promise.all(args.ids.map((id) => ctx.db.get(id)))).filter(s => user.role === "TEACHER" || s?.archivedAt === undefined);
     const sections = (docs.filter(Boolean) as Array<{
       _id: Id<'sections'>;
       title: string;

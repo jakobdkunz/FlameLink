@@ -24,7 +24,7 @@ type AttendanceStatus = {
   codePaused: boolean;
 };
 type SectionAccessStatus =
-  | { status: "ok"; section: { title?: string; gradient?: string; joinCode?: string } }
+  | { status: "ok"; section: { title?: string; gradient?: string; joinCode?: string; archivedAt?: number } }
   | { status: "forbidden" | "not_found" };
 
 export default function AttendancePage() {
@@ -120,7 +120,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
   }, [getAttendanceStatus]);
 
   const start = useCallback(async () => {
-    if (sectionAccess?.status !== "ok") return;
+    if (sectionAccess?.status !== "ok" || sectionAccess.section.archivedAt !== undefined) return;
     if (isStartingRef.current) return;
     isStartingRef.current = true;
     setIsStarting(true);
@@ -140,7 +140,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
       isStartingRef.current = false;
       setIsStarting(false);
     }
-  }, [sectionId, sectionAccess?.status, loadStatus, startAttendance, startAttendanceForDate, devMode, selectedEpochMs, demoArgs]);
+  }, [sectionId, sectionAccess?.status, section?.archivedAt, loadStatus, startAttendance, startAttendanceForDate, devMode, selectedEpochMs, demoArgs]);
 
   const togglePause = useCallback(async () => {
     if (sectionAccess?.status !== 'ok' || !status?.codeIsActive || isTogglingPause) return;
@@ -235,6 +235,14 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
       if (timeout) window.clearTimeout(timeout);
     };
   }, [params.id, start, sectionAccess?.status]);
+
+  if (section?.archivedAt !== undefined) {
+    return <Card className="mx-auto max-w-lg p-6 text-center space-y-4">
+      <h1 className="text-xl font-semibold">Course archived</h1>
+      <p>Restore this course from Options to take attendance.</p>
+      <Button onClick={() => router.push('/dashboard')}>Back to courses</Button>
+    </Card>;
+  }
 
   if (authReady && sectionAccess?.status === "not_found") {
     return (

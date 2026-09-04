@@ -17,7 +17,8 @@ export const getActiveInteractive = query({
       .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
       .collect();
 
-    const sectionIds = enrollments.map(e => e.sectionId);
+    const sections = await Promise.all(enrollments.filter(e => e.removedAt === undefined).map(e => ctx.db.get(e.sectionId)));
+    const sectionIds = sections.flatMap(s => s && s.archivedAt === undefined ? [s._id] : []);
     // If the student isn't enrolled in any sections, there can't be any activities
     if (sectionIds.length === 0) return null;
 

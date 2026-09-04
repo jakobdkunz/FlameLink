@@ -257,6 +257,9 @@ async function requireSessionAssignment<TSession extends CanvasSessionPayload>(
   if (!section) {
     throw new Error("Canvas section not found");
   }
+  if (section.archivedAt !== undefined && (session.role === "student" || "insert" in ctx.db)) {
+    throw new Error("This course is archived. Ask an instructor to restore it.");
+  }
   if (section.canvasCourseId && section.canvasCourseId !== session.courseId) {
     throw new Error("Canvas session does not match Canvas course");
   }

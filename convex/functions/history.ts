@@ -205,7 +205,7 @@ export const warmSectionAttendanceSummaries = mutation({
   },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
-    await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id, true);
     return {
       summaries: await warmAttendanceSummaryRows(
         ctx,
@@ -236,8 +236,9 @@ export const getStudentHistory = query({
       .collect();
     const activeEnrollments = enrollments.filter((e) => e.removedAt === undefined);
 
-    const sectionIds = activeEnrollments.map((e) => e.sectionId);
-    const sections = await Promise.all(sectionIds.map((id) => ctx.db.get(id)));
+    const sections = (await Promise.all(activeEnrollments.map(e => ctx.db.get(e.sectionId))))
+      .filter((s): s is Doc<"sections"> => s !== null && s.archivedAt === undefined);
+    const sectionIds = sections.map(s => s._id);
 
     // Get all class days across these sections
     const rawDays = sectionIds.length > 0

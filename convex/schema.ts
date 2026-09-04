@@ -35,6 +35,7 @@ export default defineSchema({
     .index("by_institution_email", ["institutionKey", "email"]),
 
   sections: defineTable({
+    archivedAt: v.optional(v.number()),
     title: v.string(),
     gradient: v.optional(v.string()),
     teacherId: v.id("users"),

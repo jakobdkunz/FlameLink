@@ -39,7 +39,7 @@ type Record = {
 
 type Status = 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'NOT_JOINED' | 'BLANK';
 type SectionAccessStatus =
-  | { status: "ok"; section: { title?: string; gradient?: string } }
+  | { status: "ok"; section: { title?: string; gradient?: string; archivedAt?: number } }
   | { status: "forbidden" | "not_found" };
 const STUDENT_PAGE_SIZE = 25;
 const HISTORY_QUERY_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -715,6 +715,7 @@ function HistoryPageCore({
         aria-label={tooltipText || undefined}
       >
         <select
+          disabled={section?.archivedAt !== undefined}
           ref={(el) => { selectEl = el; }}
           value={status}
           onChange={(e) => updateStatus(record.classDayId, record.studentId, e.target.value as Status)}
@@ -803,6 +804,7 @@ function HistoryPageCore({
   return (
     <div className="space-y-6">
       {!embedded ? <SectionHeader loaded={sectionLoaded} title={sectionTitle} gradient={sectionGradient} /> : null}
+      {section?.archivedAt !== undefined && <p className="mb-4 text-sm text-amber-900 dark:text-amber-300">Archived course. This report is read-only; restore the course to make changes.</p>}
       <div className="-mx-4 sm:mx-0 px-[5px] sm:px-0">
         <Card className="pt-4 pb-4 px-2 sm:px-4">
       {process.env.NEXT_PUBLIC_DEBUG_HISTORY === 'true' && debug && (

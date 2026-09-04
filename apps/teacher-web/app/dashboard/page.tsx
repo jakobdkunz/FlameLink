@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button, Card, TextInput, Modal, Skeleton, FlameLinkErrorScreen, hasSavedScrollPosition, saveScrollPosition, useRestoreScrollPosition } from '@flamelink/ui';
-import { HiOutlineCog6Tooth, HiOutlineUserGroup, HiOutlineDocumentChartBar, HiOutlinePlus, HiOutlineSparkles, HiOutlineTrash, HiOutlineChevronDown } from 'react-icons/hi2';
+import { HiOutlineCog6Tooth, HiOutlineUserGroup, HiOutlineDocumentChartBar, HiOutlinePlus, HiOutlineSparkles, HiOutlineArchiveBox, HiOutlineChevronDown } from 'react-icons/hi2';
 import { api } from '@flamelink/convex-client';
 import { useQuery, useMutation, useConvexAuth } from 'convex/react';
 import type { Id } from '@flamelink/convex-client';
@@ -76,7 +76,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
   // Convex mutations
   const createSection = useMutation(api.functions.sections.create);
   const updateSection = useMutation(api.functions.sections.update);
-  const deleteSection = useMutation(api.functions.sections.deleteSection);
+  const archiveSection = useMutation(api.functions.sections.setArchived);
 
   // Current user (demo returns demo teacher without auth)
   const currentUser: CurrentUser = useQuery(api.functions.auth.getCurrentUser, isDemoMode || canUpsert ? { demoUserEmail } : 'skip');
@@ -420,8 +420,8 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
               gradients={gradients}
               onSave={saveCustomization}
               onCancel={handleCloseCustomize}
-              onDelete={async (id: string) => {
-                await deleteSection({ id: id as Id<'sections'>, ...demoArgs });
+              onArchive={async (id: string) => {
+                await archiveSection({ id: id as Id<'sections'>, archived: true, ...demoArgs });
                 handleCloseCustomize();
               }}
             />
@@ -573,7 +573,7 @@ function CustomizeModal({
   gradients,
   onSave,
   onCancel,
-  onDelete,
+  onArchive,
 }: {
   section: SectionDoc;
   gradients: Array<{ id: string; name: string; class: string }>;
@@ -586,7 +586,7 @@ function CustomizeModal({
     policyDuration?: 'semester' | '8week'
   ) => void;
   onCancel: () => void;
-  onDelete: (id: string) => Promise<void> | void;
+  onArchive: (id: string) => Promise<void> | void;
 }) {
   const [title, setTitle] = useState<string>(section.title ?? "");
   const [gradient, setGradient] = useState<string>(section.gradient ?? "gradient-1");
@@ -598,8 +598,9 @@ function CustomizeModal({
   const [timesPerWeek, setTimesPerWeek] = useState<1|2|3>(initialTimes as 1|2|3);
   const [duration, setDuration] = useState<'semester' | '8week'>(initialDuration as 'semester' | '8week');
   const [customAbsences, setCustomAbsences] = useState<string>(absencesEnabled ? String((section as unknown as { permittedAbsences?: number }).permittedAbsences || '') : '');
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState<string | null>(null);
   // Preview metrics derived from an on-page card so wrapping matches exactly
   const firstSwatchRef = useRef<HTMLButtonElement | null>(null);
   const [previewMetrics, setPreviewMetrics] = useState<{ scale: number; width: number; height: number } | null>(null);
@@ -791,28 +792,32 @@ function CustomizeModal({
         </Button>
       </div>
 
-      <div className="mt-6 border border-rose-200 dark:border-rose-900/40 rounded-lg">
-        <div className="px-3 py-2 text-sm font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-900/20 rounded-t-lg">Danger Zone</div>
+      <div className="mt-6 border border-amber-300 dark:border-amber-800 rounded-lg">
+        <div className="px-3 py-2 text-sm font-medium text-amber-900 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 rounded-t-lg">Archive Section</div>
         <div className="p-3">
-          <div className="text-sm text-neutral-700 dark:text-neutral-300 mb-2">Deleting a section will remove its roster, attendance, and activities.</div>
-          {!confirmDelete ? (
+          <div className="text-sm text-neutral-700 dark:text-neutral-300 mb-2">Archive courses when they have concluded. The course will be removed from your homepage and students will no longer be able to access it.</div>
+          {archiveError && <p role="alert" className="mb-2 text-sm text-amber-800 dark:text-amber-300">{archiveError}</p>}
+          {!confirmArchive ? (
             <div className="flex justify-end">
-              <Button variant="ghost" className="inline-flex items-center gap-2 text-rose-700 dark:text-rose-300 hover:text-white hover:!bg-rose-600" onClick={() => setConfirmDelete(true)}>
-                <HiOutlineTrash className="h-5 w-5" /> Delete Section
+              <Button variant="ghost" className="inline-flex items-center gap-2 text-amber-900 dark:text-amber-300 hover:text-white hover:!bg-amber-800" onClick={() => setConfirmArchive(true)}>
+                <HiOutlineArchiveBox className="h-5 w-5" /> Archive Section
               </Button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2 justify-end">
-              <Button variant="ghost" disabled={deleting} onClick={() => setConfirmDelete(false)}>Cancel</Button>
-              <Button className="!bg-rose-600" disabled={deleting} onClick={async () => {
+              <Button variant="ghost" disabled={archiving} onClick={() => setConfirmArchive(false)}>Cancel</Button>
+              <Button className="!bg-amber-800" disabled={archiving} onClick={async () => {
                 try {
-                  setDeleting(true);
+                  setArchiveError(null);
+                  setArchiving(true);
                   const sid = section._id as Id<'sections'>;
-                  await onDelete(sid);
+                  await onArchive(sid);
+                } catch (e) {
+                  setArchiveError(e instanceof Error ? e.message : 'Could not archive course.');
                 } finally {
-                  setDeleting(false);
+                  setArchiving(false);
                 }
-              }}>{deleting ? 'Removing…' : 'Remove'}</Button>
+              }}>{archiving ? 'Archiving...' : 'Confirm Archive'}</Button>
             </div>
           )}
         </div>
