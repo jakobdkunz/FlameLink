@@ -37,6 +37,7 @@
   "devDependencies": {
     "@types/node": "^20.14.11",
     "@types/papaparse": "5.3.14",
+    "@types/react-test-renderer": "19.1.0",
     "autoprefixer": "^10.4.19",
     "convex-test": "^0.0.41",
     "eslint": "^8.57.0",
@@ -44,6 +45,7 @@
     "eslint-config-prettier": "^10.1.8",
     "postcss": "^8.4.41",
     "prettier": "^3.3.3",
+    "react-test-renderer": "19.1.0",
     "turbo": "^2.0.6",
     "typescript": "^5.5.4",
     "vitest": "3.2.4"

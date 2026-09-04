@@ -5,21 +5,24 @@ import { ConvexProviderWithAuth, ConvexProvider, useMutation } from 'convex/reac
 import { createConvexClient, getConvexUrl, api } from '@flamelink/convex-client';
 import { DemoUserProvider } from './_components/DemoUserContext';
 
-function useAuthFromWorkOS() {
-  const { user, loading } = useWorkOSAuth();
-  const { accessToken, loading: tokenLoading, getAccessToken } = useAccessToken();
-
-  return React.useMemo(
-    () => ({
-      isLoading: loading || tokenLoading,
-      isAuthenticated: !!user && !!accessToken,
-      fetchAccessToken: async () => {
-        const token = await getAccessToken();
-        return token ?? null;
-      },
-    }),
-    [loading, tokenLoading, user, accessToken, getAccessToken]
+export function useAuthFromWorkOS() {
+  const { user, sessionId, loading } = useWorkOSAuth();
+  const { accessToken, loading: tokenLoading, getAccessToken, refresh } = useAccessToken();
+  const userId = user?.id;
+  // Token updates must not restart Convex's authentication effect.
+  const fetchAccessToken = React.useCallback(
+    async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
+      if (!userId) return null;
+      return (await (forceRefreshToken ? refresh() : getAccessToken())) ?? null;
+    },
+    [userId, sessionId, getAccessToken, refresh]
   );
+
+  return {
+    isLoading: loading || (tokenLoading && !accessToken),
+    isAuthenticated: !!user && !!accessToken,
+    fetchAccessToken,
+  };
 }
 
 function AuthDebug() {

@@ -2,10 +2,10 @@
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, TextInput, Modal, Skeleton, hasSavedScrollPosition, saveScrollPosition, useRestoreScrollPosition } from '@flamelink/ui';
+import { Button, Card, TextInput, Modal, Skeleton, FlameLinkErrorScreen, hasSavedScrollPosition, saveScrollPosition, useRestoreScrollPosition } from '@flamelink/ui';
 import { HiOutlineCog6Tooth, HiOutlineUserGroup, HiOutlineDocumentChartBar, HiOutlinePlus, HiOutlineSparkles, HiOutlineTrash, HiOutlineChevronDown } from 'react-icons/hi2';
 import { api } from '@flamelink/convex-client';
-import { useQuery, useMutation } from 'convex/react';
+import { useQuery, useMutation, useConvexAuth } from 'convex/react';
 import type { Id } from '@flamelink/convex-client';
 import type { Doc } from '../../../../convex/_generated/dataModel';
 import WordCloudStartModal from './_components/WordCloudStartModal';
@@ -41,20 +41,23 @@ function DashboardPageDemo() {
 
 function DashboardPageWorkOS() {
   const { user, loading } = useAuth();
-  const canUpsert = !loading && !!user;
+  const { isAuthenticated } = useConvexAuth();
+  const canUpsert = !loading && !!user && isAuthenticated;
   // Pass user info for upsert (WorkOS JWT doesn't include email, but user object does)
   const userInfo = user ? {
     email: user.email ?? undefined,
     firstName: user.firstName ?? undefined,
     lastName: user.lastName ?? undefined,
   } : undefined;
-  return <DashboardPageCore canUpsert={canUpsert} userInfo={userInfo} />;
+  return <DashboardPageCore key={user?.id ?? 'signed-out'} canUpsert={canUpsert} userInfo={userInfo} />;
 }
 
 function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boolean; userInfo?: { email?: string; firstName?: string; lastName?: string }; demoUserEmail?: string }) {
   const router = useRouter();
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
   const [mounted, setMounted] = useState(false);
+  const [initializationError, setInitializationError] = useState<Error | null>(null);
+  const [loadingTimedOut, setLoadingTimedOut] = useState(false);
   const [returningFromAttendance, setReturningFromAttendance] = useState(false);
   const [customizeModal, setCustomizeModal] = useState<{ open: boolean; section: SectionDoc | null }>({ open: false, section: null });
   const [createModalOpen, setCreateModalOpen] = useState(false);
@@ -76,7 +79,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
   const deleteSection = useMutation(api.functions.sections.deleteSection);
 
   // Current user (demo returns demo teacher without auth)
-  const currentUser: CurrentUser = useQuery(api.functions.auth.getCurrentUser, { demoUserEmail });
+  const currentUser: CurrentUser = useQuery(api.functions.auth.getCurrentUser, isDemoMode || canUpsert ? { demoUserEmail } : 'skip');
   // Only set teacherId if user exists AND has TEACHER role (prevents getByTeacher query from erroring for students)
   const currentUserRole = (currentUser as unknown as { role?: string })?.role;
   const teacherId: Id<'users'> | null = hasId(currentUser) && currentUserRole === 'TEACHER' ? (currentUser._id as Id<'users'>) : null;
@@ -98,6 +101,15 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
   const renderTeacherId = teacherId ?? (cachedReturn?.teacherId as Id<'users'> | undefined) ?? null;
   const visibleSectionsResult = sectionsResult ?? cachedReturn?.sections;
   const isSectionsLoading = !!renderTeacherId && visibleSectionsResult === undefined;
+  const isDashboardLoading = !renderTeacherId || isSectionsLoading;
+  useEffect(() => {
+    if (!isDashboardLoading) {
+      setLoadingTimedOut(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setLoadingTimedOut(true), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [isDashboardLoading]);
   const sections = useMemo(() => (visibleSectionsResult ?? []) as SectionDoc[], [visibleSectionsResult]);
   useRestoreScrollPosition('teacher-dashboard', mounted && Boolean(renderTeacherId) && !isSectionsLoading);
   const backfillJoinCodes = useMutation(api.functions.sections.backfillJoinCodesForTeacher);
@@ -152,9 +164,13 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
         email: userInfo?.email,
         firstName: userInfo?.firstName,
         lastName: userInfo?.lastName,
-      }).catch(() => {});
+      }).then((id) => {
+        if (!id) throw new Error('Your account could not be initialized: the database did not accept the signed-in session.');
+      }).catch((error: unknown) => {
+        setInitializationError(error instanceof Error ? error : new Error(String(error)));
+      });
     }
-  }, [canUpsert, currentUser, upsertUser, userInfo]);
+  }, [canUpsert, currentUser, upsertUser, userInfo?.email, userInfo?.firstName, userInfo?.lastName]);
 
   // Word cloud start handled by dynamic modal
 
@@ -216,6 +232,27 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
   }
 
   if (!mounted) return null;
+
+  if (isDashboardLoading && (initializationError || loadingTimedOut)) {
+    return (
+      <FlameLinkErrorScreen
+        product="Instructor"
+        title="Your dashboard is taking longer than expected"
+        message="We couldn't finish loading your account or courses. Check your connection and try reloading."
+        fullPage={false}
+        details={initializationError?.stack ?? (
+          !isDemoMode && !canUpsert
+            ? 'Timed out waiting for the signed-in database connection.'
+            : currentUser === undefined
+              ? 'Timed out loading the current user.'
+              : !teacherId
+                ? 'Timed out initializing the instructor account.'
+                : 'Timed out loading courses.'
+        )}
+        actions={<Button onClick={() => window.location.reload()}>Reload</Button>}
+      />
+    );
+  }
 
   // Role mismatch: user exists but is not a TEACHER
   if (currentUser && currentUserRole !== 'TEACHER') {
