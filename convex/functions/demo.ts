@@ -179,6 +179,7 @@ export const generateDemoData = mutation({
  */
 export const resetDemoData = mutation({
   args: { demoUserEmail: v.optional(v.string()) },
+  returns: v.object({ message: v.string() }),
   handler: async (ctx, args) => {
     // Only allow in demo mode
     if (process.env.DEMO_MODE !== "true") {
@@ -191,6 +192,11 @@ export const resetDemoData = mutation({
     
     // Delete all child records first
     const tablesToClear = [
+      "activeAttendanceCodes",
+      "attendanceCountShards",
+      "studentSectionAttendanceSummaries",
+      "sectionInstructors",
+      "identityLinks",
       "biblePassageSessions",
       "pollAnswers",
       "pollSessions",
@@ -203,10 +209,17 @@ export const resetDemoData = mutation({
       "sections",
       "rateLimits",
       "users",
-    ];
+    ] as const;
 
+    // Leave migration archives intact. Bound the destructive work so oversized
+    // demos fail atomically instead of exhausting the transaction during seeding.
+    let remaining = 4_000;
     for (const tableName of tablesToClear) {
-      const allRecords = await ctx.db.query(tableName as any).collect();
+      const allRecords = await ctx.db.query(tableName).take(remaining + 1);
+      if (allRecords.length > remaining) {
+        throw new Error("This demo has grown too large for the reset button. Ask an administrator to reset it in batches.");
+      }
+      remaining -= allRecords.length;
       for (const record of allRecords) {
         await ctx.db.delete(record._id);
       }

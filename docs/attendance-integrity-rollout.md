@@ -7,7 +7,7 @@
 | `fabulous-peccary-560` (mobile auth development) | Repaired legacy course IDs. Archived 2 attendance records and 2 manual changes referencing deleted class days. | Course IDs required. |
 | `effervescent-lyrebird-276` (main development / local Canvas) | 1,051 attendance records and 286 manual changes; no missing IDs, mismatches, or orphans. | Course IDs required. |
 | `careful-cheetah-951` (production) | Repaired 374 attendance records and 342 manual changes; archived 4 orphaned facts. Compared snapshots to verify every original status/document was preserved in its live or archived record. | Course IDs and section/summary metadata required. |
-| `acoustic-corgi-662` (legacy demo configuration) | Deployment could not be resolved within the current Convex project. | Not verified. |
+| `acoustic-corgi-662` (public demo) | Repaired 1,044 attendance records and 282 manual changes across 8 courses. No orphans; snapshot comparison verified all statuses were preserved. Demo student history totals match the complete timeline. | Course IDs and section/summary metadata required; demo mode retained. |
 
 Private snapshot backups for the three accessible deployments are stored outside
 the repository at `/Users/jdk0248/.codex/backups/flamelink/2026-09-04/`.
@@ -19,6 +19,13 @@ and authorized deploying this checkout to production. The backend was deployed i
 two stages: compatible optional fields, then data migration, then required fields.
 Production snapshots before and after the migration are stored alongside the
 earlier audits. Existing course deletion behavior was deliberately not changed.
+
+The public demo was subsequently migrated using the same two-stage rollout.
+It belongs to a different Convex project: select it explicitly with
+`CONVEX_DEPLOYMENT=prod:acoustic-corgi-662`. For data/export/run commands also
+pass `--deployment-name acoustic-corgi-662` to avoid selecting that project's
+separate development deployment. Backups are `acoustic-demo-before.zip` and
+`acoustic-demo-after.zip` in the directory above.
 
 Both development deployments received the same required-field enforcement.
 Section source, active enrollment count, and attendance summary revision are now
