@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { transitionAttendanceRoute } from '../route-transition';
 
 const listeners = new Set<() => void>();
 
@@ -27,8 +28,10 @@ function subscribe(listener: () => void) {
 function navigate(path: string, replace = false) {
   const normalized = path.startsWith('/') ? path : `/${path}`;
   const nextUrl = `${window.location.pathname}${window.location.search}#${normalized}`;
-  window.history[replace ? 'replaceState' : 'pushState']({}, '', nextUrl);
-  emitNavigation();
+  transitionAttendanceRoute(currentPath(), normalized, () => {
+    window.history[replace ? 'replaceState' : 'pushState']({}, '', nextUrl);
+    emitNavigation();
+  });
 }
 
 export function usePathname() {

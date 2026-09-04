@@ -16,8 +16,8 @@ export function RetainedTabs({ active, pages }: {
           ref={(element) => { element?.toggleAttribute('inert', path !== active); }}
           className="mobile-safe-main absolute inset-0 overflow-y-auto overscroll-y-contain"
           // Keep dimensions stable so hidden attendance grids do not recalculate columns.
-          style={{ visibility: path === active ? 'visible' : 'hidden' }}>
-          <div className="mx-auto max-w-6xl px-4 pb-6 pt-6 sm:px-6 sm:pb-8 sm:pt-8">{content}</div>
+          style={{ visibility: path === active ? 'visible' : 'hidden', viewTransitionName: path === active && path === '/my-attendance' ? 'attendance-page' : undefined }}>
+          <div className="mobile-tab-content mx-auto max-w-6xl px-4 sm:px-6">{content}</div>
         </main>
       ))}
     </div>
