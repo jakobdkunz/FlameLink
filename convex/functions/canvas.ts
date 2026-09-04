@@ -581,6 +581,7 @@ export const upsertCanvasLaunchSection = mutation({
         canvasDeploymentId: deploymentId,
         canvasContextMembershipsUrl: nrps?.context_memberships_url,
         activeEnrollmentCount: 0,
+        attendanceSummaryRevision: 0,
       });
       if (role === "teacher") {
         await ensureSectionInstructor(ctx, sectionId as Id<"sections">, user._id, "canvas");

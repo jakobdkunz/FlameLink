@@ -267,6 +267,14 @@ export const getStudentHistory = query({
     // Apply pagination on active date keys
     const totalDays = allDateKeys.length;
     const pageDateKeys = allDateKeys.slice(args.offset, args.offset + args.limit);
+    // Reuse the loaded day index; older dates in other courses do not imply
+    // that an individual course has more history.
+    const sectionsWithMoreDays = new Set<Id<'sections'>>();
+    for (const key of allDateKeys.slice(args.offset + args.limit)) {
+      for (const sectionId of dateKeyToSectionDay.get(key)!.keys()) {
+        sectionsWithMoreDays.add(sectionId);
+      }
+    }
 
     // Collect classDayIds for selected page (across sections) to fetch records/overrides for this student
     const pageClassDayIds: Id<'classDays'>[] = [] as unknown as Id<'classDays'>[];
@@ -365,7 +373,7 @@ export const getStudentHistory = query({
           };
         }
 
-        return { sectionId: section._id, byDate };
+        return { sectionId: section._id, byDate, hasMore: sectionsWithMoreDays.has(section._id) };
       })
       .filter(Boolean);
 

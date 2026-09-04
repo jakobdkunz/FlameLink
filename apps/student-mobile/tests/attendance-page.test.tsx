@@ -12,6 +12,20 @@ vi.mock('@flamelink/convex-client', () => ({ api: { functions: {
 vi.mock('@flamelink/ui', () => ({ Skeleton: () => <span>Loading</span> }));
 beforeEach(() => query.mockReset());
 
+it.each([false, true])('uses the selected course pagination flag (%s), not other courses', (hasMore) => {
+  query.mockImplementation((name: string) => ({
+    user: { _id: 'student', role: 'STUDENT' },
+    history: {
+      sections: [{ id: 'course', title: 'MATH350 - Discrete Math' }],
+      days: [{ date: '2026-09-03' }], totalDays: 30, totals: [],
+      records: [{ sectionId: 'course', byDate: {}, hasMore }],
+    },
+    details: [],
+  })[name]);
+  const html = renderToStaticMarkup(<AttendancePage selectedCourse="course" />);
+  expect(html.includes('Show More')).toBe(hasMore);
+});
+
 it('shows course summaries with absence counts and recent status labels', () => {
   query.mockImplementation((name: string) => ({
     user: { _id: 'student', role: 'STUDENT' },

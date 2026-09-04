@@ -10,7 +10,7 @@ import { absenceSuffix } from './attendance-copy';
 type History = {
   sections: { id: Id<'sections'>; title: string }[];
   days: { date: string }[];
-  records: ({ sectionId: Id<'sections'>; byDate: Record<string, {
+  records: ({ sectionId: Id<'sections'>; hasMore?: boolean; byDate: Record<string, {
     status: string; originalStatus: string; isManual: boolean;
     manualChange: { teacherName: string; createdAt: number; status: string } | null;
   }> } | null)[];
@@ -51,7 +51,9 @@ export default function AttendancePage({ selectedCourse = null }: { selectedCour
   const section = history.sections.find(item => item.id === selected);
   const detail = details?.find(item => item.id === selected);
   const total = history.totals.find(item => item.sectionId === selected)?.total;
-  const records = history.records.find(item => item?.sectionId === selected)?.byDate ?? {};
+  const courseHistory = history.records.find(item => item?.sectionId === selected);
+  const records = courseHistory?.byDate ?? {};
+  const hasMore = courseHistory?.hasMore ?? (history.days.length < history.totalDays);
   const dates = Object.keys(records).sort().reverse();
   const loadingMore = live === undefined;
 
@@ -108,7 +110,7 @@ export default function AttendancePage({ selectedCourse = null }: { selectedCour
           </div>;
         })}
         {!dates.length && <p className="py-8 text-sm text-slate-500">No class days in the loaded date range.</p>}
-        {history.days.length < history.totalDays && <button className="history-earlier" disabled={loadingMore} onClick={() => setLimit(value => value + 20)}>{loadingMore ? 'Loading...' : 'Show More'}</button>}
+        {hasMore && <button className="history-earlier" disabled={loadingMore} onClick={() => setLimit(value => value + 20)}>{loadingMore ? 'Loading...' : 'Show More'}</button>}
       </>}
     </section>
   );

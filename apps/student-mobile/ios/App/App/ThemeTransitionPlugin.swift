@@ -200,7 +200,12 @@ public class MobileChromePlugin: CAPPlugin, CAPBridgedPlugin {
 
     func layout(in container: UIView) {
         let newTop = container.safeAreaInsets.top + 52
-        let newBottom = max(container.safeAreaInsets.bottom, 6) + 58
+        // Keep a gesture buffer without leaving the entire safe inset as an
+        // empty strip below the tab labels when the home indicator fades.
+        let gestureBuffer = container.safeAreaInsets.bottom > 0
+            ? max(12, container.safeAreaInsets.bottom - 12)
+            : 6
+        let newBottom = gestureBuffer + 58
         header.frame = CGRect(x: 0, y: 0, width: container.bounds.width, height: newTop)
         tabs.frame = CGRect(x: 0, y: container.bounds.height - newBottom, width: container.bounds.width, height: newBottom)
         title.frame = CGRect(x: 0, y: container.safeAreaInsets.top, width: container.bounds.width, height: 52)

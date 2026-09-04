@@ -113,14 +113,14 @@ export async function getAttendanceSummaryRows(
     ),
   ]);
   if (!section) return [];
-  const currentRevision = section.attendanceSummaryRevision ?? 0;
+  const currentRevision = section.attendanceSummaryRevision;
 
   return rows.filter(
     (row): row is Doc<"studentSectionAttendanceSummaries"> =>
       Boolean(
         row &&
           row.computedForDayStart === currentDayStart &&
-          (row.computedForRevision ?? 0) === currentRevision,
+          row.computedForRevision === currentRevision,
       ),
   );
 }
@@ -249,7 +249,7 @@ export async function advanceAttendanceSummaryRevision(
 ) {
   const section = await ctx.db.get(sectionId);
   if (!section) throw new Error("Section not found");
-  const revision = (section.attendanceSummaryRevision ?? 0) + 1;
+  const revision = section.attendanceSummaryRevision + 1;
   await ctx.db.patch(sectionId, { attendanceSummaryRevision: revision });
   return revision;
 }
@@ -282,7 +282,7 @@ export async function warmAttendanceSummaryRows(
   );
   const ids = requestedIds.filter((studentId) => enrolledIds.has(String(studentId)));
   const computedForDayStart = getEasternStartOfDay(now);
-  const computedForRevision = section.attendanceSummaryRevision ?? 0;
+  const computedForRevision = section.attendanceSummaryRevision;
   const totalsByStudent = await computeAbsenceTotalsForStudents(ctx, sectionId, ids, now);
 
   const summaries = [];

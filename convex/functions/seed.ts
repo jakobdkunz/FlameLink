@@ -247,6 +247,9 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
       gradient: course.gradient,
       teacherId: jamesId,
       joinCode: await nextJoinCode(ctx),
+      source: "manual",
+      activeEnrollmentCount: 0,
+      attendanceSummaryRevision: 0,
     });
     sections.push({ id, teacherId: jamesId, pattern, enrolledStudentIndices: [] });
   }
@@ -260,6 +263,9 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
       gradient: course.gradient,
       teacherId: kimberlyId,
       joinCode: await nextJoinCode(ctx),
+      source: "manual",
+      activeEnrollmentCount: 0,
+      attendanceSummaryRevision: 0,
     });
     sections.push({ id, teacherId: kimberlyId, pattern, enrolledStudentIndices: [] });
   }
@@ -408,6 +414,10 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
         }
       }
     }
+  }
+
+  for (const section of sections) {
+    await ctx.db.patch(section.id, { activeEnrollmentCount: section.enrolledStudentIndices.length });
   }
 
   return {

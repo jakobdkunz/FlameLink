@@ -55,6 +55,9 @@ export const generateDemoData = mutation({
       gradient: "gradient-1",
       teacherId: teacher._id as Id<'users'>,
       joinCode: await nextJoinCode(),
+      source: "manual",
+      activeEnrollmentCount: studentCount,
+      attendanceSummaryRevision: 0,
     });
 
     // Name pools

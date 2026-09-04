@@ -38,7 +38,7 @@ export default defineSchema({
     title: v.string(),
     gradient: v.optional(v.string()),
     teacherId: v.id("users"),
-    source: v.optional(v.union(v.literal("manual"), v.literal("canvas"))),
+    source: v.union(v.literal("manual"), v.literal("canvas")),
     canvasIssuer: v.optional(v.string()),
     canvasInstitutionKey: v.optional(v.string()),
     canvasCourseId: v.optional(v.string()),
@@ -48,8 +48,8 @@ export default defineSchema({
     canvasContextMembershipsUrl: v.optional(v.string()),
     canvasRosterSyncedAt: v.optional(v.number()),
     joinCode: v.optional(v.string()),
-    activeEnrollmentCount: v.optional(v.number()),
-    attendanceSummaryRevision: v.optional(v.number()),
+    activeEnrollmentCount: v.number(),
+    attendanceSummaryRevision: v.number(),
     // Optional permitted elective absences for the section
     permittedAbsences: v.optional(v.number()),
     // How permittedAbsences was configured
@@ -130,15 +130,22 @@ export default defineSchema({
     studentId: v.id("users"),
     totalAbsences: v.number(),
     computedAt: v.number(),
-    computedForDayStart: v.optional(v.number()),
-    computedForRevision: v.optional(v.number()),
+    computedForDayStart: v.number(),
+    computedForRevision: v.number(),
   })
     .index("by_section", ["sectionId"])
     .index("by_section_student", ["sectionId", "studentId"]),
 
+  attendanceMigrationOrphans: defineTable({
+    sourceTable: v.union(v.literal("attendanceRecords"), v.literal("manualStatusChanges")),
+    sourceId: v.string(),
+    originalJson: v.string(),
+    reason: v.union(v.literal("missingClassDay"), v.literal("missingSection")),
+    archivedAt: v.number(),
+  }).index("by_source", ["sourceTable", "sourceId"]),
+
   attendanceRecords: defineTable({
-    // Optional during rollout so existing records can be backfilled safely.
-    sectionId: v.optional(v.id("sections")),
+    sectionId: v.id("sections"),
     classDayId: v.id("classDays"),
     studentId: v.id("users"),
     status: v.union(
@@ -156,8 +163,7 @@ export default defineSchema({
     .index("by_classDay_student", ["classDayId", "studentId"]),
 
   manualStatusChanges: defineTable({
-    // Optional during rollout so existing records can be backfilled safely.
-    sectionId: v.optional(v.id("sections")),
+    sectionId: v.id("sections"),
     classDayId: v.id("classDays"),
     studentId: v.id("users"),
     teacherId: v.id("users"),

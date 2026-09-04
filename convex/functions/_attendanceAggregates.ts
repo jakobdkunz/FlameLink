@@ -23,10 +23,7 @@ async function countActiveEnrollments(ctx: QueryCtx | MutationCtx, sectionId: Id
 }
 
 export async function getActiveEnrollmentCount(ctx: QueryCtx | MutationCtx, section: Doc<"sections">) {
-  if (typeof section.activeEnrollmentCount === "number") {
-    return section.activeEnrollmentCount;
-  }
-  return await countActiveEnrollments(ctx, section._id);
+  return section.activeEnrollmentCount;
 }
 
 export async function refreshActiveEnrollmentCount(ctx: MutationCtx, sectionId: Id<"sections">) {
@@ -42,9 +39,6 @@ export async function adjustActiveEnrollmentCount(
 ) {
   const section = await ctx.db.get(sectionId);
   if (!section) return 0;
-  if (typeof section.activeEnrollmentCount !== "number") {
-    return await refreshActiveEnrollmentCount(ctx, sectionId);
-  }
   const activeEnrollmentCount = Math.max(0, section.activeEnrollmentCount + delta);
   await ctx.db.patch(sectionId, { activeEnrollmentCount });
   return activeEnrollmentCount;

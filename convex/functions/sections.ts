@@ -102,6 +102,7 @@ export const create = mutation({
       source: "manual",
       joinCode,
       activeEnrollmentCount: 0,
+      attendanceSummaryRevision: 0,
       permittedAbsences: args.permittedAbsences,
       permittedAbsencesMode: args.permittedAbsencesMode,
       policyTimesPerWeek: args.policyTimesPerWeek,
