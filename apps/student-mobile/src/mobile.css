@@ -19,8 +19,61 @@ body {
 }
 
 .mobile-safe-main {
-  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  padding-bottom: 0;
 }
+
+.mobile-tab-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  flex-shrink: 0;
+  padding: 6px 12px max(6px, env(safe-area-inset-bottom));
+  border-top: 1px solid rgb(148 163 184 / 22%);
+  background: rgb(255 255 255 / 94%);
+  z-index: 10;
+}
+.mobile-tab {
+  display: flex;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 3px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 10px;
+}
+.mobile-tab[aria-current="page"] { color: #2563eb; }
+.mobile-tab:focus-visible { outline: 2px solid #3b82f6; outline-offset: -2px; }
+.mobile-settings { max-width: 640px; margin-inline: auto; color: #0f172a; }
+.mobile-settings-heading {
+  margin: 28px 16px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #64748b;
+}
+.mobile-settings-group { border-radius: 14px; background: #fff; overflow: hidden; }
+.mobile-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 54px; padding: 12px 16px; }
+.mobile-settings-row + .mobile-settings-row { border-top: 1px solid rgb(148 163 184 / 20%); }
+.mobile-settings-row dt { flex-shrink: 0; }
+.mobile-settings-value { min-width: 0; text-align: right; overflow-wrap: anywhere; color: #64748b; user-select: text; }
+.mobile-settings-row select { max-width: 60%; min-height: 32px; color: #2563eb; background: transparent; text-align: right; font-size: 16px; }
+.mobile-settings-note { margin: 8px 16px 0; color: #64748b; font-size: 12px; }
+.mobile-logout { width: 100%; min-height: 52px; border-radius: 14px; background: #fff; color: #dc2626; margin-top: 36px; font-weight: 500; }
+.mobile-logout-dialog { width: min( calc(100% - 40px), 380px); border: 0; border-radius: 20px; padding: 24px; background: #fff; color: #0f172a; }
+.mobile-logout-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.mobile-logout-dialog:focus { outline: none; }
+.mobile-logout-dialog button:focus:not(:focus-visible) { outline: none; }
+.mobile-logout-dialog button:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2px; }
+.dark .mobile-tab-bar { background: #171717; }
+.dark .mobile-tab { color: #a3a3a3; }
+.dark .mobile-tab[aria-current="page"], .dark .mobile-settings-row select { color: #60a5fa; }
+.dark .mobile-settings, .dark .mobile-logout-dialog { color: #f5f5f5; }
+.dark .mobile-settings-group, .dark .mobile-logout, .dark .mobile-logout-dialog { background: #262626; }
+.dark .mobile-settings-value, .dark .mobile-settings-note, .dark .mobile-settings-heading { color: #a3a3a3; }
+.dark .mobile-logout { color: #f87171; }
 
 button,
 a,

@@ -33,6 +33,27 @@ function formatHeaderDateMDFromString(dateStr: string) {
   return `${String(m).padStart(2, '0')}/${String(d).padStart(2, '0')}`;
 }
 
+function TooltipOverlay({ visible, text, anchorX, anchorY }: { visible: boolean; text: string; anchorX: number; anchorY: number }) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [pos, setPos] = useState({ left: anchorX, top: anchorY });
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!visible || !el) return;
+    const margin = 8;
+    const left = Math.min(window.innerWidth - margin - el.offsetWidth, Math.max(margin, anchorX - el.offsetWidth / 2));
+    const above = anchorY - margin - el.offsetHeight;
+    setPos({ left, top: above < margin ? anchorY + margin : above });
+  }, [visible, text, anchorX, anchorY]);
+  if (!visible) return null;
+  return createPortal(
+    <div ref={ref} role="tooltip"
+      style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 9999, maxWidth: 'calc(100vw - 16px)' }}
+      className="pointer-events-none px-3 py-2 bg-slate-900 text-white text-xs rounded-lg shadow-lg">
+      {text}
+    </div>, document.body
+  );
+}
+
 export default function MyAttendancePage() {
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
   const { demoUserEmail, isHydrated } = useDemoUser();
@@ -56,41 +77,46 @@ export default function MyAttendancePage() {
   const [tooltip, setTooltip] = useState<{ visible: boolean; text: string; anchorX: number; anchorY: number }>({ visible: false, text: '', anchorX: 0, anchorY: 0 });
   const [debug, setDebug] = useState<{ container: number; leftCol: number; perCol: number; computed: number; offset: number } | null>(null);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const tooltipTarget = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (!tooltip.visible) return;
+    const dismiss = () => setTooltip(t => ({ ...t, visible: false }));
+    const onPointerDown = (event: PointerEvent) => {
+      if (!tooltipTarget.current?.contains(event.target as Node)) dismiss();
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') dismiss(); };
+    document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('scroll', dismiss, true);
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('scroll', dismiss, true);
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', dismiss);
+    };
+  }, [tooltip.visible]);
+
+  function tooltipEvents(text: string) {
+    const open = (element: HTMLElement) => {
+      if (!text) return;
+      tooltipTarget.current = element;
+      showTooltip(text, element.getBoundingClientRect());
+    };
+    return {
+      onPointerEnter: (event: React.PointerEvent<HTMLDivElement>) => { if (event.pointerType === 'mouse') open(event.currentTarget); },
+      onPointerLeave: (event: React.PointerEvent<HTMLDivElement>) => { if (event.pointerType === 'mouse') hideTooltip(); },
+      onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => { if (event.pointerType !== 'mouse') open(event.currentTarget); },
+      onPointerCancel: hideTooltip,
+    };
+  }
 
   function showTooltip(text: string, rect: DOMRect) {
     setTooltip({ visible: true, text, anchorX: rect.left + rect.width / 2, anchorY: rect.top });
   }
   function hideTooltip() {
     setTooltip(t => ({ ...t, visible: false }));
-  }
-
-  function TooltipOverlay({ visible, text, anchorX, anchorY }: { visible: boolean; text: string; anchorX: number; anchorY: number }) {
-    const ref = useRef<HTMLDivElement | null>(null);
-    const [pos, setPos] = useState<{ left: number; top: number }>({ left: anchorX, top: anchorY });
-    useLayoutEffect(() => {
-      if (!visible) return;
-      const el = ref.current;
-      if (!el) return;
-      const vw = window.innerWidth;
-      const margin = 8;
-      const w = el.offsetWidth;
-      const h = el.offsetHeight;
-      const left = Math.min(vw - margin - w, Math.max(margin, anchorX - w / 2));
-      let top = anchorY - margin - h;
-      if (top < margin) top = anchorY + margin;
-      setPos({ left, top });
-    }, [visible, anchorX, anchorY]);
-    if (!visible) return null;
-    return createPortal(
-      <div
-        ref={ref}
-        style={{ position: 'fixed', left: pos.left, top: pos.top, zIndex: 9999, maxWidth: 'calc(100vw - 16px)' }}
-        className="pointer-events-none px-3 py-2 bg-slate-900 text-white text-xs rounded-lg shadow-lg"
-      >
-        {text}
-      </div>,
-      document.body
-    );
   }
 
   // Convex hooks
@@ -523,7 +549,7 @@ export default function MyAttendancePage() {
                     className="pl-1 pr-2 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 text-center whitespace-nowrap sr-day-col"
                     style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}
                   >
-                    {isRefreshing ? (
+                    <div className="h-5 flex items-center justify-center">{isRefreshing ? (
                       hasRefreshDelayElapsed ? (
                         <Skeleton className="h-4 w-14 sm:w-20 mx-auto" />
                       ) : (
@@ -531,7 +557,7 @@ export default function MyAttendancePage() {
                       )
                     ) : (
                       isCompact ? formatHeaderDateMDFromString(d.date) : formatDateMDY(d.date)
-                    )}
+                    )}</div>
                   </th>
                 ))}
               </tr>
@@ -592,7 +618,7 @@ export default function MyAttendancePage() {
                               })();
                           return (
                             <td key={d.date} className="pl-1 pr-2 py-2 text-center" style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}>
-                              {isRefreshing ? (
+                              <div className="h-6 flex items-center justify-center">{isRefreshing ? (
                                 hasRefreshDelayElapsed ? (
                                   <Skeleton className="h-6 w-8 mx-auto rounded" />
                                 ) : (
@@ -601,10 +627,7 @@ export default function MyAttendancePage() {
                               ) : (
                                 <div 
                                   className="relative group inline-block"
-                                  onMouseEnter={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
-                                  onMouseLeave={hideTooltip}
-                                  onTouchStart={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
-                                  onTouchEnd={hideTooltip}
+                                  {...tooltipEvents(tooltipText)}
                                   aria-label={tooltipText || undefined}
                                 >
                                   {status === 'PRESENT' ? (
@@ -619,7 +642,7 @@ export default function MyAttendancePage() {
                                     <span className="text-slate-400 dark:text-slate-500">{display}{showManual ? '*' : ''}</span>
                                   )}
                                 </div>
-                              )}
+                              )}</div>
                             </td>
                           );
                         })}
@@ -682,7 +705,7 @@ export default function MyAttendancePage() {
                           className="pl-1 pr-2 py-2 text-center"
                           style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}
                         >
-                          {isRefreshing ? (
+                          <div className="h-6 flex items-center justify-center">{isRefreshing ? (
                             hasRefreshDelayElapsed ? (
                               <Skeleton className="h-6 w-8 mx-auto rounded" />
                             ) : (
@@ -691,10 +714,7 @@ export default function MyAttendancePage() {
                           ) : (
                             <div 
                               className="relative group inline-block"
-                              onMouseEnter={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
-                              onMouseLeave={hideTooltip}
-                              onTouchStart={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
-                              onTouchEnd={hideTooltip}
+                              {...tooltipEvents(tooltipText)}
                               aria-label={tooltipText || undefined}
                             >
                               {status === 'PRESENT' ? (
@@ -709,7 +729,7 @@ export default function MyAttendancePage() {
                                 <span className="text-slate-400 dark:text-slate-500">{display}{showManual ? '*' : ''}</span>
                               )}
                             </div>
-                          )}
+                          )}</div>
                         </td>
                       );
                     })}

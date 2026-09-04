@@ -1,14 +1,15 @@
 import { useEffect } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Button, Card, Skeleton } from '@flamelink/ui';
-import { HiOutlineArrowRightOnRectangle } from 'react-icons/hi2';
+import { HiOutlineHome, HiOutlineCalendarDays, HiOutlineCog6Tooth } from 'react-icons/hi2';
 import DashboardPage from '../../student-web/app/dashboard/page';
 import MyAttendancePage from '../../student-web/app/my-attendance/page';
-import { StudentHeaderRight } from '../../student-web/app/_components/StudentHeaderRight';
-import { WordmarkLink } from '../../student-web/app/_components/WordmarkLink';
+import SettingsPage from './SettingsPage';
+import Link from './adapters/next-link';
 import { usePathname, useRouter } from './adapters/next-navigation';
 import { useAuth } from './adapters/workos-next';
 import { openAuthUrl } from './native-auth';
+import { RetainedTabs } from './RetainedTabs';
 
 function SignInScreen() {
   const { getSignInUrl, getSignUpUrl } = useAuth();
@@ -58,16 +59,29 @@ function AuthenticatedMobileApp() {
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-transparent dark:bg-transparent">
       <header className="mobile-safe-header relative z-10 shrink-0 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-neutral-800 dark:bg-neutral-950/80">
-        <div className="mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center px-4 py-3 sm:px-6 sm:py-4">
-          <div className="min-w-0 overflow-hidden"><WordmarkLink /></div>
-          <div className="justify-self-end"><StudentHeaderRight /></div>
+        <div className="flex justify-center px-4 py-3">
+          <Link href="/dashboard" aria-label="FlameLink home" className="inline-flex items-center gap-1 text-xl font-semibold text-neutral-900 dark:text-neutral-100">
+            <img src="/logo.svg" alt="" className="h-6 w-6" />FlameLink
+          </Link>
         </div>
       </header>
-      <main className="mobile-safe-main relative z-0 min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-        <div className="mx-auto max-w-6xl px-4 pb-6 pt-6 sm:px-6 sm:pb-8 sm:pt-8">
-          {pathname === '/my-attendance' ? <MyAttendancePage /> : <DashboardPage />}
-        </div>
-      </main>
+      <RetainedTabs key={user.id} active={pathname === '/settings' || pathname === '/my-attendance' ? pathname : '/dashboard'} pages={[
+        { path: '/dashboard', content: <DashboardPage /> },
+        { path: '/my-attendance', content: <MyAttendancePage /> },
+        { path: '/settings', content: <SettingsPage /> },
+      ]} />
+      <nav aria-label="Main navigation" className="mobile-tab-bar">
+        {[
+          { href: '/dashboard', label: 'Home', Icon: HiOutlineHome },
+          { href: '/my-attendance', label: 'My Attendance', Icon: HiOutlineCalendarDays },
+          { href: '/settings', label: 'Settings', Icon: HiOutlineCog6Tooth },
+        ].map(({ href, label, Icon }) => (
+          <Link key={href} href={href} aria-current={pathname === href ? 'page' : undefined} className="mobile-tab">
+            <Icon aria-hidden="true" className="h-6 w-6" />
+            <span>{label}</span>
+          </Link>
+        ))}
+      </nav>
     </div>
   );
 }

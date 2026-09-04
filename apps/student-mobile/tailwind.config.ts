@@ -2,6 +2,7 @@ import type { Config } from 'tailwindcss';
 import preset from '@flamelink/config/tailwind-preset';
 
 export default {
+  future: { hoverOnlyWhenSupported: true },
   presets: [preset],
   darkMode: 'class',
   content: [
