@@ -1,11 +1,9 @@
-// @ts-nocheck
-
 import { v } from "convex/values";
 import { mutation, query, internalMutation, action } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { requireTeacher, requireTeacherOwnsSection, requireStudentEnrollment } from "./_auth";
 import { checkAndIncrementRateLimit } from "./_rateLimit";
-import { api } from "../_generated/api";
+import { internal } from "../_generated/api";
 
 // Trusted public Bible API endpoint (World English Bible by default, with optional translation param)
 const BIBLE_API_BASE = "https://bible-api.com";
@@ -91,7 +89,8 @@ export const _startBibleSessionCore = internalMutation({
     versesJson: v.optional(v.string()),
     demoUserEmail: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  returns: v.id("biblePassageSessions"),
+  handler: async (ctx, args): Promise<Id<"biblePassageSessions">> => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
 
@@ -139,8 +138,8 @@ export const startBiblePassage = action({
     translationId: v.optional(v.string()),
     demoUserEmail: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    "use node";
+  returns: v.id("biblePassageSessions"),
+  handler: async (ctx, args): Promise<Id<"biblePassageSessions">> => {
     const reference = (args.bookAndRange || "").trim();
     if (reference.length === 0 || reference.length > 80) {
       throw new Error("Reference must be 1–80 characters.");
@@ -165,13 +164,13 @@ export const startBiblePassage = action({
       throw new Error(msg);
     }
 
-    const sessionId = await ctx.runMutation(api.functions.bible._startBibleSessionCore, {
+    const sessionId: Id<"biblePassageSessions"> = await ctx.runMutation(internal.functions.bible._startBibleSessionCore, {
       sectionId: args.sectionId,
       reference,
       translationId,
       translationName,
       text,
-      versesJson,
+      versesJson: versesJson ?? undefined,
       demoUserEmail: args.demoUserEmail,
     });
 
@@ -190,7 +189,8 @@ export const _updateBibleSessionCore = internalMutation({
     versesJson: v.optional(v.string()),
     demoUserEmail: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
+  returns: v.id("biblePassageSessions"),
+  handler: async (ctx, args): Promise<Id<"biblePassageSessions">> => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Bible passage session not found");
@@ -215,8 +215,8 @@ export const updateBiblePassage = action({
     translationId: v.optional(v.string()),
     demoUserEmail: v.optional(v.string()),
   },
-  handler: async (ctx, args) => {
-    "use node";
+  returns: v.id("biblePassageSessions"),
+  handler: async (ctx, args): Promise<Id<"biblePassageSessions">> => {
     const reference = (args.bookAndRange || "").trim();
     if (reference.length === 0 || reference.length > 80) {
       throw new Error("Reference must be 1–80 characters.");
@@ -240,13 +240,13 @@ export const updateBiblePassage = action({
       throw new Error(msg);
     }
 
-    const sessionId = await ctx.runMutation(api.functions.bible._updateBibleSessionCore, {
+    const sessionId: Id<"biblePassageSessions"> = await ctx.runMutation(internal.functions.bible._updateBibleSessionCore, {
       sessionId: args.sessionId,
       reference,
       translationId,
       translationName,
       text,
-      versesJson,
+      versesJson: versesJson ?? undefined,
       demoUserEmail: args.demoUserEmail,
     });
 

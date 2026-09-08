@@ -263,7 +263,6 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -273,7 +272,6 @@
     "access": "delegated",
     "reason": "Persistence authorizes in _startBibleSessionCore; external Bible fetch happens first.",
     "guards": [],
-    "legacyValidators": true,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -286,7 +284,6 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -296,7 +293,6 @@
     "access": "delegated",
     "reason": "Persistence authorizes in _updateBibleSessionCore; external Bible fetch happens first.",
     "guards": [],
-    "legacyValidators": true,
     "tests": [
       "tests/api-access.test.ts"
     ]

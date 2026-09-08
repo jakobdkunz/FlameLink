@@ -1,7 +1,7 @@
 # Automated checks
 
 Run `pnpm check` before handing off changes. It runs architecture checks, backend
-and application typechecks, and tests. No browser, deployed database, or login is
+and application typechecks, lint checks, and tests. No browser, deployed database, or login is
 needed. These checks run locally; no GitHub CI workflow is configured.
 
 ## New or changed operations

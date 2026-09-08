@@ -1,4 +1,5 @@
 import { DM_Sans, Playfair_Display } from 'next/font/google';
+import Image from 'next/image';
 
 const display = Playfair_Display({
   subsets: ['latin'],
@@ -120,7 +121,7 @@ export default function ProposalTwoPage() {
         <div className="relative mx-auto max-w-[1312px] px-6 pb-32 pt-10 sm:px-10 sm:pb-36 lg:px-14">
           <nav className="flex flex-wrap items-center gap-4">
             <a href="/" className="flex items-center gap-2 text-2xl tracking-tight [font-family:var(--font-proposal-two-display)]">
-              <img src="/logo.svg" alt="" className="h-7 w-7 -translate-y-[1px]" />
+              <Image src="/logo.svg" alt="" width={28} height={28} className="h-7 w-7 -translate-y-[1px]" />
               <span>FlameLink</span>
             </a>
 

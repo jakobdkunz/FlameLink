@@ -26,7 +26,7 @@
     "lint": "turbo run lint",
     "test": "vitest run",
     "check:architecture": "node scripts/architecture-check.mjs",
-    "check": "pnpm check:architecture && tsc -p convex/tsconfig.json --noEmit && tsc -p checks/tsconfig.json && turbo run typecheck --force && pnpm test",
+    "check": "pnpm check:architecture && tsc -p convex/tsconfig.json --noEmit && tsc -p checks/tsconfig.json && turbo run typecheck --force && pnpm lint && pnpm test",
     "typecheck": "turbo run typecheck",
     "convex:dev": "npx convex dev",
     "convex:deploy:auth-dev": "convex deploy --env-file .env.auth-dev.local",

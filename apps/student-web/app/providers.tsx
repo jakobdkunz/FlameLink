@@ -12,6 +12,7 @@ export function useAuthFromWorkOS() {
   // Token updates must not restart Convex's authentication effect.
   const fetchAccessToken = React.useCallback(
     async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
+      void sessionId;
       if (!userId) return null;
       return (await (forceRefreshToken ? refresh() : getAccessToken())) ?? null;
     },

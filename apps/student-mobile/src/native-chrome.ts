@@ -27,7 +27,8 @@ export function useNativeChrome(visible: boolean, route: string, navigate: (path
     return () => {
       disposed = true;
       for (const listener of listeners) void listener.remove();
-      void chrome.setState({ visible: false, route: '/dashboard', dark: document.documentElement.classList.contains('dark') }).catch(() => {});
+      void chrome.setState({ visible: false, route: '/dashboard', dark: document.documentElement.classList.contains('dark') })
+        .catch(() => undefined);
     };
   }, []);
   useEffect(() => {

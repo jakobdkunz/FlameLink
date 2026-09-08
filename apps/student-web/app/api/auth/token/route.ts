@@ -8,7 +8,7 @@ export async function GET() {
       return NextResponse.json({ accessToken: null }, { status: 401 });
     }
     return NextResponse.json({ accessToken });
-  } catch (error) {
+  } catch {
     return NextResponse.json({ accessToken: null }, { status: 401 });
   }
 }

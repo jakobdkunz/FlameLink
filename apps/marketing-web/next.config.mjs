@@ -5,7 +5,10 @@ const nextConfig = {
   transpilePackages: ['@flamelink/ui', '@flamelink/config'],
   experimental: { typedRoutes: true },
   images: {
-    remotePatterns: [{ protocol: 'https', hostname: '**.ufs.sh' }],
+    remotePatterns: [
+      { protocol: 'https', hostname: '**.ufs.sh' },
+      { protocol: 'https', hostname: 'api.qrserver.com' },
+    ],
   },
   eslint: {
     ignoreDuringBuilds: true,

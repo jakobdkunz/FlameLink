@@ -144,7 +144,6 @@ function TeacherHeaderRightWorkOS() {
     const w = window as unknown as { __theme?: { set: (p: ThemePref) => void } };
     w.__theme?.set(pref);
   };
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -195,7 +194,6 @@ function TeacherHeaderRightWorkOS() {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setOpen(false);
-        setAppearanceOpen(false);
       }
     }
     function handleEscape(event: KeyboardEvent) {
@@ -310,7 +308,7 @@ function TeacherHeaderRightWorkOS() {
         <div className={`absolute right-0 mt-2 w-56 rounded-lg border bg-white dark:bg-neutral-900 dark:border-neutral-800 shadow-md origin-top-right transition-all duration-150 z-[60] ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
           <div className="px-3 py-2 text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400">Demo Mode</div>
           <div className="px-3 py-2 text-xs text-neutral-600 dark:text-neutral-400">
-            You're exploring the demo site. No login required.
+            You&apos;re exploring the demo site. No login required.
           </div>
           <div className="border-t border-neutral-200 dark:border-neutral-800 my-1" />
           <div className="px-3 py-2 text-xs uppercase tracking-wide text-neutral-500 dark:text-neutral-400">Appearance</div>

@@ -150,7 +150,9 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
     if (!sections || sections.length === 0) return;
     const missing = sections.some(s => !(typeof (s as { joinCode?: unknown }).joinCode === 'string' && ((s as { joinCode?: string }).joinCode || '').length > 0));
     if (missing) {
-      backfillJoinCodes({ ...demoArgs }).catch(() => {});
+      backfillJoinCodes({ ...demoArgs }).catch((error) => {
+        console.warn('Unable to backfill missing course join codes', error);
+      });
     }
   }, [sections, backfillJoinCodes, demoArgs]);
 
@@ -616,8 +618,8 @@ function CustomizeModal({
           const scale = swatchRect.width / cardRect.width;
           setPreviewMetrics({ scale, width: cardRect.width, height: cardRect.height });
         }
-      } catch {
-        // ignore
+      } catch (error) {
+        console.warn('Unable to measure the course preview', error);
       }
     }
     let ro: ResizeObserver | null = null;
@@ -626,8 +628,8 @@ function CustomizeModal({
       try {
         ro = new ResizeObserver(() => compute());
         ro.observe(swatchEl);
-      } catch {
-        // ignore and fallback
+      } catch (error) {
+        console.warn('ResizeObserver unavailable for the course preview', error);
       }
     }
     // Also recompute on window resize

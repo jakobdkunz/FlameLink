@@ -184,6 +184,7 @@ function HistoryPageCore({
     : null;
   const historyCacheKey = historyQueryArgs ? JSON.stringify(historyQueryArgs) : null;
   const cachedHistory = useMemo(() => {
+    void historyCacheRevision;
     if (!historyCacheKey) return undefined;
     const cached = historyCacheRef.current.get(historyCacheKey);
     if (!cached) return undefined;
@@ -201,6 +202,7 @@ function HistoryPageCore({
       })
     : null;
   const instantCachedHistory = useMemo(() => {
+    void historyCacheRevision;
     if (!instantHistoryCacheKey) return undefined;
     const cached = historyCacheRef.current.get(instantHistoryCacheKey);
     if (!cached) return undefined;
@@ -599,7 +601,6 @@ function HistoryPageCore({
 
   // Set loading state based on Convex query
   const isFetching = !history;
-  const isInitialLoading = !initialized;
   const isRefreshing = initialized && isFetching;
   const [hasRefreshDelayElapsed, setHasRefreshDelayElapsed] = useState(false);
   useEffect(() => {
@@ -744,8 +745,8 @@ function HistoryPageCore({
         onMouseLeave={hideTooltip}
         onTouchStart={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
         onTouchEnd={hideTooltip}
-        onClick={() => { try { selectEl?.click(); } catch { /* ignore */ } }}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { selectEl?.click(); } catch { /* ignore */ } } }}
+        onClick={() => { try { selectEl?.click(); } catch (error) { console.warn('Unable to open status options', error); } }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { selectEl?.click(); } catch (error) { console.warn('Unable to open status options', error); } } }}
         tabIndex={0}
         aria-label={tooltipText || undefined}
       >

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import './globals.css';
 import { Orbitron } from 'next/font/google';
 import { AuthGuard } from './_components/AuthGuard';
@@ -26,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={orbitron.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `
+        <Script id="student-theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: `
           (function(){
             try {
               var uaMobile = (navigator.userAgentData && navigator.userAgentData.mobile) || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -61,8 +62,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
           </RuntimeErrorGuard>
         </Providers>
-        <script src="/theme.js" />
-        <script
+        <Script src="/theme.js" strategy="afterInteractive" />
+        <Script
+          id="student-service-worker"
+          strategy="afterInteractive"
           dangerouslySetInnerHTML={{
             __html: `
               (function(){

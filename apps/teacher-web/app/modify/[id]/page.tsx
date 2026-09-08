@@ -66,7 +66,9 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
         email: userInfo?.email,
         firstName: userInfo?.firstName,
         lastName: userInfo?.lastName,
-      }).catch(() => {});
+      }).catch((error) => {
+        console.warn('Unable to provision the instructor account', error);
+      });
     }
   }, [canUpsert, currentUser, upsertUser, userInfo]);
   const teacherReady = !!(currentUser && currentUser._id);
@@ -189,7 +191,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
       workers.push((async function loop() {
         while (queue.length) {
           const next = queue.shift() as T;
-          try { await worker(next); } catch { /* continue */ }
+          try { await worker(next); } catch (error) { console.warn('Roster operation failed', error); }
         }
       })());
     }
@@ -416,8 +418,8 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
         });
         added += 1;
         addedEmails.push(emailVal);
-      } catch {
-        // continue
+      } catch (error) {
+        console.warn(`Unable to add ${emailVal} to the roster`, error);
       }
     }
     const parts: string[] = [];

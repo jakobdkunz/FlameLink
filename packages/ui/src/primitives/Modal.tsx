@@ -32,10 +32,8 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, children }) => {
       setVisible(false);
       raf1 = window.requestAnimationFrame(() => {
         // Force layout so the initial hidden styles apply before switching to visible
-        try {
-          void containerRef.current?.offsetHeight;
-          void contentRef.current?.offsetHeight;
-        } catch {}
+        void containerRef.current?.offsetHeight;
+        void contentRef.current?.offsetHeight;
         raf2 = window.requestAnimationFrame(() => setVisible(true));
       });
       return () => { if (raf1) cancelAnimationFrame(raf1); if (raf2) cancelAnimationFrame(raf2); };

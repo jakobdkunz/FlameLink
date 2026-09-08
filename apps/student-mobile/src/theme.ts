@@ -34,11 +34,7 @@ export function initializeTheme() {
           const dark = isDarkTheme(nextPreference);
           if (document.documentElement.classList.contains('dark') !== dark &&
               !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            try {
-              await NativeTheme.crossfade({ dark });
-            } catch {
-              // A missing native snapshot must not prevent changing themes.
-            }
+            await NativeTheme.crossfade({ dark }).catch(() => undefined);
           }
           applyTheme(nextPreference);
         });
@@ -52,7 +48,7 @@ export function initializeTheme() {
       try {
         const transition = document.startViewTransition(() => applyTheme(nextPreference));
         // Interrupted transitions still apply the theme, but reject `ready`.
-        void transition.ready.catch(() => {});
+        void transition.ready.catch(() => undefined);
       } catch {
         applyTheme(nextPreference);
       }

@@ -8,7 +8,7 @@ export function saveScrollPosition(key: string) {
   try {
     window.sessionStorage.setItem(`${storagePrefix}${key}`, String(window.scrollY));
   } catch {
-    // Scroll restoration is optional when browser storage is unavailable.
+    return;
   }
 }
 
@@ -50,7 +50,7 @@ export function useRestoreScrollPosition(key: string, ready = true) {
       try {
         window.sessionStorage.removeItem(`${storagePrefix}${key}`);
       } catch {
-        // The position was restored even if cleanup is unavailable.
+        return;
       }
     };
 

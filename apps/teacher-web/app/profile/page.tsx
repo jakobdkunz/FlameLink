@@ -68,8 +68,8 @@ export default function TeacherProfilePage() {
       await updateUser({ id: teacherId as Id<'users'>, firstName, lastName, ...demoArgs });
       const name = `${firstName} ${lastName}`;
       localStorage.setItem('flamelink.teacherName', name);
-      try { router.refresh(); } catch {
-        // Ignore refresh errors, fallback to reload
+      try { router.refresh(); } catch (error) {
+        console.warn('Router refresh failed; reloading the page instead', error);
       }
       if (typeof window !== 'undefined') {
         window.location.reload();

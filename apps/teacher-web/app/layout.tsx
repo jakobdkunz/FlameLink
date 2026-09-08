@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Script from 'next/script';
 import './globals.css';
 import { Orbitron } from 'next/font/google';
 import { TeacherHeaderRight } from './_components/TeacherHeaderRight';
@@ -25,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={orbitron.variable} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: `
+        <Script id="teacher-theme-init" strategy="beforeInteractive" dangerouslySetInnerHTML={{ __html: `
           (function(){
             try {
               var uaMobile = (navigator.userAgentData && navigator.userAgentData.mobile) || /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
@@ -60,7 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
           </RuntimeErrorGuard>
         </Providers>
-        <script src="/theme.js" />
+        <Script src="/theme.js" strategy="afterInteractive" />
       </body>
     </html>
   );

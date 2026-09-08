@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Card, Button } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
@@ -30,7 +30,10 @@ function PollLivePageCore({ params, authReady, demoUserEmail }: { params: { sess
   const [toggling, setToggling] = useState(false);
   const [showLocal, setShowLocal] = useState<boolean | null>(null);
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
-  const demoArgs = isDemoMode && demoUserEmail ? { demoUserEmail } : {};
+  const demoArgs = useMemo(
+    () => (isDemoMode && demoUserEmail ? { demoUserEmail } : {}),
+    [isDemoMode, demoUserEmail]
+  );
 
   // Convex hooks
   // Using session details from getResults response; for header we can reuse prompt if available
@@ -60,15 +63,19 @@ function PollLivePageCore({ params, authReady, demoUserEmail }: { params: { sess
     let id: number | null = null;
     const start = () => {
       if (id !== null) return;
-      try { void heartbeat({ sessionId: sessionId as Id<'pollSessions'>, ...demoArgs }); } catch { /* ignore */ }
-      id = window.setInterval(() => { try { void heartbeat({ sessionId: sessionId as Id<'pollSessions'>, ...demoArgs }); } catch { /* ignore */ } }, 10000);
+      void heartbeat({ sessionId: sessionId as Id<'pollSessions'>, ...demoArgs })
+        .catch((error) => console.warn('Poll heartbeat failed', error));
+      id = window.setInterval(() => {
+        void heartbeat({ sessionId: sessionId as Id<'pollSessions'>, ...demoArgs })
+          .catch((error) => console.warn('Poll heartbeat failed', error));
+      }, 10000);
     };
     const stop = () => { if (id !== null) { window.clearInterval(id); id = null; } };
     const onVis = () => { if (document.visibilityState === 'visible') start(); else stop(); };
     document.addEventListener('visibilitychange', onVis);
     onVis();
     return () => { document.removeEventListener('visibilitychange', onVis); stop(); };
-  }, [sessionId, heartbeat, authReady, demoUserEmail]);
+  }, [sessionId, heartbeat, authReady, demoArgs]);
 
   return (
     <div className="relative min-h-dvh px-4 py-6">
@@ -87,7 +94,7 @@ function PollLivePageCore({ params, authReady, demoUserEmail }: { params: { sess
         <div className="mb-2 flex items-center justify-between gap-3">
           <button
             className="inline-flex items-center gap-2 bg-white/80 hover:bg-white text-slate-900 border border-slate-200 rounded-xl px-3 py-2"
-            onClick={async () => { try { await closePoll({ sessionId: params.sessionId as Id<'pollSessions'>, ...demoArgs }); } catch {/* ignore */} history.back(); }}
+            onClick={async () => { try { await closePoll({ sessionId: params.sessionId as Id<'pollSessions'>, ...demoArgs }); } catch (error) { console.warn('Unable to close the poll', error); } history.back(); }}
           >
             ← Back
           </button>

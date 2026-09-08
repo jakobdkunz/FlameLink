@@ -56,7 +56,7 @@ function TooltipOverlay({ visible, text, anchorX, anchorY }: { visible: boolean;
 
 export default function MyAttendancePage() {
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
-  const { demoUserEmail, isHydrated } = useDemoUser();
+  const { demoUserEmail } = useDemoUser();
   // const pathname = usePathname();
   const [studentId, setStudentId] = useState<string | null>(null);
   const [studentName, setStudentName] = useState<string | null>(null);

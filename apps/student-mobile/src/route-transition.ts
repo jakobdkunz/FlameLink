@@ -17,8 +17,8 @@ export function transitionAttendanceRoute(from: string, to: string, update: () =
   document.documentElement.dataset.attendanceTransition = isCourse(to) ? 'forward' : 'back';
   const transition = document.startViewTransition(() => flushSync(update));
   current = transition;
-  void transition.ready.catch(() => {});
-  void transition.finished.catch(() => {}).then(() => {
+  void transition.ready.catch(() => undefined);
+  void transition.finished.catch(() => undefined).then(() => {
     if (request === revision) {
       delete document.documentElement.dataset.attendanceTransition;
       current = undefined;

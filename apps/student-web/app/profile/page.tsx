@@ -6,8 +6,6 @@ import type { Id } from '../../../../convex/_generated/dataModel';
 import { useQuery } from 'convex/react';
 import { useDemoUser } from '../_components/DemoUserContext';
 
-type StudentProfile = { student: { id: string; email: string; firstName: string; lastName: string } };
-
 export default function StudentProfilePage() {
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
   const { demoUserEmail } = useDemoUser();

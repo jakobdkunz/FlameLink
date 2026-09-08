@@ -155,7 +155,6 @@ function StudentHeaderRightDemo() {
 }
 
 function StudentHeaderRightWorkOS() {
-  const router = useRouter();
   const { user: workosUser, loading, signOut } = useAuth();
   const [studentId, setStudentId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);

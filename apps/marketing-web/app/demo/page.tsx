@@ -1,4 +1,5 @@
 import { MarketingNavbar } from '@flamelink/ui';
+import Image from 'next/image';
 
 const INSTRUCTOR_DEMO_URL = 'https://demoinstructor.flamelink.app';
 const STUDENT_DEMO_URL = 'https://demostudent.flamelink.app';
@@ -44,7 +45,7 @@ export default function DemoPage() {
             <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-300">Scan this QR code:</p>
 
             <div className="mt-4 inline-flex rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-700">
-              <img src={STUDENT_QR_URL} alt="QR code for student demo URL" className="h-44 w-44 rounded-md sm:h-52 sm:w-52" />
+              <Image src={STUDENT_QR_URL} alt="QR code for student demo URL" width={208} height={208} className="h-44 w-44 rounded-md sm:h-52 sm:w-52" />
             </div>
 
             <p className="mt-2 text-sm text-neutral-600 dark:text-neutral-300">{STUDENT_DEMO_URL}</p>
@@ -99,7 +100,7 @@ export default function DemoPage() {
 
           <div className="flex items-center justify-center border-r border-neutral-200 px-8 pb-0 pt-2 dark:border-neutral-800">
             <div className="inline-flex rounded-xl border border-neutral-200 bg-white p-3 dark:border-neutral-700">
-              <img src={STUDENT_QR_URL} alt="QR code for student demo URL" className="h-52 w-52 rounded-md" />
+              <Image src={STUDENT_QR_URL} alt="QR code for student demo URL" width={208} height={208} className="h-52 w-52 rounded-md" />
             </div>
           </div>
           <div className="flex items-center justify-center px-8 pb-0 pt-2">

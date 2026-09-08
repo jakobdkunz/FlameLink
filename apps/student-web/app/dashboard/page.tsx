@@ -67,7 +67,10 @@ function SectionsPageCore({
   const [mounted, setMounted] = useState(false);
   const [studentName, setStudentName] = useState<string | null>(null);
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
-  const demoArgs = isDemoMode && demoUserEmail ? { demoUserEmail } : {};
+  const demoArgs = useMemo(
+    () => (isDemoMode && demoUserEmail ? { demoUserEmail } : {}),
+    [isDemoMode, demoUserEmail]
+  );
 
   // Convex hooks
   const checkInMutation = useMutation(api.functions.attendance.checkIn);
@@ -219,7 +222,7 @@ function SectionsPageCore({
     } finally {
       setChecking(false);
     }
-  }, [effectiveUserId, checkInMutation, demoUserEmail, isDemoMode]);
+  }, [effectiveUserId, checkInMutation, demoArgs]);
 
   // Inline check-in widget state (must be declared before any returns)
   const [confirmMsg, setConfirmMsg] = useState<string | null>(null);
@@ -252,7 +255,7 @@ function SectionsPageCore({
       const msg = e instanceof Error ? e.message : 'Failed to join.';
       setJoinError(/no course/i.test(msg) ? 'No course matches that join code.' : 'Failed to join. Try again.');
     }
-  }, [joinByCode, demoUserEmail, isDemoMode]);
+  }, [joinByCode, demoArgs]);
 
   // Get interactive activity from Convex
   // Include a periodic tick to re-evaluate time-based staleness (heartbeat expiry)
@@ -824,7 +827,7 @@ function BibleStudentWidget({
                   previewVerses = parsed;
                 }
               } catch {
-                // fallback to text
+                previewVerses = null;
               }
             }
             if (!previewVerses && fallbackParagraphs.length > 0) {

@@ -80,17 +80,11 @@ function BibleLivePageCore({ params, authReady, demoUserEmail }: { params: { ses
     let id: number | null = null;
     const start = () => {
       if (id !== null) return;
-      try {
-        void heartbeat({ sessionId: sessionId as Id<'biblePassageSessions'>, ...demoArgs });
-      } catch {
-        // ignore
-      }
+      void heartbeat({ sessionId: sessionId as Id<'biblePassageSessions'>, ...demoArgs })
+        .catch((error) => console.warn('Bible heartbeat failed', error));
       id = window.setInterval(() => {
-        try {
-          void heartbeat({ sessionId: sessionId as Id<'biblePassageSessions'>, ...demoArgs });
-        } catch {
-          // ignore
-        }
+        void heartbeat({ sessionId: sessionId as Id<'biblePassageSessions'>, ...demoArgs })
+          .catch((error) => console.warn('Bible heartbeat failed', error));
       }, 10000);
     };
     const stop = () => {
@@ -109,7 +103,7 @@ function BibleLivePageCore({ params, authReady, demoUserEmail }: { params: { ses
       document.removeEventListener('visibilitychange', onVis);
       stop();
     };
-  }, [sessionId, heartbeat, authReady, demoUserEmail, isDemoMode]);
+  }, [sessionId, heartbeat, authReady, demoArgs]);
 
   if (!session) {
     return (
@@ -182,8 +176,8 @@ function BibleLivePageCore({ params, authReady, demoUserEmail }: { params: { ses
             onClick={async () => {
               try {
                 await close({ sessionId: session._id, ...demoArgs });
-              } catch {
-                // ignore
+              } catch (error) {
+                console.warn('Unable to close the Bible session', error);
               }
               history.back();
             }}

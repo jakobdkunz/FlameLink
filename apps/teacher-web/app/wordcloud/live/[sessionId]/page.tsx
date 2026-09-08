@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
@@ -8,6 +8,7 @@ import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { useDemoUser } from '../../../_components/DemoUserContext';
 
 type Word = { word: string; count: number };
+const WORD_COLORS = ['#2563eb', '#16a34a', '#db2777', '#f59e0b', '#0ea5e9', '#8b5cf6'];
 // removed unused Session type
 
 export default function WordCloudLivePage({ params }: { params: { sessionId: string } }) {
@@ -29,7 +30,10 @@ function WordCloudLivePageWorkOS({ params }: { params: { sessionId: string } }) 
 function WordCloudLivePageCore({ params, authReady, demoUserEmail }: { params: { sessionId: string }; authReady: boolean; demoUserEmail?: string }) {
   const sessionId = params.sessionId;
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
-  const demoArgs = isDemoMode && demoUserEmail ? { demoUserEmail } : {};
+  const demoArgs = useMemo(
+    () => (isDemoMode && demoUserEmail ? { demoUserEmail } : {}),
+    [isDemoMode, demoUserEmail]
+  );
 
   // Convex hooks
   const session = useQuery(
@@ -63,9 +67,11 @@ function WordCloudLivePageCore({ params, authReady, demoUserEmail }: { params: {
     const start = () => {
       if (intervalId !== null) return;
       // send one immediately when visible
-      try { void heartbeat({ sessionId: sessionId as Id<'wordCloudSessions'>, ...demoArgs }); } catch { /* ignore */ }
+      void heartbeat({ sessionId: sessionId as Id<'wordCloudSessions'>, ...demoArgs })
+        .catch((error) => console.warn('Word-cloud heartbeat failed', error));
       intervalId = window.setInterval(() => {
-        try { void heartbeat({ sessionId: sessionId as Id<'wordCloudSessions'>, ...demoArgs }); } catch { /* ignore */ }
+        void heartbeat({ sessionId: sessionId as Id<'wordCloudSessions'>, ...demoArgs })
+          .catch((error) => console.warn('Word-cloud heartbeat failed', error));
       }, 10000);
     };
     const stop = () => { if (intervalId !== null) { window.clearInterval(intervalId); intervalId = null; } };
@@ -73,14 +79,13 @@ function WordCloudLivePageCore({ params, authReady, demoUserEmail }: { params: {
     document.addEventListener('visibilitychange', onVis);
     onVis();
     return () => { document.removeEventListener('visibilitychange', onVis); stop(); };
-  }, [sessionId, heartbeat, authReady, demoUserEmail]);
+  }, [sessionId, heartbeat, authReady, demoArgs]);
 
   const maxCount = Math.max(1, ...words.map((w: Word) => w.count));
 
   // Real-time physics simulation with per-word DOM refs for measuring size and applying positions imperatively
   const containerRef = useRef<HTMLDivElement | null>(null);
   const nodeRefs = useRef<Record<string, HTMLSpanElement | null>>({});
-  const palette = ['#2563eb', '#16a34a', '#db2777', '#f59e0b', '#0ea5e9', '#8b5cf6'];
   const nodes = useRef<Record<string, { x: number; y: number; vx: number; vy: number; w: number; h: number; color: string; scale: number; targetScale: number; count: number }>>({});
   const globalScaleRef = useRef<number>(1);
   const rafId = useRef<number | null>(null);
@@ -105,8 +110,9 @@ function WordCloudLivePageCore({ params, authReady, demoUserEmail }: { params: {
       if (!map[w.word]) {
         // Choose a color that avoids duplicates where possible
         const used = new Set(Object.values(map).map((n) => n.color));
-        const choices = palette.filter((c) => !used.has(c));
-        const color = (choices.length ? choices : palette)[Math.floor(Math.random() * (choices.length ? choices.length : palette.length))];
+        const choices = WORD_COLORS.filter((color) => !used.has(color));
+        const colors = choices.length ? choices : WORD_COLORS;
+        const color = colors[Math.floor(Math.random() * colors.length)];
         const ratio = w.count / maxCountLocal;
         const base = 0.8;
         const amp = 1.8;
@@ -373,7 +379,9 @@ function WordCloudLivePageCore({ params, authReady, demoUserEmail }: { params: {
             onClick={async () => {
               try {
                 await closeSession({ sessionId: params.sessionId as Id<'wordCloudSessions'>, ...demoArgs });
-              } catch { /* ignore */ }
+              } catch (error) {
+                console.warn('Unable to close the word cloud', error);
+              }
               history.back();
             }}
           >

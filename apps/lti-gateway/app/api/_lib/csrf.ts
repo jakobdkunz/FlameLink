@@ -13,11 +13,13 @@ export function requireSameOrigin(request: Request) {
 
   const referer = request.headers.get('referer');
   if (referer) {
+    let refererOrigin: string | null = null;
     try {
-      if (new URL(referer).origin === requestOrigin) return null;
+      refererOrigin = new URL(referer).origin;
     } catch {
-      // Fall through to the generic rejection below.
+      refererOrigin = null;
     }
+    if (refererOrigin === requestOrigin) return null;
   }
 
   return NextResponse.json({ error: 'Missing request origin' }, { status: 403 });

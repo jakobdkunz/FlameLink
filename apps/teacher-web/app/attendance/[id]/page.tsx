@@ -120,7 +120,7 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
   }, [getAttendanceStatus]);
 
   const start = useCallback(async () => {
-    if (sectionAccess?.status !== "ok" || sectionAccess.section.archivedAt !== undefined) return;
+    if (sectionAccess?.status !== "ok" || section?.archivedAt !== undefined) return;
     if (isStartingRef.current) return;
     isStartingRef.current = true;
     setIsStarting(true);
