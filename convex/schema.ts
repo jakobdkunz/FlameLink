@@ -32,7 +32,8 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_provider_issuer_subject", ["provider", "issuer", "subject"])
-    .index("by_institution_email", ["institutionKey", "email"]),
+    .index("by_institution_email", ["institutionKey", "email"])
+    .index("by_institution_email_user", ["institutionKey", "email", "userId"]),
 
   sections: defineTable({
     archivedAt: v.optional(v.number()),
@@ -75,7 +76,9 @@ export default defineSchema({
     source: v.optional(v.union(v.literal("manual"), v.literal("canvas"))),
   })
     .index("by_section", ["sectionId"])
+    .index("by_section_removedAt", ["sectionId", "removedAt"])
     .index("by_instructor", ["instructorId"])
+    .index("by_instructor_removedAt", ["instructorId", "removedAt"])
     .index("by_section_instructor", ["sectionId", "instructorId"]),
 
   enrollments: defineTable({
@@ -87,6 +90,7 @@ export default defineSchema({
     .index("by_section", ["sectionId"])
     .index("by_section_removedAt", ["sectionId", "removedAt"])
     .index("by_student", ["studentId"])
+    .index("by_student_removedAt", ["studentId", "removedAt"])
     .index("by_section_student", ["sectionId", "studentId"]),
 
   classDays: defineTable({
@@ -112,6 +116,7 @@ export default defineSchema({
     updatedAt: v.number(),
   })
     .index("by_code", ["code"])
+    .index("by_code_expiresAt", ["code", "expiresAt"])
     .index("by_section", ["sectionId"])
     .index("by_section_code", ["sectionId", "code"])
     .index("by_expiresAt", ["expiresAt"])
@@ -240,7 +245,9 @@ export default defineSchema({
     count: v.number(),
     blockedUntil: v.optional(v.number()),
   })
-    .index("by_user_key", ["userId", "key"]) ,
+    .index("by_user_key", ["userId", "key"])
+    .index("by_user_key_windowStart", ["userId", "key", "windowStart"])
+    .index("by_user_key_blockedUntil", ["userId", "key", "blockedUntil"]),
 
   // Bible passage live activity sessions
   biblePassageSessions: defineTable({

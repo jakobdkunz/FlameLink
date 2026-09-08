@@ -335,14 +335,15 @@ export const resetCheckinRateLimit = mutation({
     if (user.role !== "STUDENT") throw new ConvexError("Only students can reset this rate limit.");
     const key = "checkin:any";
     const now = Date.now();
-    const buckets = await ctx.db
+    const bucket = await ctx.db
       .query("rateLimits")
       .withIndex("by_user_key", (q) => q.eq("userId", user._id).eq("key", key))
-      .collect();
-    for (const b of buckets) {
-      await ctx.db.patch(b._id, { count: 0, windowStart: now, blockedUntil: undefined });
+      .order("desc")
+      .first();
+    if (bucket) {
+      await ctx.db.patch(bucket._id, { count: 0, windowStart: now, blockedUntil: undefined });
     }
-    return { ok: true as const, reset: buckets.length };
+    return { ok: true as const, reset: bucket ? 1 : 0 };
   },
 });
 

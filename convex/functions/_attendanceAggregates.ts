@@ -4,6 +4,20 @@ import { getEasternDayBounds } from "./_tz";
 
 const ATTENDANCE_COUNTER_SHARDS = 32;
 
+async function getAttendanceCounterShards(
+  ctx: QueryCtx | MutationCtx,
+  classDayId: Id<"classDays">
+) {
+  const shards = await ctx.db
+    .query("attendanceCountShards")
+    .withIndex("by_classDay", (q) => q.eq("classDayId", classDayId))
+    .take(ATTENDANCE_COUNTER_SHARDS + 1);
+  if (shards.length > ATTENDANCE_COUNTER_SHARDS) {
+    throw new Error("Attendance counter shard invariant exceeded");
+  }
+  return shards;
+}
+
 function attendanceCounterShard(studentId: Id<"users">) {
   const value = String(studentId);
   let hash = 2166136261;
@@ -17,9 +31,11 @@ function attendanceCounterShard(studentId: Id<"users">) {
 async function countActiveEnrollments(ctx: QueryCtx | MutationCtx, sectionId: Id<"sections">) {
   const enrollments = await ctx.db
     .query("enrollments")
-    .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
+    .withIndex("by_section_removedAt", (q) =>
+      q.eq("sectionId", sectionId).eq("removedAt", undefined)
+    )
     .collect();
-  return enrollments.filter((enrollment) => enrollment.removedAt === undefined).length;
+  return enrollments.length;
 }
 
 export async function getActiveEnrollmentCount(ctx: QueryCtx | MutationCtx, section: Doc<"sections">) {
@@ -61,13 +77,11 @@ async function studentHasPresentRecord(
 async function computeCheckedInCount(ctx: QueryCtx | MutationCtx, classDay: Doc<"classDays">) {
   const enrollments = await ctx.db
     .query("enrollments")
-    .withIndex("by_section", (q) => q.eq("sectionId", classDay.sectionId))
+    .withIndex("by_section_removedAt", (q) =>
+      q.eq("sectionId", classDay.sectionId).eq("removedAt", undefined)
+    )
     .collect();
-  const activeStudentIds = new Set(
-    enrollments
-      .filter((enrollment) => enrollment.removedAt === undefined)
-      .map((enrollment) => enrollment.studentId)
-  );
+  const activeStudentIds = new Set(enrollments.map((enrollment) => enrollment.studentId));
   const attendancePresent = await ctx.db
     .query("attendanceRecords")
     .withIndex("by_classDay_status", (q) => q.eq("classDayId", classDay._id).eq("status", "PRESENT"))
@@ -82,10 +96,7 @@ export async function getCheckedInCountForClassDay(
   if (classDay.attendanceCountersInitialized !== true) {
     return await computeCheckedInCount(ctx, classDay);
   }
-  const shards = await ctx.db
-    .query("attendanceCountShards")
-    .withIndex("by_classDay", (q) => q.eq("classDayId", classDay._id))
-    .collect();
+  const shards = await getAttendanceCounterShards(ctx, classDay._id);
   return shards.reduce((sum, shard) => sum + shard.checkedInCount, 0);
 }
 
@@ -96,20 +107,17 @@ export async function rebuildAttendanceCountersForClassDay(
   const classDay = await ctx.db.get(classDayId);
   if (!classDay) return 0;
 
-  const existingShards = await ctx.db
-    .query("attendanceCountShards")
-    .withIndex("by_classDay", (q) => q.eq("classDayId", classDayId))
-    .collect();
+  const existingShards = await getAttendanceCounterShards(ctx, classDayId);
   await Promise.all(existingShards.map((shard) => ctx.db.delete(shard._id)));
 
   const enrollments = await ctx.db
     .query("enrollments")
-    .withIndex("by_section", (q) => q.eq("sectionId", classDay.sectionId))
+    .withIndex("by_section_removedAt", (q) =>
+      q.eq("sectionId", classDay.sectionId).eq("removedAt", undefined)
+    )
     .collect();
   const activeStudentIds = new Set(
-    enrollments
-      .filter((enrollment) => enrollment.removedAt === undefined)
-      .map((enrollment) => enrollment.studentId as Id<"users">)
+    enrollments.map((enrollment) => enrollment.studentId as Id<"users">)
   );
   const attendancePresent = await ctx.db
     .query("attendanceRecords")

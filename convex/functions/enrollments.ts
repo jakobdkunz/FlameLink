@@ -97,9 +97,11 @@ export const getBySection = query({
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
     const rows = await ctx.db
       .query("enrollments")
-      .withIndex("by_section", (q) => q.eq("sectionId", args.sectionId))
+      .withIndex("by_section_removedAt", (q) =>
+        q.eq("sectionId", args.sectionId).eq("removedAt", undefined)
+      )
       .collect();
-    return rows.filter((e) => e.removedAt === undefined);
+    return rows;
   },
 });
 
@@ -108,13 +110,19 @@ export const getByStudent = query({
   handler: async (ctx, args) => {
     const currentStudent = await requireStudent(ctx, args.demoUserEmail);
     if (currentStudent._id !== args.studentId) throw new Error("Forbidden");
-    const rows = await ctx.db
-      .query("enrollments")
-      .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
-      .collect();
+    const enrollmentQuery = args.includeRemoved
+      ? ctx.db
+          .query("enrollments")
+          .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
+      : ctx.db
+          .query("enrollments")
+          .withIndex("by_student_removedAt", (q) =>
+            q.eq("studentId", args.studentId).eq("removedAt", undefined)
+          );
+    const rows = await enrollmentQuery.collect();
     const visible = await Promise.all(rows.map(async e => {
       const section = await ctx.db.get(e.sectionId);
-      return section && section.archivedAt === undefined && (args.includeRemoved || e.removedAt === undefined) ? e : null;
+      return section && section.archivedAt === undefined ? e : null;
     }));
     return visible.filter(e => e !== null);
   },

@@ -232,14 +232,14 @@ export async function getTeacherAccessibleSections(
 
   const memberships = await ctx.db
     .query("sectionInstructors")
-    .withIndex("by_instructor", (q) => q.eq("instructorId", teacherUserId))
+    .withIndex("by_instructor_removedAt", (q) =>
+      q.eq("instructorId", teacherUserId).eq("removedAt", undefined)
+    )
     .collect();
 
   const sectionIds = new Set<Id<"sections">>(owned.map((s) => s._id as Id<"sections">));
   for (const membership of memberships) {
-    if (membership.removedAt === undefined) {
-      sectionIds.add(membership.sectionId as Id<"sections">);
-    }
+    sectionIds.add(membership.sectionId as Id<"sections">);
   }
 
   const sections = await Promise.all(Array.from(sectionIds).map((id) => ctx.db.get(id)));

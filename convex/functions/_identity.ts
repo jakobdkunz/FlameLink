@@ -75,22 +75,34 @@ export async function findUserByInstitutionEmail(
   institutionKey: string,
   email: string
 ) {
-  const links = await ctx.db
+  const firstLink = await ctx.db
     .query("identityLinks")
-    .withIndex("by_institution_email", (q) => q.eq("institutionKey", institutionKey).eq("email", email))
-    .collect();
-  const linkedUserIds = Array.from(new Set(links.map((link) => link.userId)));
-  if (linkedUserIds.length > 1) {
+    .withIndex("by_institution_email_user", (q) =>
+      q.eq("institutionKey", institutionKey).eq("email", email)
+    )
+    .first();
+  const secondLinkedUser = firstLink
+    ? await ctx.db
+        .query("identityLinks")
+        .withIndex("by_institution_email_user", (q) =>
+          q
+            .eq("institutionKey", institutionKey)
+            .eq("email", email)
+            .gt("userId", firstLink.userId)
+        )
+        .first()
+    : null;
+  if (secondLinkedUser) {
     throw new Error("Multiple users are linked to this institution email");
   }
-  if (linkedUserIds.length === 1) {
-    return await ctx.db.get(linkedUserIds[0]);
+  if (firstLink) {
+    return await ctx.db.get(firstLink.userId);
   }
 
   const institutionUsers = await ctx.db
     .query("users")
     .withIndex("by_institution_email", (q) => q.eq("institutionKey", institutionKey).eq("email", email))
-    .collect();
+    .take(2);
   if (institutionUsers.length > 1) {
     throw new Error("Multiple users exist for this institution email");
   }
@@ -100,15 +112,12 @@ export async function findUserByInstitutionEmail(
 
   const legacyUsers = await ctx.db
     .query("users")
-    .withIndex("by_email", (q) => q.eq("email", email))
-    .collect();
-  const compatibleLegacyUsers = legacyUsers.filter(
-    (user) => user.institutionKey === undefined || user.institutionKey === institutionKey
-  );
-  if (compatibleLegacyUsers.length > 1) {
+    .withIndex("by_institution_email", (q) => q.eq("institutionKey", undefined).eq("email", email))
+    .take(2);
+  if (legacyUsers.length > 1) {
     throw new Error("Multiple legacy users share this email");
   }
-  return compatibleLegacyUsers[0] ?? null;
+  return legacyUsers[0] ?? null;
 }
 
 export function assertIdentityEmailMatchesUser(user: Doc<"users">, email: string) {

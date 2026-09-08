@@ -237,11 +237,12 @@ export const getStudentHistory = query({
     // Get all sections the student is enrolled in
     const enrollments = await ctx.db
       .query("enrollments")
-      .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
+      .withIndex("by_student_removedAt", (q) =>
+        q.eq("studentId", args.studentId).eq("removedAt", undefined)
+      )
       .collect();
-    const activeEnrollments = enrollments.filter((e) => e.removedAt === undefined);
 
-    const sections = (await Promise.all(activeEnrollments.map(e => ctx.db.get(e.sectionId))))
+    const sections = (await Promise.all(enrollments.map(e => ctx.db.get(e.sectionId))))
       .filter((s): s is Doc<"sections"> => s !== null && s.archivedAt === undefined);
     const sectionIds = sections.map(s => s._id);
 
@@ -334,7 +335,7 @@ export const getStudentHistory = query({
     for (const mc of manualChanges) manualByClassDay.set(mc.classDayId as Id<'classDays'>, mc as Doc<'manualStatusChanges'>);
 
     // Track enrollment windows per section
-    const enrollmentBySection = new Map(activeEnrollments.map((e) => [e.sectionId, e]));
+    const enrollmentBySection = new Map(enrollments.map((e) => [e.sectionId, e]));
 
     // Build records by section for the paginated dates
     const records = sections

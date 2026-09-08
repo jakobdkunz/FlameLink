@@ -14,10 +14,12 @@ export const getActiveInteractive = query({
     // Get student's enrollments
     const enrollments = await ctx.db
       .query("enrollments")
-      .withIndex("by_student", (q) => q.eq("studentId", args.studentId))
+      .withIndex("by_student_removedAt", (q) =>
+        q.eq("studentId", args.studentId).eq("removedAt", undefined)
+      )
       .collect();
 
-    const sections = await Promise.all(enrollments.filter(e => e.removedAt === undefined).map(e => ctx.db.get(e.sectionId)));
+    const sections = await Promise.all(enrollments.map(e => ctx.db.get(e.sectionId)));
     const sectionIds = sections.flatMap(s => s && s.archivedAt === undefined ? [s._id] : []);
     // If the student isn't enrolled in any sections, there can't be any activities
     if (sectionIds.length === 0) return null;

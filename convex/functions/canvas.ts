@@ -408,14 +408,16 @@ async function getSectionInstructorSnapshot(
   const activeInstructorRows = options.includeStudents
     ? await ctx.db
         .query("sectionInstructors")
-        .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
+        .withIndex("by_section_removedAt", (q) =>
+          q.eq("sectionId", sectionId).eq("removedAt", undefined)
+        )
         .collect()
     : [];
   const activeInstructorIds = options.includeStudents
     ? Array.from(
         new Set([
           section.teacherId,
-          ...activeInstructorRows.filter((row) => row.removedAt === undefined).map((row) => row.instructorId),
+          ...activeInstructorRows.map((row) => row.instructorId),
         ])
       )
     : [];

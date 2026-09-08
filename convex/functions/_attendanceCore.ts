@@ -78,19 +78,11 @@ async function archiveActiveAttendanceCodesForSection(ctx: MutationCtx, sectionI
 }
 
 async function activeCodeIsInUse(ctx: MutationCtx, code: string, now: number) {
-  const activeCodes = await ctx.db
+  const activeCode = await ctx.db
     .query("activeAttendanceCodes")
-    .withIndex("by_code", (q) => q.eq("code", code))
-    .collect();
-  let inUse = false;
-  for (const activeCode of activeCodes) {
-    if (activeCode.expiresAt < now) {
-      await archiveActiveAttendanceCode(ctx, activeCode);
-    } else {
-      inUse = true;
-    }
-  }
-  return inUse;
+    .withIndex("by_code_expiresAt", (q) => q.eq("code", code).gte("expiresAt", now))
+    .first();
+  return activeCode !== null;
 }
 
 async function codeIsUnavailable(ctx: MutationCtx, code: string, now: number) {

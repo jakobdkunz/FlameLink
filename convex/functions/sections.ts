@@ -272,13 +272,11 @@ export const getByIds = query({
     // Student: return only sections where the student is enrolled
     const enrollments = await ctx.db
       .query("enrollments")
-      .withIndex("by_student", (q) => q.eq("studentId", user._id))
+      .withIndex("by_student_removedAt", (q) =>
+        q.eq("studentId", user._id).eq("removedAt", undefined)
+      )
       .collect();
-    const allowed = new Set(
-      enrollments
-        .filter((e) => e.removedAt === undefined)
-        .map((e) => e.sectionId)
-    );
+    const allowed = new Set(enrollments.map((e) => e.sectionId));
     return sections.filter((s) => allowed.has(s._id));
   },
 });
@@ -318,13 +316,11 @@ export const getDetailsByIds = query({
     // Student: return only sections where the student is enrolled
     const enrollments = await ctx.db
       .query("enrollments")
-      .withIndex("by_student", (q) => q.eq("studentId", user._id))
+      .withIndex("by_student_removedAt", (q) =>
+        q.eq("studentId", user._id).eq("removedAt", undefined)
+      )
       .collect();
-    const allowed = new Set(
-      enrollments
-        .filter((e) => e.removedAt === undefined)
-        .map((e) => e.sectionId)
-    );
+    const allowed = new Set(enrollments.map((e) => e.sectionId));
     const filtered = sections.filter((s) => allowed.has(s._id));
     // Fetch instructor docs
     const teacherIds = Array.from(new Set(filtered.map((s) => s.teacherId)));
@@ -365,13 +361,15 @@ export const getInstructors = query({
 
     const coInstructors = await ctx.db
       .query("sectionInstructors")
-      .withIndex("by_section", (q) => q.eq("sectionId", args.sectionId))
+      .withIndex("by_section_removedAt", (q) =>
+        q.eq("sectionId", args.sectionId).eq("removedAt", undefined)
+      )
       .collect();
 
     const instructorIds = Array.from(
       new Set([
         section.teacherId,
-        ...coInstructors.filter((row) => row.removedAt === undefined).map((row) => row.instructorId),
+        ...coInstructors.map((row) => row.instructorId),
       ])
     );
     const docs = await Promise.all(instructorIds.map((id) => ctx.db.get(id)));
