@@ -1,0 +1,1409 @@
+{
+  "functions/attendance:getClassDay": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:createClassDay": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:checkIn": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:getAttendanceStatus": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:getAttendanceRecords": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:updateManualStatus": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:getManualStatusChanges": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:startAttendance": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:setAttendancePaused": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:resetAttendance": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:startAttendanceForDate": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:resetCheckinRateLimit": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/attendance:pruneExpiredAttendanceCodeLookups": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only operation; not exposed through public api.",
+    "guards": [],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/auth:authenticateTeacher": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireMatchingIdentityEmail(ctx, args.email)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/auth:authenticateStudent": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireMatchingIdentityEmail(ctx, args.email)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/auth:getUser": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "ctx.auth.getUserIdentity()"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/auth:getUserByEmail": {
+    "kind": "query",
+    "access": "demo",
+    "reason": "Returns demo users only while DEMO_MODE is enabled; otherwise forbidden.",
+    "guards": [],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/auth:getCurrentUser": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "ctx.auth.getUserIdentity()"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/auth:getCurrentStudent": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "ctx.auth.getUserIdentity()"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/auth:upsertCurrentUser": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "ctx.auth.getUserIdentity()"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/auth:ensureDemoDataExists": {
+    "kind": "mutation",
+    "access": "demo",
+    "reason": "Demo bootstrap; must be a no-op when DEMO_MODE is disabled.",
+    "guards": [],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/bible:_startBibleSessionCore": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only operation; not exposed through public api.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/bible:startBiblePassage": {
+    "kind": "action",
+    "access": "delegated",
+    "reason": "Persistence authorizes in _startBibleSessionCore; external Bible fetch happens first.",
+    "guards": [],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/bible:_updateBibleSessionCore": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only operation; not exposed through public api.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/bible:updateBiblePassage": {
+    "kind": "action",
+    "access": "delegated",
+    "reason": "Persistence authorizes in _updateBibleSessionCore; external Bible fetch happens first.",
+    "guards": [],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/bible:getActiveBiblePassage": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireStudentEnrollment(ctx, args.sectionId as Id<\"sections\">, args.demoUserEmail)",
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/bible:getBibleSession": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireStudentEnrollment(ctx, session.sectionId as Id<\"sections\">, args.demoUserEmail)",
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/bible:closeBiblePassage": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/bible:heartbeat": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:upsertCanvasLaunchSection": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "verifyJwtWithJwks(args.idToken, jwksUrl)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:syncCanvasRoster": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireGatewaySessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasCourseSnapshot": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireGatewaySessionForSection(ctx, args)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:updateCanvasSectionSettings": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"settings:write:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasAttendanceStatus": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, scope: \"attendance:read:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:startCanvasAttendance": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:write:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:setCanvasAttendancePaused": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:write:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:resetCanvasAttendance": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:write:section\", })"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:checkInCanvasAttendance": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"attendance:check_in:self\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasSectionHistory": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasSectionHistoryRosterIndex": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasSectionAttendanceSummaries": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:warmCanvasSectionAttendanceSummaries": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasStudentHistory": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"attendance:read:self\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:exportCanvasSectionHistory": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:updateCanvasManualStatus": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:write:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:startCanvasWordCloud": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:startCanvasPoll": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:startCanvasBiblePassage": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:updateCanvasBiblePassage": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasActiveInteractive": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"activities:read:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasBibleSession": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:submitCanvasWordCloudAnswer": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"activities:submit:self\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:submitCanvasPollAnswer": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"activities:submit:self\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasWordCloudResults": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getCanvasPollResults": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:heartbeatCanvasActivity": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:closeCanvasActivity": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:toggleCanvasPollResults": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:getDevGatewayLaunchContext": {
+    "kind": "mutation",
+    "access": "development",
+    "reason": "Requires ALLOW_DEV_UTILITIES and gateway shared secret.",
+    "guards": [],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/demo:hello": {
+    "kind": "query",
+    "access": "public",
+    "reason": "Stateless demo greeting; deliberately public.",
+    "guards": [],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/demo:generateDemoData": {
+    "kind": "mutation",
+    "access": "teacher",
+    "reason": "Requires teacher identity before operating.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/demo:resetDemoData": {
+    "kind": "mutation",
+    "access": "teacher",
+    "reason": "Requires teacher identity before operating.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/enrollments:create": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/enrollments:addStudent": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, teacher._id)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/enrollments:updateStudent": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, teacher._id)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/enrollments:getBySection": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/enrollments:getByStudent": {
+    "kind": "query",
+    "access": "student",
+    "reason": "Requires student identity; checks caller's own records/enrollment.",
+    "guards": [
+      "requireStudent(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/enrollments:remove": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/enrollments:joinByCode": {
+    "kind": "mutation",
+    "access": "student",
+    "reason": "Requires student identity; checks caller's own records/enrollment.",
+    "guards": [
+      "requireStudent(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/history:getSectionHistory": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/history:getSectionHistoryRosterIndex": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/history:getSectionAttendanceSummaries": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/history:warmSectionAttendanceSummaries": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id, true)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/history:getStudentHistory": {
+    "kind": "query",
+    "access": "student",
+    "reason": "Requires student identity; checks caller's own records/enrollment.",
+    "guards": [
+      "requireStudent(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/history:exportSectionHistory": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<'sections'>, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/migrations:backfillRequiredSectionMetadata": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only operation; not exposed through public api.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/migrations:discardLegacyAttendanceSummaryCache": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only operation; not exposed through public api.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/migrations:backfillAttendanceSectionIds": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only operation; not exposed through public api.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/polls:startPoll": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/polls:getActivePoll": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireStudentEnrollment(ctx, args.sectionId as Id<\"sections\">, args.demoUserEmail)",
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/polls:submitAnswer": {
+    "kind": "mutation",
+    "access": "student",
+    "reason": "Requires student identity; checks caller's own records/enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireStudentEnrollment(ctx, session.sectionId as Id<\"sections\">, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/polls:getResults": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireStudentEnrollment(ctx, session.sectionId as Id<\"sections\">, args.demoUserEmail)",
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/polls:toggleResults": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/polls:closePoll": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/polls:heartbeat": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:get": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:getAccessStatus": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:getByTeacher": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:create": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:backfillJoinCodesForTeacher": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:list": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:update": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:deleteSection": {
+    "kind": "mutation",
+    "access": "disabled",
+    "reason": "Legacy endpoint always rejects deletion.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:setArchived": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:getByIds": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:getDetailsByIds": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:getInstructors": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:addInstructor": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/sections:removeInstructor": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/seed:seedDemoData": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only operation; not exposed through public api.",
+    "guards": [],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/students:getActiveInteractive": {
+    "kind": "query",
+    "access": "student",
+    "reason": "Requires student identity; checks caller's own records/enrollment.",
+    "guards": [
+      "requireStudent(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/users:get": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/users:getByEmail": {
+    "kind": "query",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/users:create": {
+    "kind": "mutation",
+    "access": "teacher",
+    "reason": "Requires teacher identity before operating.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/users:list": {
+    "kind": "query",
+    "access": "teacher",
+    "reason": "Requires teacher identity before operating.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/users:update": {
+    "kind": "mutation",
+    "access": "identity",
+    "reason": "Signed-in identity is checked, with record-level checks in the handler.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:startWordCloud": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:getActiveWordCloud": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireStudentEnrollment(ctx, args.sectionId as Id<\"sections\">, args.demoUserEmail)",
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:submitAnswer": {
+    "kind": "mutation",
+    "access": "student",
+    "reason": "Requires student identity; checks caller's own records/enrollment.",
+    "guards": [
+      "requireCurrentUser(ctx, args.demoUserEmail)",
+      "requireStudentEnrollment(ctx, session.sectionId as Id<\"sections\">, args.demoUserEmail)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:getResults": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireStudentEnrollment(ctx, session.sectionId as Id<\"sections\">, args.demoUserEmail)",
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:closeWordCloud": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:heartbeat": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:getActiveSession": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:getAnswers": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/wordcloud:closeSession": {
+    "kind": "mutation",
+    "access": "course",
+    "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
+    ],
+    "legacyValidators": true,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  }
+}

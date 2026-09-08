@@ -99,7 +99,7 @@ export const _startBibleSessionCore = internalMutation({
     const rl = await checkAndIncrementRateLimit(
       ctx,
       teacher._id,
-      `bible:start:${args.sectionId}` as any,
+      `bible:start:${args.sectionId}`,
       10 * 60 * 1000,
       30
     );
@@ -305,7 +305,7 @@ export const closeBiblePassage = mutation({
     const rl = await checkAndIncrementRateLimit(
       ctx,
       teacher._id,
-      `bible:close:${args.sessionId}` as any,
+      `bible:close:${args.sessionId}`,
       5 * 60 * 1000,
       60
     );
@@ -329,4 +329,3 @@ export const heartbeat = mutation({
     }
   },
 });
-

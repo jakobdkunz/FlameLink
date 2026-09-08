@@ -17,6 +17,7 @@ export const getSectionHistory = query({
     sectionId: v.id("sections"),
     offset: v.number(),
     limit: v.number(),
+    latest: v.optional(v.boolean()),
     studentOffset: v.optional(v.number()),
     studentLimit: v.optional(v.number()),
     studentSearch: v.optional(v.string()),
@@ -35,7 +36,11 @@ export const getSectionHistory = query({
 
     // Apply pagination against active class days
     const totalDays = allClassDays.length;
-    const pageForDisplay = allClassDays.slice(args.offset, args.offset + args.limit);
+    const limit = Math.max(1, Math.min(60, Math.floor(args.limit)));
+    const offset = args.latest
+      ? Math.max(0, totalDays - limit)
+      : Math.max(0, Math.min(Math.floor(args.offset), Math.max(0, totalDays - limit)));
+    const pageForDisplay = allClassDays.slice(offset, offset + limit);
     
     const rosterPage = await getHistoryRosterPage(ctx, {
       sectionId: args.sectionId as Id<"sections">,
@@ -150,8 +155,8 @@ export const getSectionHistory = query({
       records: studentRecords,
       totalDays,
       totalStudents: rosterPage.totalStudents,
-      offset: args.offset,
-      limit: args.limit,
+      offset,
+      limit,
       studentOffset: rosterPage.studentOffset,
       studentLimit: rosterPage.studentLimit,
       studentSearch: rosterPage.studentSearch,

@@ -36,7 +36,7 @@ for (const [name, useAuth] of [['instructor', useTeacherAuth], ['student', useSt
       });
     }
     beforeEach(() => {
-      (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+      Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
       state.auth = { user: { id: 'user-1' }, sessionId: 'session-1', loading: false };
       state.token.accessToken = 'token-1';
       state.token.loading = false;

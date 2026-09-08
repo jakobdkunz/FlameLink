@@ -1,4 +1,6 @@
-import { v } from "convex/values";
+import { v, ConvexError } from "convex/values";
+import type { MutationCtx } from "../_generated/server";
+import { findOrCreateRosterStudent, rosterEmail, rosterName } from "./_roster";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { requireTeacher, requireTeacherOwnsSection, requireStudent } from "./_auth";
@@ -17,6 +19,11 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    return await enrollStudent(ctx, args);
+  },
+});
+
+async function enrollStudent(ctx: MutationCtx, args: { sectionId: Id<"sections">; studentId: Id<"users"> }) {
     // Check if enrollment already exists
     const existing = await ctx.db
       .query("enrollments")
@@ -45,6 +52,41 @@ export const create = mutation({
     await adjustLiveAttendanceCountersForEnrollmentChange(ctx, args.sectionId, args.studentId, 1);
     await invalidateAttendanceSummary(ctx, args.sectionId, args.studentId);
     return enrollmentId;
+}
+
+export const addStudent = mutation({
+  args: { sectionId: v.id("sections"), email: v.string(), firstName: v.optional(v.string()), lastName: v.optional(v.string()), demoUserEmail: v.optional(v.string()) },
+  returns: v.union(v.object({ needsNames: v.literal(true) }), v.object({ needsNames: v.literal(false), studentId: v.id("users") })),
+  handler: async (ctx, args) => {
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    const section = await requireTeacherOwnsSection(ctx, args.sectionId, teacher._id);
+    if (section.source === "canvas") throw new ConvexError("Manage this roster in Canvas.");
+    const studentId = await findOrCreateRosterStudent(ctx, args);
+    if (!studentId) return { needsNames: true as const };
+    await enrollStudent(ctx, { sectionId: args.sectionId, studentId });
+    return { needsNames: false as const, studentId };
+  },
+});
+
+export const updateStudent = mutation({
+  args: { sectionId: v.id("sections"), studentId: v.id("users"), email: v.string(), firstName: v.string(), lastName: v.string(), demoUserEmail: v.optional(v.string()) },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    const section = await requireTeacherOwnsSection(ctx, args.sectionId, teacher._id);
+    if (section.source === "canvas") throw new ConvexError("Manage this roster in Canvas.");
+    const enrollment = await ctx.db.query("enrollments").withIndex("by_section_student", q => q.eq("sectionId", args.sectionId).eq("studentId", args.studentId)).first();
+    const student = await ctx.db.get(args.studentId);
+    if (!enrollment || enrollment.removedAt !== undefined || student?.role !== "STUDENT") throw new ConvexError("This student is not enrolled in your course.");
+    const email = rosterEmail(args.email);
+    if (email !== student.email) {
+      const identity = await ctx.db.query("identityLinks").withIndex("by_user", q => q.eq("userId", student._id)).first();
+      if (student.tokenIdentifier || identity) throw new ConvexError("This student has already signed in. Their sign-in email must be changed through account support.");
+      const matches = await ctx.db.query("users").withIndex("by_email", q => q.eq("email", email)).take(2);
+      if (matches.some(user => user._id !== student._id)) throw new ConvexError("Another account already uses this email.");
+    }
+    await ctx.db.patch(student._id, { email, firstName: rosterName(args.firstName), lastName: rosterName(args.lastName) });
+    return null;
   },
 });
 

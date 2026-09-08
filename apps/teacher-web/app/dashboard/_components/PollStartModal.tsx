@@ -62,7 +62,7 @@ export default function PollStartModal({ open, onClose, sectionId, demoUserEmail
               try {
                 setWorking(true);
                 const opts = options.map((o) => o.trim()).filter(Boolean);
-                const sessionId = await (startPollMutation as unknown as (args: any) => Promise<unknown>)({ sectionId: sectionId as Id<'sections'>, prompt: prompt.trim(), options: opts, ...demoArgs });
+                const sessionId = await startPollMutation({ sectionId, prompt: prompt.trim(), options: opts, ...demoArgs });
                 onClose();
                 const sessionIdStr = typeof sessionId === 'string' ? sessionId : String((sessionId as unknown as { _id?: string })._id ?? sessionId);
                 setTimeout(() => router.push(`/poll/live/${sessionIdStr}`), 120);

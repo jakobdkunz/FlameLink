@@ -17,7 +17,7 @@ export const startPoll = mutation({
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
 
     // Generous rate limit: 60 operations / 5 minutes per teacher per section
-    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:start:${args.sectionId}` as any, 5 * 60 * 1000, 60);
+    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:start:${args.sectionId}`, 5 * 60 * 1000, 60);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
 
     // Input validation (generous):
@@ -86,7 +86,7 @@ export const submitAnswer = mutation({
     await requireStudentEnrollment(ctx, session.sectionId as Id<"sections">, args.demoUserEmail);
 
     // Generous rate limit: 120 answers / 10 minutes per student per session (prevents loops)
-    const rl = await checkAndIncrementRateLimit(ctx, callerId, `poll:answer:${args.sessionId}` as any, 10 * 60 * 1000, 120);
+    const rl = await checkAndIncrementRateLimit(ctx, callerId, `poll:answer:${args.sessionId}`, 10 * 60 * 1000, 120);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
 
     // Check if student already answered
@@ -163,7 +163,7 @@ export const toggleResults = mutation({
     if (!session) throw new Error("Poll session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
 
-    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:toggle:${args.sessionId}` as any, 5 * 60 * 1000, 60);
+    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:toggle:${args.sessionId}`, 5 * 60 * 1000, 60);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
 
     await ctx.db.patch(args.sessionId, {
@@ -180,7 +180,7 @@ export const closePoll = mutation({
     if (!session) throw new Error("Poll session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
 
-    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:close:${args.sessionId}` as any, 5 * 60 * 1000, 60);
+    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:close:${args.sessionId}`, 5 * 60 * 1000, 60);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
 
     await ctx.db.patch(args.sessionId, {

@@ -1212,15 +1212,15 @@ export const getCanvasStudentHistory = query({
       studentLimit: 1,
       includeAbsenceTotals: true,
     });
-    const studentRecords = sectionHistory.records.find((record: any) => String(record.studentId) === String(user._id));
-    const total = sectionHistory.students.find((student: any) => String(student.id) === String(user._id))?.totalAbsences ?? 0;
+    const studentRecords = sectionHistory.records.find((record) => String(record.studentId) === String(user._id));
+    const total = sectionHistory.students.find((student) => String(student.id) === String(user._id))?.totalAbsences ?? 0;
     return {
       sections: [{ id: args.sectionId, title: section?.title ?? "Course" }],
-      days: sectionHistory.days.map((day: any) => ({ date: day.date })),
+      days: sectionHistory.days.map((day) => ({ date: day.date })),
       records: [{
         sectionId: args.sectionId,
         byDate: Object.fromEntries(
-          sectionHistory.days.map((day: any, index: number) => {
+          sectionHistory.days.map((day, index: number) => {
             const record = studentRecords?.records?.[index];
             return [
               day.date,
@@ -1392,7 +1392,7 @@ export const startCanvasWordCloud = mutation({
     });
     const prompt = args.prompt.trim();
     if (prompt.length === 0 || prompt.length > 500) throw new Error("Prompt must be 1-500 chars");
-    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-wc:start:${args.sectionId}` as any, 5 * 60 * 1000, 60);
+    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-wc:start:${args.sectionId}`, 5 * 60 * 1000, 60);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
     const existing = await ctx.db
       .query("wordCloudSessions")
@@ -1429,7 +1429,7 @@ export const startCanvasPoll = mutation({
     const options = args.options.map((option) => option.trim()).filter(Boolean);
     if (prompt.length === 0 || prompt.length > 500) throw new Error("Prompt must be 1-500 chars");
     if (options.length < 2 || options.length > 20) throw new Error("Provide 2-20 options");
-    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-poll:start:${args.sectionId}` as any, 5 * 60 * 1000, 60);
+    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-poll:start:${args.sectionId}`, 5 * 60 * 1000, 60);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
     const existing = await ctx.db
       .query("pollSessions")
@@ -1467,7 +1467,7 @@ export const startCanvasBiblePassage = mutation({
     const reference = args.reference.trim();
     if (reference.length === 0 || reference.length > 80) throw new Error("Reference must be 1-80 characters");
     if (args.text.trim().length === 0) throw new Error("Passage text is required");
-    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-bible:start:${args.sectionId}` as any, 10 * 60 * 1000, 30);
+    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-bible:start:${args.sectionId}`, 10 * 60 * 1000, 30);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
     const existing = await ctx.db
       .query("biblePassageSessions")

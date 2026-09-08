@@ -1,5 +1,16 @@
 import { expect, it, vi } from 'vitest';
 import { backfillAttendanceSectionIds } from '../convex/functions/migrations';
+import { functionHandler } from './function-handler';
+
+type MigrationResult = {
+  attendanceRecordsUpdated: number;
+  manualChangesUpdated: number;
+  orphanRecordsSkipped: number;
+  orphanRecordsArchived: number;
+  hasMore: boolean;
+};
+
+const runBackfill = functionHandler<object, { table?: 'attendanceRecords' | 'manualStatusChanges'; quarantineOrphans?: boolean }, MigrationResult>(backfillAttendanceSectionIds);
 
 it.each([false, true])('skips orphan records and advances the migration (last page: %s)', async (isDone) => {
   const paginate = vi.fn().mockResolvedValue({
@@ -16,7 +27,7 @@ it.each([false, true])('skips orphan records and advances the migration (last pa
     },
     scheduler: { runAfter },
   };
-  const result = await (backfillAttendanceSectionIds as any)._handler(ctx, {});
+  const result = await runBackfill(ctx, {});
   expect(paginate).toHaveBeenCalledTimes(1);
   expect(patch).toHaveBeenCalledWith('valid', { sectionId: 'course' });
   expect(patch).toHaveBeenCalledWith('course', { attendanceSummaryRevision: 3 });
@@ -35,7 +46,7 @@ it('finishes after the last manual-change page, even if it contains orphans', as
     },
     scheduler: { runAfter },
   };
-  const result = await (backfillAttendanceSectionIds as any)._handler(ctx, { table: 'manualStatusChanges' });
+  const result = await runBackfill(ctx, { table: 'manualStatusChanges' });
   expect(result.hasMore).toBe(false);
   expect(result.orphanRecordsSkipped).toBe(1);
   expect(runAfter).not.toHaveBeenCalled();
@@ -54,7 +65,7 @@ it('archives unresolvable records intact before deleting, and does not rewrite v
     },
     scheduler: { runAfter: vi.fn() },
   };
-  const result = await (backfillAttendanceSectionIds as any)._handler(ctx, { quarantineOrphans: true });
+  const result = await runBackfill(ctx, { quarantineOrphans: true });
   expect(insert).toHaveBeenCalledWith('attendanceMigrationOrphans', expect.objectContaining({ originalJson: JSON.stringify(orphan), sourceId: 'orphan', reason: 'missingClassDay' }));
   expect(remove).toHaveBeenCalledExactlyOnceWith('orphan');
   expect(insert.mock.invocationCallOrder[0]).toBeLessThan(remove.mock.invocationCallOrder[0]);

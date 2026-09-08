@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { requireCurrentUser, requireTeacher } from "./_auth";
+import { findOrCreateRosterStudent, rosterEmail, rosterName } from "./_roster";
 
 export const get = query({
   args: { id: v.id("users"), demoUserEmail: v.optional(v.string()) },
@@ -38,10 +39,11 @@ export const create = mutation({
   handler: async (ctx, args) => {
     // Only teachers (instructor console) can create users explicitly
     await requireTeacher(ctx, args.demoUserEmail);
+    if (args.role === "STUDENT") return (await findOrCreateRosterStudent(ctx, args))!;
     return await ctx.db.insert("users", {
-      email: args.email,
-      firstName: args.firstName,
-      lastName: args.lastName,
+      email: rosterEmail(args.email),
+      firstName: rosterName(args.firstName),
+      lastName: rosterName(args.lastName),
       role: args.role,
     });
   },

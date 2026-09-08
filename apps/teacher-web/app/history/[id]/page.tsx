@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
-import { Card, Badge, Button, Skeleton, Modal } from '@flamelink/ui';
+import { Card, Badge, Button, Skeleton, Modal, AttendanceHistorySkeleton } from '@flamelink/ui';
 import { HiOutlineArrowPath, HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
 import {
   batchAttendanceSummaryStudentIds,
@@ -24,6 +24,20 @@ type RosterIndex = { students: RosterIndexStudent[]; totalStudents: number };
 type AttendanceSummaryResult = {
   summaries: Array<{ studentId: string; totalAbsences: number; computedAt: number }>;
 };
+type HistoryDay = { id: string; date: string; attendanceCode?: string };
+type StudentRecordRow = { studentId: string; records: Record[] };
+type HistoryResult = {
+  students: Student[];
+  days: HistoryDay[];
+  records: StudentRecordRow[];
+  totalDays: number;
+  totalStudents: number;
+  offset: number;
+  limit: number;
+  studentOffset: number;
+  studentLimit: number;
+  studentSearch?: string;
+};
 type Record = { 
   classDayId: string; 
   studentId: string; 
@@ -43,16 +57,6 @@ type SectionAccessStatus =
   | { status: "forbidden" | "not_found" };
 const STUDENT_PAGE_SIZE = 25;
 const HISTORY_QUERY_CACHE_TTL_MS = 5 * 60 * 1000;
-const LEGACY_HISTORY_API_HOSTS = new Set(['careful-cheetah-951.convex.cloud']);
-
-function usesLegacyHistoryApi() {
-  try {
-    const url = process.env.NEXT_PUBLIC_CONVEX_URL;
-    return Boolean(url && LEGACY_HISTORY_API_HOSTS.has(new URL(url).host));
-  } catch {
-    return false;
-  }
-}
 
 export default function HistoryPage() {
   const embedded = useEmbeddedHistory();
@@ -85,12 +89,14 @@ function HistoryPageCore({
   const params = useParams<{ id: string }>();
   const router = useRouter();
   //
-  const [offset, setOffset] = useState<number>(0);
+  const [requestedOffset, setOffset] = useState<number | null>(null);
+  const [loadedOffset, setLoadedOffset] = useState(0);
+  const offset = requestedOffset ?? loadedOffset;
+  const [layoutReady, setLayoutReady] = useState(false);
   // Server-side window equals the number of columns that fit
   const [limit, setLimit] = useState<number>(12);
   const sectionId = params.id as unknown as Id<'sections'>;
   const isDemoMode = (process.env.NEXT_PUBLIC_DEMO_MODE ?? "false") === "true";
-  const isLegacyHistoryApi = usesLegacyHistoryApi();
   const demoArgs = useMemo(
     () => (isDemoMode && demoUserEmail ? { demoUserEmail } : {}),
     [isDemoMode, demoUserEmail]
@@ -99,13 +105,17 @@ function HistoryPageCore({
   const [debouncedStudentSearch, setDebouncedStudentSearch] = useState('');
   const [visibleStudentLimit, setVisibleStudentLimit] = useState(STUDENT_PAGE_SIZE);
   const [isLoadingMoreStudents, setIsLoadingMoreStudents] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const loadMoreRequest = useRef(0);
+  const loadMoreBusy = useRef(false);
   const [showAbsenceTotals, setShowAbsenceTotals] = useState(false);
   const [warmingAbsenceTotals, setWarmingAbsenceTotals] = useState(false);
+  const [absenceTotalsError, setAbsenceTotalsError] = useState<string | null>(null);
   const [absenceSummaryDayStart, setAbsenceSummaryDayStart] = useState(() => getEasternStartOfDay());
   const [initialized, setInitialized] = useState(false);
   const [hasCompleteUnfilteredRoster, setHasCompleteUnfilteredRoster] = useState(false);
   const [loadedStudentSearch, setLoadedStudentSearch] = useState('');
-  const historyCacheRef = useRef<Map<string, { value: any; cachedAt: number }>>(new Map());
+  const historyCacheRef = useRef<Map<string, { value: HistoryResult; cachedAt: number }>>(new Map());
   const [historyCacheRevision, setHistoryCacheRevision] = useState(0);
   useEffect(() => {
     if (!showAbsenceTotals) return;
@@ -131,7 +141,7 @@ function HistoryPageCore({
   const section = sectionAccess?.status === "ok" ? sectionAccess.section : null;
   const rosterIndex = useQuery(
     api.functions.history.getSectionHistoryRosterIndex,
-    !isLegacyHistoryApi && initialized && authReady && params.id && sectionAccess?.status === "ok"
+    initialized && authReady && params.id && sectionAccess?.status === "ok"
       ? { sectionId, ...demoArgs }
       : "skip"
   ) as RosterIndex | undefined;
@@ -159,12 +169,11 @@ function HistoryPageCore({
   const debouncedRosterStudentIds = debouncedStudentSearch && rosterIndex
     ? debouncedRosterSearchMatches.slice(0, visibleStudentLimit).map((student) => student.id as Id<'users'>)
     : undefined;
-  const historyQueryArgs = authReady && params.id && sectionAccess?.status === "ok"
-    ? isLegacyHistoryApi
-      ? { sectionId, offset, limit, ...demoArgs }
-      : {
+  const historyQueryArgs = layoutReady && authReady && params.id && sectionAccess?.status === "ok"
+    ? {
           sectionId,
-          offset,
+          offset: requestedOffset ?? 0,
+          latest: requestedOffset === null,
           limit,
           studentOffset: 0,
           studentLimit: visibleStudentLimit,
@@ -204,11 +213,22 @@ function HistoryPageCore({
   const liveHistory = useQuery(
     api.functions.history.getSectionHistory,
     historyQueryArgs && !cachedHistory && !instantCachedHistory ? historyQueryArgs : "skip"
-  ) as any;
+  ) as HistoryResult | undefined;
   const history = instantCachedHistory ?? liveHistory ?? cachedHistory;
+  // Layout must use the same retained snapshot as the rendered table while a
+  // different date window is loading, not treat an undefined query as zero days.
+  const [students, setStudents] = useState<Student[]>(history?.students || []);
+  const [days, setDays] = useState<HistoryDay[]>(history?.days || []);
+  const [studentRecords, setStudentRecords] = useState<StudentRecordRow[]>(history?.records || []);
+  const [totalDays, setTotalDays] = useState<number>(history?.totalDays ?? 0);
+  const [totalStudents, setTotalStudents] = useState<number>(history?.totalStudents ?? 0);
   useEffect(() => {
-    if (isLoadingMoreStudents && history) setIsLoadingMoreStudents(false);
-  }, [history, isLoadingMoreStudents]);
+    loadMoreRequest.current += 1;
+    loadMoreBusy.current = false;
+    setIsLoadingMoreStudents(false);
+    setLoadMoreError(null);
+  }, [historyCacheKey, historyCacheRevision, currentStudentSearch]);
+  useEffect(() => () => { loadMoreRequest.current += 1; }, []);
   useEffect(() => {
     if (!liveHistory || !historyCacheKey) return;
     historyCacheRef.current.set(historyCacheKey, { value: liveHistory, cachedAt: Date.now() });
@@ -242,8 +262,6 @@ function HistoryPageCore({
   const [leftWidth, setLeftWidth] = useState<number>(STUDENT_COL_BASE);
   const [containerWidth, setContainerWidth] = useState<number>(0);
   const [fillerWidth, setFillerWidth] = useState<number>(0);
-  const initializedRightmostRef = useRef(false);
-  const hasInteractedRef = useRef(false);
   const [tooltip, setTooltip] = useState<{ visible: boolean; text: string; anchorX: number; anchorY: number }>(
     { visible: false, text: '', anchorX: 0, anchorY: 0 }
   );
@@ -333,6 +351,7 @@ function HistoryPageCore({
     const fit = Math.max(1, Math.floor((availableForDays + epsilon) / perCol));
     const capped = Math.min(60, fit);
     setLimit((prev) => (prev !== capped ? capped : prev));
+    setLayoutReady(true);
     setLeftWidth(leftCol);
     setContainerWidth(Math.round(rectW));
     setDebug({ container: Math.round(rectW), leftCol: Math.round(leftCol), perCol, computed: capped, offset });
@@ -343,7 +362,7 @@ function HistoryPageCore({
     if (!containerWidth) return;
     const baseLeft = isCompact ? 120 : 220;
     const perCol = (isCompact ? 48 : 96) + DAY_COL_PADDING;
-    const numCols = (history?.days?.length || 0);
+    const numCols = days.length;
     const slack = Math.max(0, containerWidth - baseLeft - perCol * numCols);
     const maxExtraForLeft = isCompact ? 56 : 120; // allow student column to grow first
     const useForLeft = Math.min(slack, maxExtraForLeft);
@@ -351,7 +370,7 @@ function HistoryPageCore({
     const remaining = Math.max(0, slack - useForLeft);
     setLeftWidth(Math.round(newLeft));
     setFillerWidth(Math.round(remaining));
-  }, [containerWidth, isCompact, DAY_COL_PADDING, history?.days?.length]);
+  }, [containerWidth, isCompact, DAY_COL_PADDING, days.length]);
 
   useEffect(() => {
     // Compute on mount and on dependencies that affect widths
@@ -372,40 +391,24 @@ function HistoryPageCore({
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [recomputeVisible]);
+  }, [initialized, recomputeVisible]);
 
   // Clamp offset when limit shrinks so we don't overflow (skip while fetching)
   useEffect(() => {
-    if (!history) return;
+    if (!history || requestedOffset === null) return;
     const maxOffset = Math.max(0, history.totalDays - Math.max(1, limit));
     if (offset > maxOffset) setOffset(maxOffset);
-  }, [limit, offset, history]);
-
-  // On first data load and when layout recalculates limit, jump to final page
-  useEffect(() => {
-    if (!history) return;
-    // if the user has paged manually, do not auto-jump anymore
-    if (hasInteractedRef.current) return;
-    const total = history.totalDays || 0;
-    if (total <= 0) return;
-    const windowSize = Math.max(1, limit);
-    const maxOffset = Math.max(0, total - windowSize);
-    // Only set if different to avoid unnecessary state churn
-    if (offset !== maxOffset) setOffset(maxOffset);
-    initializedRightmostRef.current = true;
-  }, [history?.totalDays, limit, offset]);
+  }, [limit, offset, history, requestedOffset]);
 
   // Preserve roster and grid during refresh; only update when new data arrives
-  const [students, setStudents] = useState<Student[]>(history?.students || []);
-  const [days, setDays] = useState(history?.days || []);
-  const [studentRecords, setStudentRecords] = useState(history?.records || []);
-  const totalDays = useMemo(() => history?.totalDays || 0, [history?.totalDays]);
-  const totalStudents = useMemo(() => history?.totalStudents ?? students.length, [history?.totalStudents, students.length]);
   useEffect(() => {
     if (history) {
       setStudents(history.students || []);
       setDays(history.days || []);
       setStudentRecords(history.records || []);
+      setTotalDays(history.totalDays ?? 0);
+      setLoadedOffset(history.offset ?? 0);
+      setTotalStudents(history.totalStudents ?? history.students?.length ?? 0);
       setLoadedStudentSearch(history.studentSearch || '');
       if (!history.studentSearch) {
         setHasCompleteUnfilteredRoster((history.students?.length || 0) >= (history.totalStudents || 0));
@@ -456,7 +459,6 @@ function HistoryPageCore({
   );
   const attendanceSummaryQueries = useMemo<RequestForQueries>(() => {
     if (
-      isLegacyHistoryApi ||
       !showAbsenceTotals ||
       !authReady ||
       !params.id ||
@@ -477,22 +479,16 @@ function HistoryPageCore({
       };
     }
     return queries;
-  }, [absenceSummaryDayStart, authReady, demoUserEmail, displayedStudentIds, isDemoMode, isLegacyHistoryApi, params.id, sectionAccess?.status, sectionId, showAbsenceTotals]);
+  }, [absenceSummaryDayStart, authReady, demoUserEmail, displayedStudentIds, isDemoMode, params.id, sectionAccess?.status, sectionId, showAbsenceTotals]);
   const attendanceSummaryResults = useQueries(attendanceSummaryQueries) as {
     [key: string]: AttendanceSummaryResult | undefined | Error;
   };
   const attendanceSummariesLoading = Object.values(attendanceSummaryResults).some(
     (result) => result === undefined
   );
+  const absenceQueryError = Object.values(attendanceSummaryResults).find((result): result is Error => result instanceof Error);
   const absenceTotalsByStudent = useMemo(() => {
     const byId = new Map<string, number>();
-    if (isLegacyHistoryApi) {
-      for (const student of students) {
-        if (student.totalAbsences !== undefined) {
-          byId.set(String(student.id), student.totalAbsences);
-        }
-      }
-    }
     for (const result of Object.values(attendanceSummaryResults)) {
       if (!result || result instanceof Error) continue;
       for (const summary of result.summaries) {
@@ -500,7 +496,7 @@ function HistoryPageCore({
       }
     }
     return byId;
-  }, [attendanceSummaryResults, isLegacyHistoryApi, students]);
+  }, [attendanceSummaryResults]);
   const missingAbsenceTotalStudentIds = useMemo(
     () => displayedStudentIds.filter((studentId) => !absenceTotalsByStudent.has(String(studentId))),
     [absenceTotalsByStudent, displayedStudentIds]
@@ -525,6 +521,7 @@ function HistoryPageCore({
         });
       }
     } catch (warmError) {
+      setAbsenceTotalsError(warmError instanceof Error ? warmError.message : 'Unable to load absence totals.');
       console.error('Unable to load absence totals:', warmError);
     } finally {
       for (const studentId of studentIdsToWarm) {
@@ -536,14 +533,14 @@ function HistoryPageCore({
 
   useEffect(() => {
     if (
-      isLegacyHistoryApi ||
       !showAbsenceTotals ||
       attendanceSummariesLoading ||
+      absenceTotalsError || absenceQueryError ||
       missingAbsenceTotalStudentIds.length === 0 ||
       isStudentSearchPending
     ) return;
     void warmVisibleAbsenceTotals(missingAbsenceTotalStudentIds);
-  }, [attendanceSummariesLoading, isLegacyHistoryApi, isStudentSearchPending, missingAbsenceTotalStudentIds, showAbsenceTotals, warmVisibleAbsenceTotals]);
+  }, [absenceTotalsError, absenceQueryError, attendanceSummariesLoading, isStudentSearchPending, missingAbsenceTotalStudentIds, showAbsenceTotals, warmVisibleAbsenceTotals]);
 
   function updateStudentSearch(value: string) {
     setStudentSearchInput(value);
@@ -553,10 +550,48 @@ function HistoryPageCore({
     }
   }
 
-  function showMoreStudents() {
-    if (isLoadingMoreStudents) return;
+  async function showMoreStudents() {
+    if (loadMoreBusy.current || !history || !historyQueryArgs || isStudentSearchPending) return;
+    loadMoreBusy.current = true;
+    const request = ++loadMoreRequest.current;
     setIsLoadingMoreStudents(true);
-    setVisibleStudentLimit((value) => value + STUDENT_PAGE_SIZE);
+    setLoadMoreError(null);
+    const nextLimit = visibleStudentLimit + STUDENT_PAGE_SIZE;
+    const nextIds = debouncedStudentSearch && rosterIndex
+      ? debouncedRosterSearchMatches.slice(0, nextLimit).map(student => student.id as Id<'users'>)
+      : undefined;
+    const loadedIds = new Set(students.map(student => student.id));
+    try {
+      const page = await convex.query(api.functions.history.getSectionHistory, {
+        ...historyQueryArgs,
+        // Keep the appended rows on the dates already displayed, even if a new
+        // class day is created while this request is in flight.
+        latest: false,
+        offset: history.offset,
+        studentOffset: students.length,
+        studentLimit: STUDENT_PAGE_SIZE,
+        studentIds: nextIds?.filter(id => !loadedIds.has(id)),
+      }) as HistoryResult;
+      if (request !== loadMoreRequest.current) return;
+      const merged = {
+        ...history,
+        students: [...students, ...page.students.filter(student => !loadedIds.has(student.id))],
+        records: [...studentRecords, ...page.records.filter(row => !loadedIds.has(row.studentId))],
+        totalStudents: nextIds ? debouncedRosterSearchMatches.length : page.totalStudents,
+        studentLimit: nextLimit,
+      };
+      const nextKey = JSON.stringify({ ...historyQueryArgs, studentLimit: nextLimit, studentIds: nextIds });
+      historyCacheRef.current.set(nextKey, { value: merged, cachedAt: Date.now() });
+      setHistoryCacheRevision(revision => revision + 1);
+      setVisibleStudentLimit(nextLimit);
+    } catch (error) {
+      if (request === loadMoreRequest.current) setLoadMoreError(error instanceof Error ? error.message : 'Unable to load more students. Try again.');
+    } finally {
+      if (request === loadMoreRequest.current) {
+        loadMoreBusy.current = false;
+        setIsLoadingMoreStudents(false);
+      }
+    }
   }
 
 
@@ -774,28 +809,13 @@ function HistoryPageCore({
 
   if (!initialized) {
     return (
+      <div className="space-y-6">
+      {!embedded ? <SectionHeader loaded={sectionLoaded} title={sectionTitle} gradient={sectionGradient} /> : null}
       <div className="-mx-4 sm:mx-0 px-[5px] sm:px-0">
       <Card className="py-4 px-2 sm:px-4">
-        <div className="flex items-center justify-between mb-3">
-          <div className={`text-sm text-slate-600 dark:text-slate-400 ${isCompact ? 'pl-2' : 'pl-4'}`}>Loading…</div>
-          <div className="flex items-center gap-2">
-            <Skeleton className="h-9 w-24 rounded-xl" />
-            <Skeleton className="h-9 w-20 rounded-xl" />
-          </div>
-        </div>
-        <div className="space-y-2">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <Skeleton className="h-6 w-56 rounded" />
-              <div className="flex gap-2">
-                {Array.from({ length: 6 }).map((_, j) => (
-                  <Skeleton key={j} className="h-6 w-12 rounded" />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
+        <div ref={containerRef}><AttendanceHistorySkeleton controls /></div>
       </Card>
+      </div>
       </div>
     );
   }
@@ -805,6 +825,8 @@ function HistoryPageCore({
     <div className="space-y-6">
       {!embedded ? <SectionHeader loaded={sectionLoaded} title={sectionTitle} gradient={sectionGradient} /> : null}
       {section?.archivedAt !== undefined && <p className="mb-4 text-sm text-amber-900 dark:text-amber-300">Archived course. This report is read-only; restore the course to make changes.</p>}
+      {showAbsenceTotals && (absenceTotalsError || absenceQueryError) && <p role="alert" className="mb-4 text-sm text-red-700 dark:text-red-300">Unable to load absence totals: {absenceTotalsError || absenceQueryError?.message}</p>}
+      {loadMoreError && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{loadMoreError}</p>}
       <div className="-mx-4 sm:mx-0 px-[5px] sm:px-0">
         <Card className="pt-4 pb-4 px-2 sm:px-4">
       {process.env.NEXT_PUBLIC_DEBUG_HISTORY === 'true' && debug && (
@@ -830,11 +852,11 @@ function HistoryPageCore({
           </Button>
           <div className="flex items-center gap-2 sm:gap-4">
             {/* Older page */}
-            <Button variant="ghost" onClick={() => { hasInteractedRef.current = true; const step = Math.max(1, limit); const next = Math.max(0, offset - step); setOffset(next); }} disabled={offset === 0}>
+            <Button variant="ghost" onClick={() => { const step = Math.max(1, limit); const next = Math.max(0, offset - step); setOffset(next); }} disabled={offset === 0}>
               ← <span className="hidden sm:inline">Previous</span>
             </Button>
             {/* Newer page */}
-            <Button variant="ghost" onClick={() => { hasInteractedRef.current = true; const step = Math.max(1, limit); const maxOffset = Math.max(0, totalDays - step); const next = Math.min(maxOffset, offset + step); setOffset(next); }} disabled={offset + Math.min(limit, days.length) >= totalDays}>
+            <Button variant="ghost" onClick={() => { const step = Math.max(1, limit); const maxOffset = Math.max(0, totalDays - step); const next = Math.min(maxOffset, offset + step); setOffset(next); }} disabled={offset + Math.min(limit, days.length) >= totalDays}>
               <span className="hidden sm:inline">Next</span> →
             </Button>
           </div>
@@ -864,6 +886,7 @@ function HistoryPageCore({
                   type="button"
                   onClick={() => {
                     if (showAbsenceTotals) {
+                      setAbsenceTotalsError(null);
                       setShowAbsenceTotals(false);
                     } else {
                       setAbsenceSummaryDayStart(getEasternStartOfDay());
@@ -903,7 +926,7 @@ function HistoryPageCore({
             <colgroup>
               <col style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }} />
               <col style={{ width: fillerWidth, minWidth: fillerWidth, maxWidth: fillerWidth }} />
-              {days.map((day: any) => (
+              {days.map((day) => (
                 <col key={`col-${day.id}`} style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }} />
               ))}
             </colgroup>
@@ -911,7 +934,7 @@ function HistoryPageCore({
               <tr>
                 <th ref={firstThRef} className={`sticky left-0 z-0 bg-white dark:bg-neutral-900 ${isCompact ? 'pl-2' : 'pl-4'} pr-1 py-2 text-left`} style={{ width: leftWidth, minWidth: leftWidth, maxWidth: leftWidth }}>Student</th>
                 <th className="p-0 bg-white dark:bg-neutral-900" style={{ width: fillerWidth, minWidth: fillerWidth, maxWidth: fillerWidth }} aria-hidden />
-                {days.map((day: any) => (
+                {days.map((day) => (
                   <th
                     key={day.id}
                     className="pl-1 pr-2 py-2 text-sm font-medium text-slate-600 dark:text-slate-300 text-center whitespace-nowrap sr-day-col"
@@ -950,7 +973,7 @@ function HistoryPageCore({
                       style={{ width: fillerWidth, minWidth: fillerWidth, maxWidth: fillerWidth }}
                       aria-hidden
                     />
-                    {days.map((day: any, j: number) => {
+                    {days.map((day, j: number) => {
                       const record = studentRecordRow?.records[j];
                       return (
                         <td

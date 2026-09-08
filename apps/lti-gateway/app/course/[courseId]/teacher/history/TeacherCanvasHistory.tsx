@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, Skeleton } from '@flamelink/ui';
+import { Button, Card, Skeleton, AttendanceHistorySkeleton } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
 import { useMutation, useQueries, useQuery, type RequestForQueries } from 'convex/react';
@@ -613,14 +613,7 @@ export function TeacherCanvasHistory({
           </div>
 
           {loading && !visibleAttendance ? (
-            <div className="space-y-2 px-2 sm:px-4">
-              {Array.from({ length: 6 }).map((_, index) => (
-                <div key={index} className="flex items-center gap-3">
-                  <Skeleton className="h-8 w-56 rounded" />
-                  <Skeleton className="h-8 flex-1 rounded" />
-                </div>
-              ))}
-            </div>
+            <AttendanceHistorySkeleton />
           ) : totalDays === 0 || displayedStudents.length === 0 ? (
             <div className="py-12 grid place-items-center">
               <div className="text-center max-w-md">

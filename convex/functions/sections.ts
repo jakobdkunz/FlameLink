@@ -207,14 +207,14 @@ export const update = mutation({
     }
     // If explicitly clearing permitted absences, unset the optional field
     if (args.clearPermittedAbsences) {
-      const patchAny: any = {
+      const patch = {
         ...safe,
         permittedAbsences: undefined,
         permittedAbsencesMode: undefined,
         policyTimesPerWeek: undefined,
         policyDuration: undefined,
       };
-      return await ctx.db.patch(id, patchAny);
+      return await ctx.db.patch(id, patch);
     }
     return await ctx.db.patch(id, safe);
   },

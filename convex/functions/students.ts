@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { query } from "../_generated/server";
-import type { Id } from "../_generated/dataModel";
+import type { Doc } from "../_generated/dataModel";
 import { requireStudent } from "./_auth";
 
 export const getActiveInteractive = query({
@@ -27,52 +27,58 @@ export const getActiveInteractive = query({
 
     // fetch all active sessions across types using typed per-table loops
     const wordClouds = await (async () => {
-      const all: Array<{ _id: Id<"wordCloudSessions">; sectionId: Id<"sections">; createdAt: number; instructorLastSeenAt?: number } & Record<string, unknown>> = [];
+      const all: Doc<"wordCloudSessions">[] = [];
       for (const sid of sectionIds) {
         const row = await ctx.db
           .query("wordCloudSessions")
           .withIndex("by_section_active", (q) => q.eq("sectionId", sid).eq("closedAt", undefined))
           .first();
-        if (row) all.push(row as any);
+        if (row) all.push(row);
       }
       return all;
     })();
 
     const polls = await (async () => {
-      const all: Array<{ _id: Id<"pollSessions">; sectionId: Id<"sections">; createdAt: number; instructorLastSeenAt?: number } & Record<string, unknown>> = [];
+      const all: Doc<"pollSessions">[] = [];
       for (const sid of sectionIds) {
         const row = await ctx.db
           .query("pollSessions")
           .withIndex("by_section_active", (q) => q.eq("sectionId", sid).eq("closedAt", undefined))
           .first();
-        if (row) all.push(row as any);
+        if (row) all.push(row);
       }
       return all;
     })();
 
     const biblePassages = await (async () => {
-      const all: Array<{ _id: Id<"biblePassageSessions">; sectionId: Id<"sections">; reference: string; translationId: string; translationName: string; text: string; createdAt: number; instructorLastSeenAt?: number } & Record<string, unknown>> = [];
+      const all: Doc<"biblePassageSessions">[] = [];
       for (const sid of sectionIds) {
         const row = await ctx.db
           .query("biblePassageSessions")
           .withIndex("by_section_active", (q) => q.eq("sectionId", sid).eq("closedAt", undefined))
           .first();
-        if (row) all.push(row as any);
+        if (row) all.push(row);
       }
       return all;
     })();
 
-    type SessionTable = "wordCloudSessions" | "pollSessions" | "biblePassageSessions";
-    type AnySession = { _id: Id<SessionTable>; sectionId: Id<"sections">; createdAt: number; instructorLastSeenAt?: number } & Record<string, unknown>;
-    const toLastSeen = (s: AnySession) => (s.instructorLastSeenAt ?? s.createdAt);
-    const notStale = (s: AnySession) => (now - toLastSeen(s)) <= STALE_MS;
+    type InteractiveSession =
+      | Doc<"wordCloudSessions">
+      | Doc<"pollSessions">
+      | Doc<"biblePassageSessions">;
+    type Candidate =
+      | { kind: 'wordcloud'; session: Doc<"wordCloudSessions"> }
+      | { kind: 'poll'; session: Doc<"pollSessions"> }
+      | { kind: 'bible'; session: Doc<"biblePassageSessions"> };
+    const toLastSeen = (session: InteractiveSession) => session.instructorLastSeenAt ?? session.createdAt;
+    const notStale = (session: InteractiveSession) => (now - toLastSeen(session)) <= STALE_MS;
 
-    const candidates: Array<{ kind: 'wordcloud'|'poll'|'bible'; session: AnySession }> = [];
-    for (const wc of wordClouds) if (notStale(wc)) candidates.push({ kind: 'wordcloud', session: wc as AnySession });
-    for (const p of polls) if (notStale(p)) candidates.push({ kind: 'poll', session: p as AnySession });
+    const candidates: Candidate[] = [];
+    for (const wc of wordClouds) if (notStale(wc)) candidates.push({ kind: 'wordcloud', session: wc });
+    for (const p of polls) if (notStale(p)) candidates.push({ kind: 'poll', session: p });
     for (const bp of biblePassages) {
       if (!notStale(bp)) continue;
-      candidates.push({ kind: 'bible', session: bp as AnySession });
+      candidates.push({ kind: 'bible', session: bp });
     }
 
     if (candidates.length === 0) return null;
@@ -93,7 +99,7 @@ export const getActiveInteractive = query({
       // Determine if the student already submitted for this session (any answer)
       const existingWc = await ctx.db
         .query("wordCloudAnswers")
-        .withIndex("by_session_student", (q) => q.eq("sessionId", top.session._id as Id<'wordCloudSessions'>).eq("studentId", args.studentId))
+        .withIndex("by_session_student", (q) => q.eq("sessionId", top.session._id).eq("studentId", args.studentId))
         .first();
       return {
         kind: 'wordcloud' as const,
@@ -106,7 +112,7 @@ export const getActiveInteractive = query({
       } as const;
     }
     if (top.kind === 'poll') {
-      const pollSession = top.session as unknown as { prompt?: unknown; optionsJson?: unknown; showResults: boolean; sectionId: Id<'sections'>; _id: Id<'pollSessions'> };
+      const pollSession = top.session;
       let options: string[] = [];
       try {
         options = JSON.parse(String(pollSession.optionsJson ?? '[]')) as string[];
@@ -116,7 +122,7 @@ export const getActiveInteractive = query({
       // Determine if the student already submitted for this poll session
       const existingPoll = await ctx.db
         .query("pollAnswers")
-        .withIndex("by_session_student", (q) => q.eq("sessionId", pollSession._id as Id<'pollSessions'>).eq("studentId", args.studentId))
+        .withIndex("by_session_student", (q) => q.eq("sessionId", pollSession._id).eq("studentId", args.studentId))
         .first();
       return {
         kind: 'poll' as const,
@@ -136,7 +142,7 @@ export const getActiveInteractive = query({
       translationId: top.session.translationId,
       translationName: top.session.translationName,
       text: top.session.text,
-      versesJson: (top.session as any).versesJson ?? null,
+      versesJson: top.session.versesJson ?? null,
       sectionId: top.session.sectionId,
     };
     } catch (err) {

@@ -2,7 +2,7 @@ import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import schema from '../convex/schema';
 import { api, internal } from '../convex/_generated/api';
-import type { TableNames } from '../convex/_generated/dataModel';
+import type { Id, TableNames } from '../convex/_generated/dataModel';
 
 const modules = import.meta.glob('../convex/**/!(*.*.*)*.*s');
 beforeEach(() => vi.stubEnv('DEMO_MODE', 'true'));
@@ -42,7 +42,10 @@ it('the reset used by both header buttons reseeds valid data repeatedly and remo
         count += rows.length;
         for (const row of rows) {
           for (const field of ['sectionId', 'classDayId', 'teacherId', 'studentId', 'instructorId', 'userId'] as const) {
-            if (field in row) expect(await ctx.db.get((row as any)[field])).not.toBeNull();
+            if (field in row) {
+              const foreignId = (row as unknown as Record<string, unknown>)[field] as Id<TableNames>;
+              expect(await ctx.db.get(foreignId)).not.toBeNull();
+            }
           }
         }
       }

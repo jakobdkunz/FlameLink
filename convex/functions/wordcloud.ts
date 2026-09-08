@@ -16,7 +16,7 @@ export const startWordCloud = mutation({
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
 
-    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `wc:start:${args.sectionId}` as any, 5 * 60 * 1000, 60);
+    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `wc:start:${args.sectionId}`, 5 * 60 * 1000, 60);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
 
     // If an active word cloud exists for this section, close it to prevent duplicates
@@ -85,7 +85,7 @@ export const submitAnswer = mutation({
     if (countForStudent.length >= 25) throw new Error("Submission limit reached");
 
     // Generous loop-protection rate limit: 240 submissions / 10 minutes per student per session
-    const rl = await checkAndIncrementRateLimit(ctx, caller._id, `wc:answer:${args.sessionId}` as any, 10 * 60 * 1000, 240);
+    const rl = await checkAndIncrementRateLimit(ctx, caller._id, `wc:answer:${args.sessionId}`, 10 * 60 * 1000, 240);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
 
     // Check if student already submitted this exact text
@@ -183,7 +183,7 @@ export const closeWordCloud = mutation({
     if (!session) throw new Error("WordCloud session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
 
-    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `wc:close:${args.sessionId}` as any, 5 * 60 * 1000, 60);
+    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `wc:close:${args.sessionId}`, 5 * 60 * 1000, 60);
     if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
 
     await ctx.db.patch(args.sessionId, {
@@ -208,15 +208,23 @@ export const heartbeat = mutation({
 });
 
 export const getActiveSession = query({
-  args: { sessionId: v.id("wordCloudSessions") },
+  args: { sessionId: v.id("wordCloudSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
-    return await ctx.db.get(args.sessionId);
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) return null;
+    await requireTeacherOwnsSection(ctx, session.sectionId, teacher._id);
+    return session;
   },
 });
 
 export const getAnswers = query({
-  args: { sessionId: v.id("wordCloudSessions") },
+  args: { sessionId: v.id("wordCloudSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    const session = await ctx.db.get(args.sessionId);
+    if (!session) return [];
+    await requireTeacherOwnsSection(ctx, session.sectionId, teacher._id);
     return await ctx.db
       .query("wordCloudAnswers")
       .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))

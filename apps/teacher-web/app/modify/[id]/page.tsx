@@ -97,10 +97,12 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
   }, [enrollments, allStudents]);
 
   // Convex mutations
-  const createUser = useMutation(api.functions.users.create);
+  const addStudent = useMutation(api.functions.enrollments.addStudent);
   const createEnrollment = useMutation(api.functions.enrollments.create);
   const removeEnrollment = useMutation(api.functions.enrollments.remove);
-  const updateUser = useMutation(api.functions.users.update);
+  const updateStudent = useMutation(api.functions.enrollments.updateStudent);
+  const addingRef = useRef(false);
+  const [adding, setAdding] = useState(false);
 
   const [editId, setEditId] = useState<string | null>(null);
   const [editEmail, setEditEmail] = useState('');
@@ -197,35 +199,22 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
 
 
   async function handleAdd() {
+    if (addingRef.current) return;
     if (!newEmail.trim() || !isValidEmail(newEmail.trim())) {
       showDialogError('Please enter a valid email address.');
       return;
     }
+    if (needNames && (!newFirstName.trim() || !newLastName.trim())) return;
+    addingRef.current = true;
+    setAdding(true);
     try {
-      if (!needNames) {
-        // Check if student exists by email
-        const existingStudent = allStudents?.find((s: { _id: Id<'users'>; email: string; firstName: string; lastName: string }) => s.email.toLowerCase() === newEmail.trim().toLowerCase());
-        if (existingStudent) {
-          // Student exists, just enroll them
-          await createEnrollment({ sectionId: params.id as Id<'sections'>, studentId: existingStudent._id, ...demoArgs });
-          setNewEmail('');
-          setNewFirstName('');
-          setNewLastName('');
-          setNeedNames(false);
-        } else {
-          setNeedNames(true);
-        }
-      } else {
-        if (!newFirstName.trim() || !newLastName.trim()) return;
-        // Create new student and enroll them
-        const studentId = await createUser({
-          email: newEmail.trim(),
-          firstName: newFirstName.trim(),
-          lastName: newLastName.trim(),
-          role: "STUDENT",
-          ...demoArgs,
-        });
-        await createEnrollment({ sectionId: params.id as Id<'sections'>, studentId, ...demoArgs });
+      const result = await addStudent({
+        sectionId: params.id as Id<'sections'>, email: newEmail,
+        firstName: needNames ? newFirstName : undefined,
+        lastName: needNames ? newLastName : undefined, ...demoArgs,
+      });
+      if (result.needsNames) setNeedNames(true);
+      else {
         setNewEmail('');
         setNewFirstName('');
         setNewLastName('');
@@ -234,6 +223,9 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to add student';
       showDialogError(errorMessage);
+    } finally {
+      addingRef.current = false;
+      setAdding(false);
     }
   }
 
@@ -257,7 +249,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
       return;
     }
     try {
-      await updateUser({ id: studentId as unknown as Id<'users'>, firstName: editFirstName.trim(), lastName: editLastName.trim(), ...demoArgs });
+      await updateStudent({ sectionId: params.id as Id<'sections'>, studentId: studentId as Id<'users'>, email: editEmail, firstName: editFirstName, lastName: editLastName, ...demoArgs });
       cancelEdit();
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to update student';
@@ -415,16 +407,11 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
         if (!last) { missingLastCount += 1; continue; }
       }
       try {
-        const userId = await createUser({ 
+        await addStudent({
+          sectionId: params.id as Id<'sections'>,
           email: emailVal, 
           firstName: first || 'Student', 
           lastName: last || '',
-          role: 'STUDENT',
-          ...demoArgs,
-        });
-        await createEnrollment({ 
-          sectionId: params.id as Id<'sections'>, 
-          studentId: userId,
           ...demoArgs,
         });
         added += 1;
@@ -574,7 +561,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
               <TextInput placeholder="Last name" value={newLastName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewLastName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
             </div>
           )}
-          <Button className="w-full sm:w-auto" onClick={handleAdd}>Add Student</Button>
+          <Button className="w-full sm:w-auto" disabled={adding} onClick={handleAdd}>{adding ? 'Adding...' : 'Add Student'}</Button>
         </div>
       </Card>
       {/* Mapping Modal */}
@@ -665,8 +652,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
                       await removeEnrollment({ sectionId: params.id as Id<'sections'>, studentId: s.id, ...demoArgs });
                     }),
                     runWithConcurrency(toAdd, 8, async (s) => {
-                      const userId = await createUser({ email: s.email, firstName: s.firstName, lastName: s.lastName, role: "STUDENT", ...demoArgs });
-                      await createEnrollment({ sectionId: params.id as Id<'sections'>, studentId: userId, ...demoArgs });
+                      await createEnrollment({ sectionId: params.id as Id<'sections'>, studentId: s.id, ...demoArgs });
                     })
                   ]);
                   setToastVisible(false);

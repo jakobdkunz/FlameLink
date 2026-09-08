@@ -10,6 +10,7 @@ export { MarketingLanding } from './composites/MarketingLanding';
 export type { MarketingLandingProps } from './composites/MarketingLanding';
 export { AttendanceBackdropAccents } from './composites/AttendanceBackdropAccents';
 export { AttendanceCodeSkeleton } from './composites/AttendanceCodeSkeleton';
+export { AttendanceHistorySkeleton } from './composites/AttendanceHistorySkeleton';
 export { AttendanceOptionsMenu } from './composites/AttendanceOptionsMenu';
 export { AnimatedWorkspacePanel } from './composites/AnimatedWorkspacePanel';
 export { FullscreenButton } from './composites/FullscreenButton';

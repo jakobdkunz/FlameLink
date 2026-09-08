@@ -56,7 +56,7 @@ export default function WordCloudStartModal({ open, onClose, sectionId, demoUser
               try {
                 setWorking(true);
                 setError(null);
-                const sessionId = await (startWordCloud as unknown as (args: any) => Promise<unknown>)({ sectionId: sectionId as Id<'sections'>, prompt, showPromptToStudents: showPrompt, allowMultipleAnswers: allowMultiple, ...demoArgs });
+                const sessionId = await startWordCloud({ sectionId, prompt, showPromptToStudents: showPrompt, allowMultipleAnswers: allowMultiple, ...demoArgs });
                 onClose();
                 const idStr = hasId(sessionId) ? sessionId._id : String(sessionId);
                 setTimeout(() => router.push(`/wordcloud/live/${idStr}`), 120);

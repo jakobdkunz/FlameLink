@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { getStudentHistory } from '../convex/functions/history';
 import { backfillAttendanceSectionIds } from '../convex/functions/migrations';
 import schema from '../convex/schema';
+import { functionHandler } from './function-handler';
 
 vi.mock('../convex/functions/_auth', () => ({
   requireStudent: async () => ({ _id: 'student', role: 'STUDENT' }),
@@ -11,8 +12,17 @@ vi.mock('../convex/functions/_auth', () => ({
 
 afterEach(() => vi.restoreAllMocks());
 
+type FixtureRow = { _id: string; [field: string]: unknown };
+type StudentHistoryResult = {
+  records: Array<{ byDate: Record<string, { status: string }> }>;
+  totals: Array<{ total: number }>;
+};
+type MigrationResult = { attendanceRecordsUpdated: number };
+const runStudentHistory = functionHandler<unknown, { studentId: string; offset: number; limit: number }, StudentHistoryResult>(getStudentHistory);
+const runBackfill = functionHandler<unknown, object, MigrationResult>(backfillAttendanceSectionIds);
+
 function fixture(legacy = false) {
-  const tables: Record<string, any[]> = {
+  const tables: Record<string, FixtureRow[]> = {
     sections: [{ _id: 'course', title: 'MATH350 - Discrete Math' }],
     enrollments: [{ _id: 'enrollment', sectionId: 'course', studentId: 'student', createdAt: 0 }],
     users: [{ _id: 'teacher', firstName: 'Test', lastName: 'Instructor' }],
@@ -32,7 +42,7 @@ function fixture(legacy = false) {
       query: (table: string) => {
         let rows = tables[table] ?? [];
         const query = {
-          withIndex: (_name: string, filter: (q: any) => unknown) => {
+          withIndex: (_name: string, filter: (q: { eq: (field: string, value: unknown) => unknown }) => unknown) => {
             const range = { eq: (field: string, value: unknown) => { rows = rows.filter(row => row[field] === value); return range; } };
             filter(range);
             return query;
@@ -51,7 +61,7 @@ function fixture(legacy = false) {
 }
 
 async function history(ctx: unknown) {
-  return (getStudentHistory as any)._handler(ctx, { studentId: 'student', offset: 0, limit: 100 });
+  return runStudentHistory(ctx, { studentId: 'student', offset: 0, limit: 100 });
 }
 
 it('requires course IDs for both kinds of attendance facts', () => {
@@ -74,14 +84,14 @@ it('repairs the legacy 8-versus-2 discrepancy and invalidates cached totals', as
   const { ctx, tables } = fixture(true);
   const before = await history(ctx);
   expect(before.totals[0].total).toBe(8);
-  const result = await (backfillAttendanceSectionIds as any)._handler(ctx, {});
+  const result = await runBackfill(ctx, {});
   expect(result.attendanceRecordsUpdated).toBe(6);
   expect(tables.sections[0].attendanceSummaryRevision).toBe(1);
   const after = await history(ctx);
-  const absences = Object.values(after.records[0].byDate).filter((r: any) => r.status === 'ABSENT').length;
+  const absences = Object.values(after.records[0].byDate).filter((record) => record.status === 'ABSENT').length;
   expect(absences).toBe(2);
   expect(after.totals[0].total).toBe(absences);
-  const again = await (backfillAttendanceSectionIds as any)._handler(ctx, {});
+  const again = await runBackfill(ctx, {});
   expect(again.attendanceRecordsUpdated).toBe(0);
   expect(tables.sections[0].attendanceSummaryRevision).toBe(1);
 });
@@ -96,7 +106,7 @@ it('keeps totals consistent with manual overrides, including a manually absent c
     { _id: 'absent', sectionId: 'course', studentId: 'student', classDayId: 'today', status: 'ABSENT', teacherId: 'teacher', createdAt: now },
   );
   const result = await history(ctx);
-  const absences = Object.values(result.records[0].byDate).filter((r: any) => r.status === 'ABSENT').length;
+  const absences = Object.values(result.records[0].byDate).filter((record) => record.status === 'ABSENT').length;
   expect(absences).toBe(2);
   expect(result.totals[0].total).toBe(absences);
 });

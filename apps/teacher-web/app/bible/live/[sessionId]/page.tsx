@@ -61,6 +61,7 @@ function BibleLivePageCore({ params, authReady, demoUserEmail }: { params: { ses
         translationId: string;
         translationName: string;
         text: string;
+        versesJson?: string;
       }
     | null
     | undefined;
@@ -128,9 +129,9 @@ function BibleLivePageCore({ params, authReady, demoUserEmail }: { params: { ses
   const externalUrl = buildExternalUrl(session.reference, session.translationId);
 
   let verses: Array<{ verse?: number | string; text?: string }> | null = null;
-  if (typeof (session as any).versesJson === 'string') {
+  if (typeof session.versesJson === 'string') {
     try {
-      const parsed = JSON.parse((session as any).versesJson as string) as Array<{
+      const parsed = JSON.parse(session.versesJson) as Array<{
         verse?: number | string;
         text?: string;
       }>;
