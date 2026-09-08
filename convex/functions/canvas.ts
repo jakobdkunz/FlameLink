@@ -44,6 +44,17 @@ import {
   warmAttendanceSummaryRows,
 } from "./_attendanceSummaries";
 import { getHistoryRosterIndex, getHistoryRosterPage } from "./_historyRoster";
+import {
+  closeActivitySession,
+  heartbeatActivitySession,
+  startBiblePassageSession,
+  startPollSession,
+  startWordCloudSession,
+  submitPollAnswer,
+  submitWordCloudAnswer,
+  togglePollResultsForSession,
+  updateBiblePassageSession,
+} from "./_activities";
 
 function env(name: string) {
   const value = process.env[name];
@@ -983,12 +994,16 @@ async function getCanvasSectionHistoryForSection(
     maxStudentLimit?: number;
     studentIds?: Id<"users">[];
     includeAbsenceTotals?: boolean;
+    latest?: boolean;
   } = {}
 ) {
   const now = Date.now();
   const allClassDays = await getActiveClassDaysForSection(ctx, sectionId);
   const totalDays = allClassDays.length;
-  const pageForDisplay = allClassDays.slice(offset, offset + limit);
+  const effectiveOffset = options.latest
+    ? Math.max(0, totalDays - limit)
+    : Math.max(0, Math.min(offset, Math.max(0, totalDays - limit)));
+  const pageForDisplay = allClassDays.slice(effectiveOffset, effectiveOffset + limit);
   const rosterPage = await getHistoryRosterPage(ctx, {
     sectionId,
     studentOffset: options.studentOffset,
@@ -1090,7 +1105,7 @@ async function getCanvasSectionHistoryForSection(
     })),
     totalDays,
     totalStudents: rosterPage.totalStudents,
-    offset,
+    offset: effectiveOffset,
     limit,
     studentOffset: rosterPage.studentOffset,
     studentLimit: rosterPage.studentLimit,
@@ -1104,6 +1119,7 @@ export const getCanvasSectionHistory = query({
     canvasSessionToken: v.string(),
     offset: v.number(),
     limit: v.number(),
+    latest: v.optional(v.boolean()),
     studentOffset: v.optional(v.number()),
     studentLimit: v.optional(v.number()),
     studentSearch: v.optional(v.string()),
@@ -1116,12 +1132,13 @@ export const getCanvasSectionHistory = query({
       role: "teacher",
       scope: "attendance:read:section",
     });
-    const page = normalizeHistoryPage(args.offset, args.limit, 31);
+    const page = normalizeHistoryPage(args.offset, args.limit, 60);
     return await getCanvasSectionHistoryForSection(ctx, args.sectionId, page.offset, page.limit, {
       studentOffset: args.studentOffset,
       studentLimit: args.studentLimit,
       studentSearch: args.studentSearch,
       studentIds: args.studentIds,
+      latest: args.latest,
     });
   },
 });
@@ -1206,7 +1223,7 @@ export const getCanvasStudentHistory = query({
       scope: "attendance:read:self",
     });
     const section = await ctx.db.get(args.sectionId);
-    const page = normalizeHistoryPage(args.offset, args.limit, 31);
+    const page = normalizeHistoryPage(args.offset, args.limit, 60);
     const sectionHistory = await getCanvasSectionHistoryForSection(ctx, args.sectionId, page.offset, page.limit, {
       studentIds: [user._id as Id<"users">],
       studentLimit: 1,
@@ -1390,22 +1407,12 @@ export const startCanvasWordCloud = mutation({
       role: "teacher",
       scope: "activities:manage:section",
     });
-    const prompt = args.prompt.trim();
-    if (prompt.length === 0 || prompt.length > 500) throw new Error("Prompt must be 1-500 chars");
-    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-wc:start:${args.sectionId}`, 5 * 60 * 1000, 60);
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-    const existing = await ctx.db
-      .query("wordCloudSessions")
-      .withIndex("by_section_active", (q) => q.eq("sectionId", args.sectionId).eq("closedAt", undefined))
-      .first();
-    if (existing) await ctx.db.patch(existing._id, { closedAt: Date.now() });
-    return await ctx.db.insert("wordCloudSessions", {
+    return await startWordCloudSession(ctx, {
       sectionId: args.sectionId,
-      prompt,
-      showPromptToStudents: args.showPromptToStudents ?? true,
-      allowMultipleAnswers: args.allowMultipleAnswers ?? false,
-      createdAt: Date.now(),
-      instructorLastSeenAt: Date.now(),
+      teacherId: user._id,
+      prompt: args.prompt,
+      showPromptToStudents: args.showPromptToStudents,
+      allowMultipleAnswers: args.allowMultipleAnswers,
     });
   },
 });
@@ -1425,24 +1432,12 @@ export const startCanvasPoll = mutation({
       role: "teacher",
       scope: "activities:manage:section",
     });
-    const prompt = args.prompt.trim();
-    const options = args.options.map((option) => option.trim()).filter(Boolean);
-    if (prompt.length === 0 || prompt.length > 500) throw new Error("Prompt must be 1-500 chars");
-    if (options.length < 2 || options.length > 20) throw new Error("Provide 2-20 options");
-    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-poll:start:${args.sectionId}`, 5 * 60 * 1000, 60);
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-    const existing = await ctx.db
-      .query("pollSessions")
-      .withIndex("by_section_active", (q) => q.eq("sectionId", args.sectionId).eq("closedAt", undefined))
-      .first();
-    if (existing) await ctx.db.patch(existing._id, { closedAt: Date.now() });
-    return await ctx.db.insert("pollSessions", {
+    return await startPollSession(ctx, {
       sectionId: args.sectionId,
-      prompt,
-      optionsJson: JSON.stringify(options),
-      showResults: args.showResults ?? true,
-      createdAt: Date.now(),
-      instructorLastSeenAt: Date.now(),
+      teacherId: user._id,
+      prompt: args.prompt,
+      options: args.options,
+      showResults: args.showResults,
     });
   },
 });
@@ -1464,26 +1459,14 @@ export const startCanvasBiblePassage = mutation({
       role: "teacher",
       scope: "activities:manage:section",
     });
-    const reference = args.reference.trim();
-    if (reference.length === 0 || reference.length > 80) throw new Error("Reference must be 1-80 characters");
-    if (args.text.trim().length === 0) throw new Error("Passage text is required");
-    const rl = await checkAndIncrementRateLimit(ctx, user._id, `canvas-bible:start:${args.sectionId}`, 10 * 60 * 1000, 30);
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-    const existing = await ctx.db
-      .query("biblePassageSessions")
-      .withIndex("by_section_active", (q) => q.eq("sectionId", args.sectionId).eq("closedAt", undefined))
-      .first();
-    if (existing) await ctx.db.patch(existing._id, { closedAt: Date.now() });
-    return await ctx.db.insert("biblePassageSessions", {
+    return await startBiblePassageSession(ctx, {
       sectionId: args.sectionId,
-      reference,
+      teacherId: user._id,
+      reference: args.reference,
       translationId: args.translationId,
       translationName: args.translationName,
       text: args.text,
       versesJson: args.versesJson,
-      createdAt: Date.now(),
-      closedAt: undefined,
-      instructorLastSeenAt: Date.now(),
     });
   },
 });
@@ -1506,20 +1489,15 @@ export const updateCanvasBiblePassage = mutation({
       role: "teacher",
       scope: "activities:manage:section",
     });
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.sectionId !== args.sectionId) throw new Error("Bible passage session not found");
-    const reference = args.reference.trim();
-    if (reference.length === 0 || reference.length > 80) throw new Error("Reference must be 1-80 characters");
-    if (args.text.trim().length === 0) throw new Error("Passage text is required");
-    await ctx.db.patch(args.sessionId, {
-      reference,
+    return await updateBiblePassageSession(ctx, {
+      sectionId: args.sectionId,
+      sessionId: args.sessionId,
+      reference: args.reference,
       translationId: args.translationId,
       translationName: args.translationName,
       text: args.text,
       versesJson: args.versesJson,
-      instructorLastSeenAt: Date.now(),
     });
-    return args.sessionId;
   },
 });
 
@@ -1643,22 +1621,11 @@ export const submitCanvasWordCloudAnswer = mutation({
       role: "student",
       scope: "activities:submit:self",
     });
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.sectionId !== args.sectionId || session.closedAt !== undefined) throw new Error("Word cloud session not found");
-    const text = args.text.trim();
-    if (text.length === 0) throw new Error("Text required");
-    if (text.length > 25) throw new Error("Max 25 characters");
-    const existingAnswers = await ctx.db
-      .query("wordCloudAnswers")
-      .withIndex("by_session_student", (q) => q.eq("sessionId", args.sessionId).eq("studentId", user._id))
-      .collect();
-    if (!session.allowMultipleAnswers && existingAnswers.length > 0) throw new Error("Multiple answers not allowed");
-    if (existingAnswers.some((answer) => answer.text.toLowerCase() === text.toLowerCase())) throw new Error("You already submitted this word");
-    return await ctx.db.insert("wordCloudAnswers", {
+    return await submitWordCloudAnswer(ctx, {
       sessionId: args.sessionId,
       studentId: user._id,
-      text,
-      createdAt: Date.now(),
+      text: args.text,
+      expectedSectionId: args.sectionId,
     });
   },
 });
@@ -1677,20 +1644,11 @@ export const submitCanvasPollAnswer = mutation({
       role: "student",
       scope: "activities:submit:self",
     });
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.sectionId !== args.sectionId || session.closedAt !== undefined) throw new Error("Poll session not found");
-    const options = JSON.parse(String(session.optionsJson ?? "[]")) as string[];
-    if (!Number.isInteger(args.optionIdx) || args.optionIdx < 0 || args.optionIdx >= options.length) throw new Error("Invalid poll option");
-    const existing = await ctx.db
-      .query("pollAnswers")
-      .withIndex("by_session_student", (q) => q.eq("sessionId", args.sessionId).eq("studentId", user._id))
-      .first();
-    if (existing) throw new Error("You already voted");
-    return await ctx.db.insert("pollAnswers", {
+    return await submitPollAnswer(ctx, {
       sessionId: args.sessionId,
       studentId: user._id,
       optionIdx: args.optionIdx,
-      createdAt: Date.now(),
+      expectedSectionId: args.sectionId,
     });
   },
 });
@@ -1767,22 +1725,11 @@ export const heartbeatCanvasActivity = mutation({
       role: "teacher",
       scope: "activities:manage:section",
     });
-    const now = Date.now();
-    if (args.kind === "wordcloud") {
-      const session = await ctx.db.get(args.sessionId as Id<"wordCloudSessions">);
-      if (!session || session.sectionId !== args.sectionId) throw new Error("Word cloud session not found");
-      await ctx.db.patch(session._id, { instructorLastSeenAt: now });
-      return { ok: true };
-    }
-    if (args.kind === "bible") {
-      const session = await ctx.db.get(args.sessionId as Id<"biblePassageSessions">);
-      if (!session || session.sectionId !== args.sectionId) throw new Error("Bible passage session not found");
-      await ctx.db.patch(session._id, { instructorLastSeenAt: now });
-      return { ok: true };
-    }
-    const session = await ctx.db.get(args.sessionId as Id<"pollSessions">);
-    if (!session || session.sectionId !== args.sectionId) throw new Error("Poll session not found");
-    await ctx.db.patch(session._id, { instructorLastSeenAt: now });
+    await heartbeatActivitySession(ctx, {
+      kind: args.kind,
+      sessionId: args.sessionId,
+      expectedSectionId: args.sectionId,
+    });
     return { ok: true };
   },
 });
@@ -1795,28 +1742,18 @@ export const closeCanvasActivity = mutation({
     sessionId: v.string(),
   },
   handler: async (ctx, args) => {
-    await requireCanvasSessionForSection(ctx, {
+    const { user } = await requireCanvasSessionForSection(ctx, {
       sectionId: args.sectionId,
       canvasSessionToken: args.canvasSessionToken,
       role: "teacher",
       scope: "activities:manage:section",
     });
-    const now = Date.now();
-    if (args.kind === "wordcloud") {
-      const session = await ctx.db.get(args.sessionId as Id<"wordCloudSessions">);
-      if (!session || session.sectionId !== args.sectionId) throw new Error("Word cloud session not found");
-      await ctx.db.patch(session._id, { closedAt: now });
-      return { ok: true };
-    }
-    if (args.kind === "bible") {
-      const session = await ctx.db.get(args.sessionId as Id<"biblePassageSessions">);
-      if (!session || session.sectionId !== args.sectionId) throw new Error("Bible passage session not found");
-      await ctx.db.patch(session._id, { closedAt: now });
-      return { ok: true };
-    }
-    const session = await ctx.db.get(args.sessionId as Id<"pollSessions">);
-    if (!session || session.sectionId !== args.sectionId) throw new Error("Poll session not found");
-    await ctx.db.patch(session._id, { closedAt: now });
+    await closeActivitySession(ctx, {
+      kind: args.kind,
+      sessionId: args.sessionId,
+      teacherId: user._id,
+      expectedSectionId: args.sectionId,
+    });
     return { ok: true };
   },
 });
@@ -1828,16 +1765,18 @@ export const toggleCanvasPollResults = mutation({
     sessionId: v.id("pollSessions"),
   },
   handler: async (ctx, args) => {
-    await requireCanvasSessionForSection(ctx, {
+    const { user } = await requireCanvasSessionForSection(ctx, {
       sectionId: args.sectionId,
       canvasSessionToken: args.canvasSessionToken,
       role: "teacher",
       scope: "activities:manage:section",
     });
-    const session = await ctx.db.get(args.sessionId);
-    if (!session || session.sectionId !== args.sectionId) throw new Error("Poll session not found");
-    await ctx.db.patch(args.sessionId, { showResults: !session.showResults });
-    return { ok: true, showResults: !session.showResults };
+    const showResults = await togglePollResultsForSession(ctx, {
+      sessionId: args.sessionId,
+      teacherId: user._id,
+      expectedSectionId: args.sectionId,
+    });
+    return { ok: true, showResults };
   },
 });
 

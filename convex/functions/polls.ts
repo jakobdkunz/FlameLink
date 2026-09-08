@@ -2,7 +2,13 @@ import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { requireTeacher, requireTeacherOwnsSection, requireStudentEnrollment, requireCurrentUser } from "./_auth";
-import { checkAndIncrementRateLimit } from "./_rateLimit";
+import {
+  closeActivitySession,
+  heartbeatActivitySession,
+  startPollSession,
+  submitPollAnswer,
+  togglePollResultsForSession,
+} from "./_activities";
 
 export const startPoll = mutation({
   args: {
@@ -15,36 +21,13 @@ export const startPoll = mutation({
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
-
-    // Generous rate limit: 60 operations / 5 minutes per teacher per section
-    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:start:${args.sectionId}`, 5 * 60 * 1000, 60);
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-
-    // Input validation (generous):
-    const prompt = (args.prompt || "").trim();
-    if (prompt.length === 0 || prompt.length > 500) throw new Error("Prompt must be 1-500 chars");
-    const options = (args.options || []).map((o) => (o || "").trim()).filter(Boolean);
-    if (options.length < 2 || options.length > 20) throw new Error("Provide 2-20 options");
-    for (const o of options) {
-      if (o.length === 0 || o.length > 100) throw new Error("Option text must be 1-100 chars");
-    }
-
-    // If another active poll exists for this section, close it first to avoid duplicates
-    const existing = await ctx.db
-      .query("pollSessions")
-      .withIndex("by_section_active", (q) => q.eq("sectionId", args.sectionId).eq("closedAt", undefined))
-      .first();
-    if (existing) {
-      await ctx.db.patch(existing._id, { closedAt: Date.now() });
-    }
-    const sessionId = await ctx.db.insert("pollSessions", {
+    return await startPollSession(ctx, {
       sectionId: args.sectionId,
-      prompt,
-      optionsJson: JSON.stringify(options),
-      showResults: args.showResults ?? true,
-      createdAt: Date.now(),
+      teacherId: teacher._id,
+      prompt: args.prompt,
+      options: args.options,
+      showResults: args.showResults,
     });
-    return sessionId;
   },
 });
 
@@ -84,32 +67,11 @@ export const submitAnswer = mutation({
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Poll session not found");
     await requireStudentEnrollment(ctx, session.sectionId as Id<"sections">, args.demoUserEmail);
-
-    // Generous rate limit: 120 answers / 10 minutes per student per session (prevents loops)
-    const rl = await checkAndIncrementRateLimit(ctx, callerId, `poll:answer:${args.sessionId}`, 10 * 60 * 1000, 120);
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-
-    // Check if student already answered
-    const existingAnswer = await ctx.db
-      .query("pollAnswers")
-      .withIndex("by_session_student", (q) => 
-        q.eq("sessionId", args.sessionId).eq("studentId", callerId)
-      )
-      .first();
-
-    if (existingAnswer) {
-      // Do not allow changing selection
-      throw new Error("You already voted");
-    } else {
-      // Create new answer
-      const ansId = await ctx.db.insert("pollAnswers", {
-        sessionId: args.sessionId,
-        studentId: callerId,
-        optionIdx: args.optionIdx,
-        createdAt: Date.now(),
-      });
-      return ansId;
-    }
+    return await submitPollAnswer(ctx, {
+      sessionId: args.sessionId,
+      studentId: callerId,
+      optionIdx: args.optionIdx,
+    });
   },
 });
 
@@ -162,12 +124,9 @@ export const toggleResults = mutation({
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Poll session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
-
-    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:toggle:${args.sessionId}`, 5 * 60 * 1000, 60);
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-
-    await ctx.db.patch(args.sessionId, {
-      showResults: !session.showResults,
+    await togglePollResultsForSession(ctx, {
+      sessionId: args.sessionId,
+      teacherId: teacher._id,
     });
   },
 });
@@ -179,12 +138,10 @@ export const closePoll = mutation({
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Poll session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
-
-    const rl = await checkAndIncrementRateLimit(ctx, teacher._id, `poll:close:${args.sessionId}`, 5 * 60 * 1000, 60);
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-
-    await ctx.db.patch(args.sessionId, {
-      closedAt: Date.now(),
+    await closeActivitySession(ctx, {
+      kind: "poll",
+      sessionId: args.sessionId,
+      teacherId: teacher._id,
     });
   },
 });
@@ -196,10 +153,6 @@ export const heartbeat = mutation({
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Poll session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
-    const now = Date.now();
-    const last = (session.instructorLastSeenAt as number | undefined) ?? 0;
-    if (now - last > 5000) {
-      await ctx.db.patch(args.sessionId, { instructorLastSeenAt: now });
-    }
+    await heartbeatActivitySession(ctx, { kind: "poll", sessionId: args.sessionId });
   },
 });

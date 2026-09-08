@@ -2,8 +2,13 @@ import { v } from "convex/values";
 import { mutation, query, internalMutation, action } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { requireTeacher, requireTeacherOwnsSection, requireStudentEnrollment } from "./_auth";
-import { checkAndIncrementRateLimit } from "./_rateLimit";
 import { internal } from "../_generated/api";
+import {
+  closeActivitySession,
+  heartbeatActivitySession,
+  startBiblePassageSession,
+  updateBiblePassageSession,
+} from "./_activities";
 
 // Trusted public Bible API endpoint (World English Bible by default, with optional translation param)
 const BIBLE_API_BASE = "https://bible-api.com";
@@ -93,40 +98,15 @@ export const _startBibleSessionCore = internalMutation({
   handler: async (ctx, args): Promise<Id<"biblePassageSessions">> => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
-
-    // Rate limit: 30 operations / 10 minutes per teacher per section
-    const rl = await checkAndIncrementRateLimit(
-      ctx,
-      teacher._id,
-      `bible:start:${args.sectionId}`,
-      10 * 60 * 1000,
-      30
-    );
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-
-    // If an active Bible passage session exists for this section, close it first
-    const existing = await ctx.db
-      .query("biblePassageSessions")
-      .withIndex("by_section_active", (q) =>
-        q.eq("sectionId", args.sectionId).eq("closedAt", undefined)
-      )
-      .first();
-    if (existing) {
-      await ctx.db.patch(existing._id, { closedAt: Date.now() });
-    }
-
-    const sessionId = await ctx.db.insert("biblePassageSessions", {
+    return await startBiblePassageSession(ctx, {
       sectionId: args.sectionId,
+      teacherId: teacher._id,
       reference: args.reference,
       translationId: args.translationId,
       translationName: args.translationName,
       text: args.text,
       versesJson: args.versesJson,
-      createdAt: Date.now(),
-      closedAt: undefined,
-      instructorLastSeenAt: undefined,
     });
-    return sessionId;
   },
 });
 
@@ -195,15 +175,15 @@ export const _updateBibleSessionCore = internalMutation({
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Bible passage session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
-    await ctx.db.patch(args.sessionId, {
+    return await updateBiblePassageSession(ctx, {
+      sectionId: session.sectionId,
+      sessionId: args.sessionId,
       reference: args.reference,
       translationId: args.translationId,
       translationName: args.translationName,
       text: args.text,
       versesJson: args.versesJson,
-      instructorLastSeenAt: Date.now(),
     });
-    return args.sessionId;
   },
 });
 
@@ -301,17 +281,11 @@ export const closeBiblePassage = mutation({
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Bible passage session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
-
-    const rl = await checkAndIncrementRateLimit(
-      ctx,
-      teacher._id,
-      `bible:close:${args.sessionId}`,
-      5 * 60 * 1000,
-      60
-    );
-    if (!rl.allowed) throw new Error("Rate limited. Please wait a moment and try again.");
-
-    await ctx.db.patch(args.sessionId, { closedAt: Date.now() });
+    await closeActivitySession(ctx, {
+      kind: "bible",
+      sessionId: args.sessionId,
+      teacherId: teacher._id,
+    });
   },
 });
 
@@ -322,10 +296,6 @@ export const heartbeat = mutation({
     const session = await ctx.db.get(args.sessionId);
     if (!session) throw new Error("Bible passage session not found");
     await requireTeacherOwnsSection(ctx, session.sectionId as Id<"sections">, teacher._id);
-    const now = Date.now();
-    const last = (session.instructorLastSeenAt as number | undefined) ?? 0;
-    if (now - last > 5000) {
-      await ctx.db.patch(args.sessionId, { instructorLastSeenAt: now });
-    }
+    await heartbeatActivitySession(ctx, { kind: "bible", sessionId: args.sessionId });
   },
 });

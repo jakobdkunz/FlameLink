@@ -568,6 +568,7 @@ function SectionsPageCore({
               <div className="flex gap-2 items-center">
                 <TextInput
                   value={answer}
+                  maxLength={25}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAnswer(e.target.value)}
                   placeholder="Your word or phrase"
                   onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); (e.currentTarget.nextSibling as HTMLButtonElement | null)?.click?.(); } }}

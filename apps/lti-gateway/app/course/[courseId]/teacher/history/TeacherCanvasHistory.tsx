@@ -72,6 +72,7 @@ export function TeacherCanvasHistory({
   embedded?: boolean;
 }) {
   const [offset, setOffset] = useState(0);
+  const [followLatest, setFollowLatest] = useState(true);
   const [limit, setLimit] = useState(12);
   const [studentSearchInput, setStudentSearchInput] = useState('');
   const [debouncedStudentSearch, setDebouncedStudentSearch] = useState('');
@@ -178,6 +179,7 @@ export function TeacherCanvasHistory({
         sectionId: session.sectionId as Id<'sections'>,
         canvasSessionToken: session.clientToken,
         offset,
+        latest: followLatest,
         limit,
         studentOffset: 0,
         studentLimit: visibleStudentLimit,
@@ -220,6 +222,11 @@ export function TeacherCanvasHistory({
     attendanceQueryArgs && !cachedAttendanceForQuery && !instantCachedAttendance ? attendanceQueryArgs : 'skip'
   ) as AttendanceHistory | undefined;
   const attendance = instantCachedAttendance ?? liveAttendance ?? cachedAttendanceForQuery;
+  useEffect(() => {
+    if (followLatest && attendance && offset !== attendance.offset) {
+      setOffset(attendance.offset);
+    }
+  }, [attendance, followLatest, offset]);
   useEffect(() => {
     if (isLoadingMoreStudents && attendance) setIsLoadingMoreStudents(false);
   }, [attendance, isLoadingMoreStudents]);
@@ -563,10 +570,10 @@ export function TeacherCanvasHistory({
                 <span className="hidden sm:inline">{exporting ? 'Exporting...' : 'Export CSV'}</span>
               </Button>
               <div className="flex items-center gap-2 sm:gap-4">
-                <Button variant="ghost" onClick={() => setOffset((value) => Math.max(0, value - limit))} disabled={!canPrevious || loading}>
+                <Button variant="ghost" onClick={() => { setFollowLatest(false); setOffset((value) => Math.max(0, value - limit)); }} disabled={!canPrevious || loading}>
                   ← <span className="hidden sm:inline">Previous</span>
                 </Button>
-                <Button variant="ghost" onClick={() => setOffset((value) => value + limit)} disabled={!canNext || loading}>
+                <Button variant="ghost" onClick={() => { setFollowLatest(false); setOffset((value) => value + limit); }} disabled={!canNext || loading}>
                   <span className="hidden sm:inline">Next</span> →
                 </Button>
               </div>

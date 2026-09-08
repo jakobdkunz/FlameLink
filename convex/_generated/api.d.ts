@@ -9,6 +9,7 @@
  */
 
 import type * as crons from "../crons.js";
+import type * as functions__activities from "../functions/_activities.js";
 import type * as functions__attendanceAggregates from "../functions/_attendanceAggregates.js";
 import type * as functions__attendanceCore from "../functions/_attendanceCore.js";
 import type * as functions__attendanceSummaries from "../functions/_attendanceSummaries.js";
@@ -42,6 +43,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   crons: typeof crons;
+  "functions/_activities": typeof functions__activities;
   "functions/_attendanceAggregates": typeof functions__attendanceAggregates;
   "functions/_attendanceCore": typeof functions__attendanceCore;
   "functions/_attendanceSummaries": typeof functions__attendanceSummaries;
