@@ -1,3 +1,4 @@
+import * as rv from "./_returnValidators";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
@@ -11,6 +12,7 @@ import {
 } from "./_activities";
 
 export const startPoll = mutation({
+  returns: v.id("pollSessions"),
   args: {
     sectionId: v.id("sections"),
     prompt: v.string(),
@@ -32,6 +34,7 @@ export const startPoll = mutation({
 });
 
 export const getActivePoll = query({
+  returns: v.union(rv.pollSessionDoc, v.null()),
   args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     // Allow teachers who own the section or enrolled students to view basic session info
@@ -56,6 +59,7 @@ export const getActivePoll = query({
 });
 
 export const submitAnswer = mutation({
+  returns: v.id("pollAnswers"),
   args: {
     sessionId: v.id("pollSessions"),
     optionIdx: v.number(),
@@ -76,6 +80,7 @@ export const submitAnswer = mutation({
 });
 
 export const getResults = query({
+  returns: v.union(rv.pollResults, v.null()),
   args: { sessionId: v.id("pollSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.sessionId);
@@ -118,6 +123,7 @@ export const getResults = query({
 });
 
 export const toggleResults = mutation({
+  returns: v.null(),
   args: { sessionId: v.id("pollSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
@@ -132,6 +138,7 @@ export const toggleResults = mutation({
 });
 
 export const closePoll = mutation({
+  returns: v.null(),
   args: { sessionId: v.id("pollSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
@@ -147,6 +154,7 @@ export const closePoll = mutation({
 });
 
 export const heartbeat = mutation({
+  returns: v.null(),
   args: { sessionId: v.id("pollSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);

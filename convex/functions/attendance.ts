@@ -1,3 +1,4 @@
+import * as rv from "./_returnValidators";
 import { v, ConvexError } from "convex/values";
 import { internalMutation, mutation, query } from "../_generated/server";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
@@ -24,6 +25,7 @@ async function requireTeacherOwnershipForClassDay(ctx: QueryCtx | MutationCtx, c
 }
 
 export const getClassDay = query({
+  returns: v.union(rv.classDayDoc, v.null()),
   args: { 
     sectionId: v.id("sections"),
     date: v.number(), // Unix timestamp for start of day
@@ -47,6 +49,7 @@ export const getClassDay = query({
 });
 
 export const createClassDay = mutation({
+  returns: v.id("classDays"),
   args: {
     sectionId: v.id("sections"),
     date: v.number(),
@@ -63,6 +66,7 @@ export const createClassDay = mutation({
 });
 
 export const checkIn = mutation({
+  returns: rv.checkInResult,
   args: {
     attendanceCode: v.string(),
     demoUserEmail: v.optional(v.string()),
@@ -79,6 +83,7 @@ export const checkIn = mutation({
 });
 
 export const getAttendanceStatus = query({
+  returns: rv.attendanceStatusResponse,
   args: { sectionId: v.id("sections"), date: v.optional(v.number()), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
@@ -132,6 +137,7 @@ export const getAttendanceStatus = query({
 });
 
 export const getAttendanceRecords = query({
+  returns: v.array(rv.attendanceRecordDoc),
   args: { classDayId: v.id("classDays"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
@@ -145,6 +151,7 @@ export const getAttendanceRecords = query({
 });
 
 export const updateManualStatus = mutation({
+  returns: v.union(v.id("manualStatusChanges"), v.null()),
   args: {
     classDayId: v.id("classDays"),
     studentId: v.id("users"),
@@ -240,6 +247,7 @@ export const updateManualStatus = mutation({
 });
 
 export const getManualStatusChanges = query({
+  returns: v.array(rv.manualStatusChangeDoc),
   args: { classDayId: v.id("classDays"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
@@ -253,6 +261,7 @@ export const getManualStatusChanges = query({
 });
 
 export const startAttendance = mutation({
+  returns: rv.classDayDoc,
   args: {
     sectionId: v.id("sections"),
     demoUserEmail: v.optional(v.string()),
@@ -268,6 +277,7 @@ export const startAttendance = mutation({
 });
 
 export const setAttendancePaused = mutation({
+  returns: v.object({ paused: v.boolean(), attendanceCode: v.string(), expiresAt: v.number() }),
   args: {
     sectionId: v.id("sections"),
     paused: v.boolean(),
@@ -306,6 +316,7 @@ export const resetAttendance = mutation({
 
 // Teacher-only: Start/rotate attendance for a specific ET calendar day (dev/testing convenience)
 export const startAttendanceForDate = mutation({
+  returns: rv.classDayDoc,
   args: {
     sectionId: v.id("sections"),
     date: v.number(), // any epoch ms; will be normalized to ET start-of-day
@@ -326,6 +337,7 @@ export const startAttendanceForDate = mutation({
 
 // Developer utility: Reset the student's check-in rate limit immediately
 export const resetCheckinRateLimit = mutation({
+  returns: v.object({ ok: v.literal(true), reset: v.number() }),
   args: { demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     if (process.env.ALLOW_DEV_UTILITIES !== "true") {
@@ -348,6 +360,7 @@ export const resetCheckinRateLimit = mutation({
 });
 
 export const pruneExpiredAttendanceCodeLookups = internalMutation({
+  returns: v.object({ archivedActive: v.number() }),
   args: {
     now: v.optional(v.number()),
   },

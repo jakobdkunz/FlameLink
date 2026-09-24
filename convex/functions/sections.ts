@@ -1,9 +1,11 @@
+import * as rv from "./_returnValidators";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import { requireCurrentUser, teacherCanAccessSection, getTeacherAccessibleSections, requireTeacherOwnsSection } from "./_auth";
 
 export const get = query({
+  returns: v.union(rv.sectionDoc, v.null()),
   args: { id: v.id("sections"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const section = await ctx.db.get(args.id);
@@ -23,6 +25,7 @@ export const get = query({
 });
 
 export const getAccessStatus = query({
+  returns: v.union(v.object({ status: v.literal("not_found") }), v.object({ status: v.literal("forbidden") }), v.object({ status: v.literal("ok"), section: rv.sectionDoc })),
   args: { id: v.string(), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const normalizedId = await ctx.db.normalizeId("sections", args.id);
@@ -56,6 +59,7 @@ export const getAccessStatus = query({
 });
 
 export const getByTeacher = query({
+  returns: v.array(rv.sectionDoc),
   args: { teacherId: v.id("users"), archived: v.optional(v.boolean()), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
@@ -65,6 +69,7 @@ export const getByTeacher = query({
 });
 
 export const create = mutation({
+  returns: v.id("sections"),
   args: {
     title: v.string(),
     gradient: v.optional(v.string()),
@@ -112,6 +117,7 @@ export const create = mutation({
 });
 
 export const backfillJoinCodesForTeacher = mutation({
+  returns: v.object({ ok: v.literal(true), updated: v.number() }),
   args: { demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
@@ -145,6 +151,7 @@ export const backfillJoinCodesForTeacher = mutation({
 });
 
 export const list = query({
+  returns: v.array(rv.sectionDoc),
   args: { demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
@@ -154,6 +161,7 @@ export const list = query({
 });
 
 export const update = mutation({
+  returns: v.null(),
   args: {
     id: v.id("sections"),
     title: v.optional(v.string()),
@@ -255,11 +263,12 @@ export const setArchived = mutation({
 });
 
 export const getByIds = query({
+  returns: v.array(rv.sectionDoc),
   args: { ids: v.array(v.id("sections")), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     const docs = (await Promise.all(args.ids.map((id) => ctx.db.get(id)))).filter(s => user.role === "TEACHER" || s?.archivedAt === undefined);
-    const sections = docs.filter(Boolean) as Array<{ _id: Id<'sections'>; teacherId: Id<'users'>; title: string; gradient?: string; permittedAbsences?: number | null }>;
+    const sections = docs.filter(Boolean) as Doc<"sections">[];
     if (user.role === "TEACHER") {
       const allowed = new Set<Id<'sections'>>();
       await Promise.all(sections.map(async (s) => {
@@ -283,6 +292,7 @@ export const getByIds = query({
 
 // Return section details including instructor info for authorized student
 export const getDetailsByIds = query({
+  returns: rv.sectionDetails,
   args: { ids: v.array(v.id("sections")), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
@@ -351,6 +361,7 @@ export const getDetailsByIds = query({
 });
 
 export const getInstructors = query({
+  returns: rv.sectionInstructors,
   args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
@@ -385,6 +396,7 @@ export const getInstructors = query({
 });
 
 export const addInstructor = mutation({
+  returns: v.object({ ok: v.literal(true), alreadyPrimary: v.optional(v.literal(true)), instructorId: v.optional(v.id("users")), id: v.optional(v.id("sectionInstructors")) }),
   args: {
     sectionId: v.id("sections"),
     instructorId: v.id("users"),
@@ -428,6 +440,7 @@ export const addInstructor = mutation({
 });
 
 export const removeInstructor = mutation({
+  returns: v.object({ ok: v.literal(true) }),
   args: {
     sectionId: v.id("sections"),
     instructorId: v.id("users"),

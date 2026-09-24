@@ -1,3 +1,4 @@
+import * as rv from "./_returnValidators";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
@@ -10,6 +11,7 @@ import {
 } from "./_activities";
 
 export const startWordCloud = mutation({
+  returns: v.id("wordCloudSessions"),
   args: {
     sectionId: v.id("sections"),
     prompt: v.string(),
@@ -31,6 +33,7 @@ export const startWordCloud = mutation({
 });
 
 export const getActiveWordCloud = query({
+  returns: v.union(rv.wordCloudSessionDoc, v.null()),
   args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     // Allow teachers who own the section or enrolled students
@@ -54,6 +57,7 @@ export const getActiveWordCloud = query({
 });
 
 export const submitAnswer = mutation({
+  returns: v.id("wordCloudAnswers"),
   args: {
     sessionId: v.id("wordCloudSessions"),
     text: v.string(),
@@ -73,6 +77,7 @@ export const submitAnswer = mutation({
 });
 
 export const getResults = query({
+  returns: v.union(rv.wordCloudResults, v.null()),
   args: { sessionId: v.id("wordCloudSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.sessionId);
@@ -122,6 +127,7 @@ export const getResults = query({
 });
 
 export const closeWordCloud = mutation({
+  returns: v.null(),
   args: { sessionId: v.id("wordCloudSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
@@ -137,6 +143,7 @@ export const closeWordCloud = mutation({
 });
 
 export const heartbeat = mutation({
+  returns: v.null(),
   args: { sessionId: v.id("wordCloudSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
@@ -148,6 +155,7 @@ export const heartbeat = mutation({
 });
 
 export const getActiveSession = query({
+  returns: v.union(rv.wordCloudSessionDoc, v.null()),
   args: { sessionId: v.id("wordCloudSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
@@ -159,6 +167,7 @@ export const getActiveSession = query({
 });
 
 export const getAnswers = query({
+  returns: v.array(rv.wordCloudAnswerDoc),
   args: { sessionId: v.id("wordCloudSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
@@ -173,6 +182,7 @@ export const getAnswers = query({
 });
 
 export const closeSession = mutation({
+  returns: v.null(),
   args: { sessionId: v.id("wordCloudSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);

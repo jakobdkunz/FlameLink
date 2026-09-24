@@ -1,3 +1,4 @@
+import * as rv from "./_returnValidators";
 import { v } from "convex/values";
 import { query, mutation } from "../_generated/server";
 import type { Id, Doc } from "../_generated/dataModel";
@@ -13,6 +14,7 @@ import {
 import { getHistoryRosterIndex, getHistoryRosterPage } from "./_historyRoster";
 
 export const getSectionHistory = query({
+  returns: rv.sectionHistory,
   args: {
     sectionId: v.id("sections"),
     offset: v.number(),
@@ -165,6 +167,7 @@ export const getSectionHistory = query({
 });
 
 export const getSectionHistoryRosterIndex = query({
+  returns: rv.historyRosterIndex,
   args: {
     sectionId: v.id("sections"),
     demoUserEmail: v.optional(v.string()),
@@ -177,6 +180,7 @@ export const getSectionHistoryRosterIndex = query({
 });
 
 export const getSectionAttendanceSummaries = query({
+  returns: rv.attendanceSummaries,
   args: {
     sectionId: v.id("sections"),
     studentIds: v.array(v.id("users")),
@@ -203,6 +207,7 @@ export const getSectionAttendanceSummaries = query({
 });
 
 export const warmSectionAttendanceSummaries = mutation({
+  returns: rv.attendanceSummaries,
   args: {
     sectionId: v.id("sections"),
     studentIds: v.array(v.id("users")),
@@ -222,6 +227,7 @@ export const warmSectionAttendanceSummaries = mutation({
 });
 
 export const getStudentHistory = query({
+  returns: rv.studentHistory,
   args: {
     studentId: v.id("users"),
     offset: v.number(),
@@ -411,6 +417,7 @@ export const getStudentHistory = query({
 
 // Export all days and student statuses for a section as a flat matrix
 export const exportSectionHistory = query({
+  returns: rv.historyExport,
   args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);

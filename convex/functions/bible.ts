@@ -1,3 +1,4 @@
+import * as rv from "./_returnValidators";
 import { v } from "convex/values";
 import { mutation, query, internalMutation, action } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
@@ -235,6 +236,7 @@ export const updateBiblePassage = action({
 });
 
 export const getActiveBiblePassage = query({
+  returns: v.union(rv.bibleSessionDoc, v.null()),
   args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     // Allow teachers who own the section or enrolled students to see the active passage
@@ -257,6 +259,7 @@ export const getActiveBiblePassage = query({
 });
 
 export const getBibleSession = query({
+  returns: v.union(rv.bibleSessionDoc, v.null()),
   args: { sessionId: v.id("biblePassageSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const session = await ctx.db.get(args.sessionId);
@@ -275,6 +278,7 @@ export const getBibleSession = query({
 });
 
 export const closeBiblePassage = mutation({
+  returns: v.null(),
   args: { sessionId: v.id("biblePassageSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
@@ -290,6 +294,7 @@ export const closeBiblePassage = mutation({
 });
 
 export const heartbeat = mutation({
+  returns: v.null(),
   args: { sessionId: v.id("biblePassageSessions"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);

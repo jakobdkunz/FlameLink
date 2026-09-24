@@ -1,9 +1,11 @@
+import * as rv from "./_returnValidators";
 import { v } from "convex/values";
 import { query } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { requireStudent } from "./_auth";
 
 export const getActiveInteractive = query({
+  returns: rv.activeInteractive,
   args: { studentId: v.id("users"), tick: v.optional(v.number()), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     try {

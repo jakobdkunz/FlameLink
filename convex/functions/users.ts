@@ -1,9 +1,11 @@
+import * as rv from "./_returnValidators";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import { requireCurrentUser, requireTeacher } from "./_auth";
 import { findOrCreateRosterStudent, rosterEmail, rosterName } from "./_roster";
 
 export const get = query({
+  returns: v.union(rv.userDoc, v.null()),
   args: { id: v.id("users"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     // Only allow fetching your own user via this generic endpoint
@@ -14,6 +16,7 @@ export const get = query({
 });
 
 export const getByEmail = query({
+  returns: v.union(rv.userDoc, v.null()),
   args: { email: v.string(), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const clean = args.email.toLowerCase().trim();
@@ -29,6 +32,7 @@ export const getByEmail = query({
 
 // Lock down direct creates; normal flow uses auth.upsertCurrentUser
 export const create = mutation({
+  returns: v.id("users"),
   args: {
     email: v.string(),
     firstName: v.string(),
@@ -50,6 +54,7 @@ export const create = mutation({
 });
 
 export const list = query({
+  returns: v.array(rv.userDoc),
   args: {
     role: v.optional(v.union(v.literal("TEACHER"), v.literal("STUDENT"))),
     demoUserEmail: v.optional(v.string()),
@@ -73,6 +78,7 @@ export const list = query({
 });
 
 export const update = mutation({
+  returns: v.null(),
   args: {
     id: v.id("users"),
     firstName: v.optional(v.string()),

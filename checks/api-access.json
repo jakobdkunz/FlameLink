@@ -7,7 +7,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -20,7 +20,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -32,7 +32,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -45,7 +45,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -58,7 +58,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -71,7 +71,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -84,7 +84,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -97,7 +97,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -110,7 +110,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -136,7 +136,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -148,7 +148,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -158,7 +158,7 @@
     "access": "internal",
     "reason": "Server-only operation; not exposed through public api.",
     "guards": [],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -170,7 +170,7 @@
     "guards": [
       "requireMatchingIdentityEmail(ctx, args.email)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -182,7 +182,7 @@
     "guards": [
       "requireMatchingIdentityEmail(ctx, args.email)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -194,7 +194,7 @@
     "guards": [
       "ctx.auth.getUserIdentity()"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -204,7 +204,7 @@
     "access": "demo",
     "reason": "Returns demo users only while DEMO_MODE is enabled; otherwise forbidden.",
     "guards": [],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -216,7 +216,7 @@
     "guards": [
       "ctx.auth.getUserIdentity()"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -228,7 +228,7 @@
     "guards": [
       "ctx.auth.getUserIdentity()"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -240,7 +240,7 @@
     "guards": [
       "ctx.auth.getUserIdentity()"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -250,7 +250,7 @@
     "access": "demo",
     "reason": "Demo bootstrap; must be a no-op when DEMO_MODE is disabled.",
     "guards": [],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -306,7 +306,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -320,7 +320,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -333,7 +333,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -346,7 +346,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -358,7 +358,7 @@
     "guards": [
       "verifyJwtWithJwks(args.idToken, jwksUrl)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -370,7 +370,7 @@
     "guards": [
       "requireGatewaySessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -382,7 +382,7 @@
     "guards": [
       "requireGatewaySessionForSection(ctx, args)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -394,7 +394,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"settings:write:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -406,7 +406,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, scope: \"attendance:read:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -418,7 +418,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:write:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -430,7 +430,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:write:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -454,7 +454,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"attendance:check_in:self\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -466,7 +466,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -478,7 +478,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -490,7 +490,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -502,7 +502,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -514,7 +514,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"attendance:read:self\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -526,7 +526,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -538,7 +538,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:write:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -550,7 +550,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -562,7 +562,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -574,7 +574,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -586,7 +586,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -598,7 +598,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"activities:read:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -610,7 +610,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -622,7 +622,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"activities:submit:self\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -634,7 +634,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"student\", scope: \"activities:submit:self\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -646,7 +646,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -658,7 +658,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -670,7 +670,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -682,7 +682,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -694,7 +694,7 @@
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -704,7 +704,7 @@
     "access": "development",
     "reason": "Requires ALLOW_DEV_UTILITIES and gateway shared secret.",
     "guards": [],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -714,7 +714,7 @@
     "access": "public",
     "reason": "Stateless demo greeting; deliberately public.",
     "guards": [],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -726,7 +726,7 @@
     "guards": [
       "requireTeacher(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -751,7 +751,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -790,7 +790,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -802,7 +802,7 @@
     "guards": [
       "requireStudent(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -815,7 +815,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -827,7 +827,7 @@
     "guards": [
       "requireStudent(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -840,7 +840,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -853,7 +853,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -866,7 +866,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -879,7 +879,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id, true)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -891,7 +891,7 @@
     "guards": [
       "requireStudent(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -904,7 +904,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<'sections'>, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -947,7 +947,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -961,7 +961,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -974,7 +974,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireStudentEnrollment(ctx, session.sectionId as Id<\"sections\">, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -988,7 +988,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1001,7 +1001,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1014,7 +1014,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1027,7 +1027,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1039,7 +1039,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1051,7 +1051,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1063,7 +1063,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1075,7 +1075,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1087,7 +1087,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1099,7 +1099,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1111,7 +1111,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1145,7 +1145,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1157,7 +1157,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1170,7 +1170,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1183,7 +1183,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1196,7 +1196,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, user._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1206,7 +1206,7 @@
     "access": "internal",
     "reason": "Server-only operation; not exposed through public api.",
     "guards": [],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1218,7 +1218,7 @@
     "guards": [
       "requireStudent(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1230,7 +1230,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1242,7 +1242,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1254,7 +1254,7 @@
     "guards": [
       "requireTeacher(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1266,7 +1266,7 @@
     "guards": [
       "requireTeacher(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1278,7 +1278,7 @@
     "guards": [
       "requireCurrentUser(ctx, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1291,7 +1291,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1305,7 +1305,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1318,7 +1318,7 @@
       "requireCurrentUser(ctx, args.demoUserEmail)",
       "requireStudentEnrollment(ctx, session.sectionId as Id<\"sections\">, args.demoUserEmail)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1332,7 +1332,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1345,7 +1345,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1358,7 +1358,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1371,7 +1371,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1384,7 +1384,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]
@@ -1397,7 +1397,7 @@
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, session.sectionId as Id<\"sections\">, teacher._id)"
     ],
-    "legacyValidators": true,
+    "legacyValidators": false,
     "tests": [
       "tests/api-access.test.ts"
     ]

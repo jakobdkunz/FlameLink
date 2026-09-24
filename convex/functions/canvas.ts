@@ -1,3 +1,4 @@
+import * as rv from "./_returnValidators";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -525,6 +526,7 @@ async function getCanvasAttendanceStatusForSection(ctx: QueryCtx | MutationCtx, 
 }
 
 export const upsertCanvasLaunchSection = mutation({
+  returns: v.object({ sectionId: v.id("sections"), title: v.string(), created: v.boolean() }),
   args: { idToken: v.string() },
   handler: async (ctx, args) => {
     const jwksUrl = env("LTI_JWKS_URL");
@@ -651,6 +653,7 @@ export const upsertCanvasLaunchSection = mutation({
 });
 
 export const syncCanvasRoster = mutation({
+  returns: v.object({ ok: v.literal(true), sectionId: v.id("sections"), instructorCount: v.number(), studentCount: v.number() }),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -791,6 +794,7 @@ export const syncCanvasRoster = mutation({
 });
 
 export const getCanvasCourseSnapshot = query({
+  returns: rv.canvasCourseSnapshot,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -814,6 +818,7 @@ export const getCanvasCourseSnapshot = query({
 });
 
 export const updateCanvasSectionSettings = mutation({
+  returns: v.object({ ok: v.literal(true) }),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -873,6 +878,7 @@ export const updateCanvasSectionSettings = mutation({
 });
 
 export const getCanvasAttendanceStatus = query({
+  returns: rv.attendanceStatusResponse,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -888,6 +894,7 @@ export const getCanvasAttendanceStatus = query({
 });
 
 export const startCanvasAttendance = mutation({
+  returns: rv.canvasStartAttendanceResponse,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -912,6 +919,7 @@ export const startCanvasAttendance = mutation({
 });
 
 export const setCanvasAttendancePaused = mutation({
+  returns: rv.attendanceStatusResponse,
   args: {
     sectionId: v.id("sections"),
     paused: v.boolean(),
@@ -955,6 +963,7 @@ export const resetCanvasAttendance = mutation({
 });
 
 export const checkInCanvasAttendance = mutation({
+  returns: rv.checkInResult,
   args: {
     sectionId: v.id("sections"),
     attendanceCode: v.string(),
@@ -1116,6 +1125,7 @@ async function getCanvasSectionHistoryForSection(
 }
 
 export const getCanvasSectionHistory = query({
+  returns: rv.sectionHistory,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1146,6 +1156,7 @@ export const getCanvasSectionHistory = query({
 });
 
 export const getCanvasSectionHistoryRosterIndex = query({
+  returns: rv.historyRosterIndex,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1162,6 +1173,7 @@ export const getCanvasSectionHistoryRosterIndex = query({
 });
 
 export const getCanvasSectionAttendanceSummaries = query({
+  returns: rv.attendanceSummaries,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1192,6 +1204,7 @@ export const getCanvasSectionAttendanceSummaries = query({
 });
 
 export const warmCanvasSectionAttendanceSummaries = mutation({
+  returns: rv.attendanceSummaries,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1211,6 +1224,7 @@ export const warmCanvasSectionAttendanceSummaries = mutation({
 });
 
 export const getCanvasStudentHistory = query({
+  returns: rv.studentHistory,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1269,6 +1283,7 @@ export const getCanvasStudentHistory = query({
 });
 
 export const exportCanvasSectionHistory = query({
+  returns: rv.historyExport,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1301,6 +1316,7 @@ export const exportCanvasSectionHistory = query({
 });
 
 export const updateCanvasManualStatus = mutation({
+  returns: v.object({ ok: v.literal(true) }),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1395,6 +1411,7 @@ export const updateCanvasManualStatus = mutation({
 });
 
 export const startCanvasWordCloud = mutation({
+  returns: v.id("wordCloudSessions"),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1420,6 +1437,7 @@ export const startCanvasWordCloud = mutation({
 });
 
 export const startCanvasPoll = mutation({
+  returns: v.id("pollSessions"),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1445,6 +1463,7 @@ export const startCanvasPoll = mutation({
 });
 
 export const startCanvasBiblePassage = mutation({
+  returns: v.id("biblePassageSessions"),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1474,6 +1493,7 @@ export const startCanvasBiblePassage = mutation({
 });
 
 export const updateCanvasBiblePassage = mutation({
+  returns: v.id("biblePassageSessions"),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1504,6 +1524,7 @@ export const updateCanvasBiblePassage = mutation({
 });
 
 export const getCanvasActiveInteractive = query({
+  returns: rv.activeInteractive,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1591,6 +1612,7 @@ export const getCanvasActiveInteractive = query({
 });
 
 export const getCanvasBibleSession = query({
+  returns: rv.bibleSessionDoc,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1610,6 +1632,7 @@ export const getCanvasBibleSession = query({
 });
 
 export const submitCanvasWordCloudAnswer = mutation({
+  returns: v.id("wordCloudAnswers"),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1633,6 +1656,7 @@ export const submitCanvasWordCloudAnswer = mutation({
 });
 
 export const submitCanvasPollAnswer = mutation({
+  returns: v.id("pollAnswers"),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1656,6 +1680,7 @@ export const submitCanvasPollAnswer = mutation({
 });
 
 export const getCanvasWordCloudResults = query({
+  returns: rv.wordCloudResults,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1682,6 +1707,7 @@ export const getCanvasWordCloudResults = query({
 });
 
 export const getCanvasPollResults = query({
+  returns: rv.pollResults,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1714,6 +1740,7 @@ export const getCanvasPollResults = query({
 });
 
 export const heartbeatCanvasActivity = mutation({
+  returns: v.object({ ok: v.boolean() }),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1737,6 +1764,7 @@ export const heartbeatCanvasActivity = mutation({
 });
 
 export const closeCanvasActivity = mutation({
+  returns: v.object({ ok: v.boolean() }),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1761,6 +1789,7 @@ export const closeCanvasActivity = mutation({
 });
 
 export const toggleCanvasPollResults = mutation({
+  returns: v.object({ ok: v.boolean(), showResults: v.boolean() }),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
@@ -1783,6 +1812,7 @@ export const toggleCanvasPollResults = mutation({
 });
 
 export const getDevGatewayLaunchContext = mutation({
+  returns: v.object({ sectionId: v.id("sections"), courseId: v.string(), courseLabel: v.optional(v.string()), courseTitle: v.string(), issuer: v.string(), audience: v.string(), contextMembershipsUrl: v.optional(v.string()), subject: v.string(), email: v.string(), name: v.string() }),
   args: {
     gatewaySecret: v.string(),
     courseId: v.optional(v.string()),

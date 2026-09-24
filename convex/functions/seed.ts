@@ -1,3 +1,4 @@
+import { v } from "convex/values";
 import { internalMutation, type MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 
@@ -434,6 +435,7 @@ export async function seedDemoDataHandler(ctx: MutationCtx) {
 }
 
 export const seedDemoData = internalMutation({
+  returns: v.object({ message: v.string(), instructorCount: v.number(), studentCount: v.number(), sectionCount: v.number(), sectionsDetail: v.array(v.object({ id: v.id("sections"), studentCount: v.number(), pattern: v.union(v.literal("MWF"), v.literal("TTh")) })) }),
   args: {},
   handler: async (ctx) => {
     if (process.env.DEMO_MODE !== "true" && process.env.ALLOW_DEV_UTILITIES !== "true") {

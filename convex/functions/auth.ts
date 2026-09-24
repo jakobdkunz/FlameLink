@@ -1,3 +1,4 @@
+import * as rv from "./_returnValidators";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { MutationCtx } from "../_generated/server";
@@ -30,6 +31,7 @@ async function requireMatchingIdentityEmail(ctx: MutationCtx, requestedEmail: st
 }
 
 export const authenticateTeacher = mutation({
+  returns: v.union(v.object({ teacher: v.union(rv.userDoc, v.null()) }), v.object({ found: v.boolean() })),
   args: {
     email: v.string(),
     firstName: v.optional(v.string()),
@@ -75,6 +77,7 @@ export const authenticateTeacher = mutation({
 });
 
 export const authenticateStudent = mutation({
+  returns: v.object({ student: rv.userDoc }),
   args: {
     email: v.string(),
   },
@@ -95,6 +98,7 @@ export const authenticateStudent = mutation({
 });
 
 export const getUser = query({
+  returns: v.union(rv.userDoc, v.null()),
   args: { id: v.id("users") },
   handler: async (ctx, args) => {
     const requestedUser = await ctx.db.get(args.id);
@@ -131,6 +135,7 @@ export const getUser = query({
  * In non-demo mode, this query is forbidden.
  */
 export const getUserByEmail = query({
+  returns: v.union(rv.userDoc, v.null()),
   args: { email: v.string() },
   handler: async (ctx, args) => {
     // This query is intended for demo flows only
@@ -156,6 +161,7 @@ export const getUserByEmail = query({
  * to specify which demo user to return.
  */
 export const getCurrentUser = query({
+  returns: v.union(rv.userDoc, v.null()),
   args: {
     demoUserEmail: v.optional(v.string()),
   },
@@ -220,6 +226,7 @@ export const getCurrentUser = query({
  * This is specifically for student-facing queries.
  */
 export const getCurrentStudent = query({
+  returns: v.union(rv.userDoc, v.null()),
   args: {
     demoUserEmail: v.optional(v.string()),
   },
@@ -281,6 +288,7 @@ export const getCurrentStudent = query({
 });
 
 export const upsertCurrentUser = mutation({
+  returns: v.id("users"),
   args: {
     role: v.union(v.literal("TEACHER"), v.literal("STUDENT")),
     // Email passed from frontend (needed for providers like WorkOS where JWT doesn't include email)
@@ -382,6 +390,7 @@ export const upsertCurrentUser = mutation({
  * Returns true if data was seeded, false if it already existed.
  */
 export const ensureDemoDataExists = mutation({
+  returns: v.object({ seeded: v.boolean(), reason: v.string() }),
   args: {},
   handler: async (ctx) => {
     // Only works in demo mode

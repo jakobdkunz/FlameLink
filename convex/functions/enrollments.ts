@@ -1,3 +1,4 @@
+import * as rv from "./_returnValidators";
 import { v, ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import { findOrCreateRosterStudent, rosterEmail, rosterName } from "./_roster";
@@ -11,6 +12,7 @@ import {
 import { invalidateAttendanceSummary } from "./_attendanceSummaries";
 
 export const create = mutation({
+  returns: v.id("enrollments"),
   args: {
     sectionId: v.id("sections"),
     studentId: v.id("users"),
@@ -91,6 +93,7 @@ export const updateStudent = mutation({
 });
 
 export const getBySection = query({
+  returns: v.array(rv.enrollmentDoc),
   args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
@@ -106,6 +109,7 @@ export const getBySection = query({
 });
 
 export const getByStudent = query({
+  returns: v.array(rv.enrollmentDoc),
   args: { studentId: v.id("users"), includeRemoved: v.optional(v.boolean()), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const currentStudent = await requireStudent(ctx, args.demoUserEmail);
@@ -129,6 +133,7 @@ export const getByStudent = query({
 });
 
 export const remove = mutation({
+  returns: v.null(),
   args: {
     sectionId: v.id("sections"),
     studentId: v.id("users"),
@@ -157,6 +162,7 @@ export const remove = mutation({
 });
 
 export const joinByCode = mutation({
+  returns: v.union(v.object({ ok: v.literal(false), error: v.string() }), v.object({ ok: v.literal(true), sectionId: v.id("sections"), enrollmentId: v.optional(v.id("enrollments")) })),
   args: { code: v.string(), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const student = await requireStudent(ctx, args.demoUserEmail);

@@ -6,6 +6,7 @@ import { getEasternStartOfDay } from "./_tz";
 import { seedDemoDataHandler } from "./seed";
 
 export const hello = query({
+  returns: v.string(),
   args: { name: v.string() },
   handler: async (ctx, args) => {
     return `Hello ${args.name}!`;
@@ -13,6 +14,7 @@ export const hello = query({
 });
 
 export const generateDemoData = mutation({
+  returns: v.object({ sectionId: v.id("sections"), studentIds: v.array(v.id("users")), classDays: v.array(v.object({ classDayId: v.id("classDays"), date: v.number() })), daysGenerated: v.number(), studentsGenerated: v.number() }),
   args: {
     sectionTitle: v.string(),
     studentCount: v.number(),
