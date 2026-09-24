@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
+import { MAX_TEACHER_COURSES, takeRequired } from "./_bounded";
 import { DEMO_STUDENTS, DEMO_INSTRUCTORS } from "./seed";
 import {
   findUserByInstitutionEmail,
@@ -225,17 +226,16 @@ export async function getTeacherAccessibleSections(
   ctx: QueryCtx | MutationCtx,
   teacherUserId: Id<"users">
 ): Promise<Doc<"sections">[]> {
-  const owned = await ctx.db
+  const owned = await takeRequired(ctx.db
     .query("sections")
-    .withIndex("by_teacher", (q) => q.eq("teacherId", teacherUserId))
-    .collect();
+    .withIndex("by_teacher", (q) => q.eq("teacherId", teacherUserId)),
+    MAX_TEACHER_COURSES, "Owned sections");
 
-  const memberships = await ctx.db
+  const memberships = await takeRequired(ctx.db
     .query("sectionInstructors")
     .withIndex("by_instructor_removedAt", (q) =>
       q.eq("instructorId", teacherUserId).eq("removedAt", undefined)
-    )
-    .collect();
+    ), MAX_TEACHER_COURSES, "Co-instructor sections");
 
   const sectionIds = new Set<Id<"sections">>(owned.map((s) => s._id as Id<"sections">));
   for (const membership of memberships) {

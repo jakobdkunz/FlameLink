@@ -7,8 +7,7 @@ const state = vi.hoisted(() => ({
   mutations: new Map<string, ReturnType<typeof vi.fn>>(),
   user: { _id: 'teacher', role: 'TEACHER' },
   section: { status: 'ok', section: { title: 'Course' } },
-  enrollments: [{ studentId: 'student' }],
-  students: [{ _id: 'student', firstName: 'Old', lastName: 'Name', email: 'old@test.com' }],
+  students: [{ id: 'student', firstName: 'Old', lastName: 'Name', email: 'old@test.com' }],
 }));
 vi.mock('../apps/teacher-web/node_modules/next/navigation.js', () => ({ useParams: () => ({ id: 'course' }), useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('../apps/teacher-web/node_modules/@workos-inc/authkit-nextjs/dist/esm/components/index.js', () => ({ useAuth: () => ({ user: { id: 'teacher' }, loading: false }) }));
@@ -21,8 +20,7 @@ vi.mock('convex/react', () => ({
   useQuery: (ref: Parameters<typeof getFunctionName>[0]) => ({
     'functions/auth:getCurrentUser': state.user,
     'functions/sections:getAccessStatus': state.section,
-    'functions/enrollments:getBySection': state.enrollments,
-    'functions/users:list': state.students,
+    'functions/enrollments:getStudentsBySection': state.students,
   })[getFunctionName(ref)],
 }));
 vi.mock('../packages/ui/src/index.ts', async () => {

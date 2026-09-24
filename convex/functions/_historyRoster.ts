@@ -1,5 +1,6 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { MAX_COURSE_MEMBERSHIP_ROWS, takeRequired } from "./_bounded";
 
 export type HistoryRosterPage = {
   enrollments: Doc<"enrollments">[];
@@ -52,10 +53,10 @@ export async function getHistoryRosterPage(
   const maxStudentLimit = Math.max(1, Math.floor(args.maxStudentLimit ?? 1000));
   const studentLimit = Math.max(1, Math.min(Math.floor(args.studentLimit ?? 25), maxStudentLimit));
   const studentSearch = normalizeStudentSearch(args.studentSearch);
-  const enrollments = await ctx.db
+  const enrollments = await takeRequired(ctx.db
     .query("enrollments")
-    .withIndex("by_section", (q) => q.eq("sectionId", args.sectionId))
-    .collect();
+    .withIndex("by_section", (q) => q.eq("sectionId", args.sectionId)),
+    MAX_COURSE_MEMBERSHIP_ROWS, "History roster");
 
   const enrollmentByStudent = new Map(enrollments.map((enrollment) => [enrollment.studentId, enrollment]));
 
@@ -110,10 +111,10 @@ export async function getHistoryRosterIndex(
   ctx: QueryCtx,
   sectionId: Id<"sections">
 ): Promise<HistoryRosterIndex> {
-  const enrollments = await ctx.db
+  const enrollments = await takeRequired(ctx.db
     .query("enrollments")
-    .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
-    .collect();
+    .withIndex("by_section", (q) => q.eq("sectionId", sectionId)),
+    MAX_COURSE_MEMBERSHIP_ROWS, "History roster");
   const students = (await Promise.all(enrollments.map((enrollment) => ctx.db.get(enrollment.studentId))))
     .filter((student): student is Doc<"users"> => Boolean(student))
     .sort(sortStudentsByName)

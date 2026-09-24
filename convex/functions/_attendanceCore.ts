@@ -8,6 +8,7 @@ import {
 } from "./_attendanceAggregates";
 import { advanceAttendanceSummaryRevision } from "./_attendanceSummaries";
 import { getEasternDayBounds } from "./_tz";
+import { MAX_ACTIVE_CODE_ROWS, takeRequired } from "./_bounded";
 
 export const ATTENDANCE_CODE_LENGTH = 4;
 
@@ -68,10 +69,10 @@ async function archiveActiveAttendanceCode(ctx: MutationCtx, activeCode: Doc<"ac
 }
 
 async function archiveActiveAttendanceCodesForSection(ctx: MutationCtx, sectionId: Id<"sections">, now: number) {
-  const activeCodes = await ctx.db
+  const activeCodes = await takeRequired(ctx.db
     .query("activeAttendanceCodes")
-    .withIndex("by_section", (q) => q.eq("sectionId", sectionId))
-    .collect();
+    .withIndex("by_section", (q) => q.eq("sectionId", sectionId)),
+    MAX_ACTIVE_CODE_ROWS, "Active attendance codes");
   for (const activeCode of activeCodes) {
     await archiveActiveAttendanceCode(ctx, activeCode);
   }

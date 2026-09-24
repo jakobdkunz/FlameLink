@@ -1,4 +1,5 @@
 import * as rv from "./_returnValidators";
+import { MAX_CLASS_DAY_ROWS, takeRequired } from "./_bounded";
 import { v, ConvexError } from "convex/values";
 import { internalMutation, mutation, query } from "../_generated/server";
 import type { QueryCtx, MutationCtx } from "../_generated/server";
@@ -143,10 +144,10 @@ export const getAttendanceRecords = query({
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
     await requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id);
-    return await ctx.db
+    return await takeRequired(ctx.db
       .query("attendanceRecords")
-      .withIndex("by_classDay", (q) => q.eq("classDayId", args.classDayId))
-      .collect();
+      .withIndex("by_classDay", (q) => q.eq("classDayId", args.classDayId)),
+      MAX_CLASS_DAY_ROWS, "Class-day attendance records");
   },
 });
 
@@ -253,10 +254,10 @@ export const getManualStatusChanges = query({
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
     await requireTeacherOwnershipForClassDay(ctx, args.classDayId, user._id);
-    return await ctx.db
+    return await takeRequired(ctx.db
       .query("manualStatusChanges")
-      .withIndex("by_classDay", (q) => q.eq("classDayId", args.classDayId))
-      .collect();
+      .withIndex("by_classDay", (q) => q.eq("classDayId", args.classDayId)),
+      MAX_CLASS_DAY_ROWS, "Class-day manual changes");
   },
 });
 

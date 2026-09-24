@@ -35,6 +35,10 @@ export function analyzeSource(file, text) {
   function walk(node) {
     if (node.kind === ts.SyntaxKind.AnyKeyword) finding('explicit-any', node);
     if (ts.isIdentifier(node) && node.text === 'anyApi') finding('untyped-api', node);
+    if (file.startsWith('convex/functions/') && ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'collect') {
+      finding('unbounded-collect', node);
+    }
     if (ts.isCatchClause(node) && node.block.statements.length === 0) finding('empty-catch', node);
     if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'catch') {
       const callback = node.arguments[0];
@@ -93,7 +97,11 @@ export function checkArchitecture(actual, baseline, policies, legacyValidators =
     const key = [finding.file, finding.rule, finding.fingerprint].join(':');
     const count = (seen.get(key) ?? 0) + 1;
     seen.set(key, count);
-    if (count > (allowances.get(key) ?? 0)) failures.push(`${finding.file}:${finding.line}: new ${finding.rule}. Use typed APIs and handle errors explicitly.`);
+    if (count > (allowances.get(key) ?? 0)) failures.push(
+      finding.rule === 'unbounded-collect'
+        ? `${finding.file}:${finding.line}: new unbounded .collect(); use pagination or an explicit checked bound.`
+        : `${finding.file}:${finding.line}: new ${finding.rule}. Use typed APIs and handle errors explicitly.`
+    );
   }
   for (const [name, operation] of Object.entries(actual.operations)) {
     const policy = policies[name];

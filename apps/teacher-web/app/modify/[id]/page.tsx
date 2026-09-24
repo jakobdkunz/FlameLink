@@ -78,25 +78,11 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
     (params.id && teacherReady) ? { id: params.id as Id<'sections'>, ...demoArgs } : "skip"
   ) as SectionAccessStatus | undefined;
   const section = sectionAccess?.status === "ok" ? sectionAccess.section : null;
-  const enrollments = useQuery(
-    api.functions.enrollments.getBySection,
+  const rosterStudents = useQuery(
+    api.functions.enrollments.getStudentsBySection,
     (params.id && teacherReady && sectionAccess?.status === "ok") ? { sectionId: params.id as Id<'sections'>, ...demoArgs } : "skip"
   );
-  const allStudents = useQuery(api.functions.users.list, teacherReady ? { role: "STUDENT", ...demoArgs } : "skip");
-  
-  // Combine enrollments with student data
-  const students = useMemo(() => {
-    if (!enrollments || !allStudents) return [];
-    return enrollments.map((enrollment: { studentId: Id<'users'> }) => {
-      const student = allStudents.find((s: { _id: Id<'users'>; email: string; firstName: string; lastName: string }) => s._id === enrollment.studentId);
-      return student ? {
-        id: student._id,
-        email: student.email,
-        firstName: student.firstName,
-        lastName: student.lastName
-      } : null;
-    }).filter(Boolean) as Student[];
-  }, [enrollments, allStudents]);
+  const students: Student[] = rosterStudents ?? [];
 
   // Convex mutations
   const addStudent = useMutation(api.functions.enrollments.addStudent);
@@ -497,7 +483,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
           </div>
         )}
         <div className="space-y-3">
-          {(!section || !enrollments || !allStudents) ? (
+          {(!section || !rosterStudents) ? (
             <div className="space-y-2">
               {[...Array(5)].map((_, i) => (
                 <div key={i} className="p-3 border rounded-lg bg-white/50 flex flex-col sm:flex-row sm:items-center gap-3">

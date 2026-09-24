@@ -1,4 +1,6 @@
 import * as rv from "./_returnValidators";
+import { exportPageResult, getSectionExportPage } from "./_export";
+import { MAX_USER_COURSES, takeRequired } from "./_bounded";
 import { v } from "convex/values";
 import { query, mutation } from "../_generated/server";
 import type { Id, Doc } from "../_generated/dataModel";
@@ -241,12 +243,11 @@ export const getStudentHistory = query({
     if (currentStudent._id !== args.studentId) throw new Error("Forbidden");
     const now = Date.now();
     // Get all sections the student is enrolled in
-    const enrollments = await ctx.db
+    const enrollments = await takeRequired(ctx.db
       .query("enrollments")
       .withIndex("by_student_removedAt", (q) =>
         q.eq("studentId", args.studentId).eq("removedAt", undefined)
-      )
-      .collect();
+      ), MAX_USER_COURSES, "Student sections");
 
     const sections = (await Promise.all(enrollments.map(e => ctx.db.get(e.sectionId))))
       .filter((s): s is Doc<"sections"> => s !== null && s.archivedAt === undefined);
@@ -415,79 +416,17 @@ export const getStudentHistory = query({
   },
 });
 
-// Export all days and student statuses for a section as a flat matrix
+// Return bounded raw facts. The browser resolves statuses and creates the CSV.
 export const exportSectionHistory = query({
-  returns: rv.historyExport,
-  args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
+  returns: exportPageResult,
+  args: {
+    sectionId: v.id("sections"),
+    cursor: v.union(v.string(), v.null()),
+    demoUserEmail: v.optional(v.string()),
+  },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
-    await requireTeacherOwnsSection(ctx, args.sectionId as Id<'sections'>, teacher._id);
-    const now = Date.now();
-
-    // Get all active class days for this section, ordered by date asc
-    const classDays = (await getActiveClassDaysForSection(ctx, args.sectionId as Id<"sections">))
-      .sort((a, b) => (a.date as number) - (b.date as number));
-    const classDayIds = classDays.map(cd => cd._id as Id<'classDays'>);
-
-    // Get enrollments and students
-    const enrollments = await ctx.db
-      .query("enrollments")
-      .withIndex("by_section", (q) => q.eq("sectionId", args.sectionId))
-      .collect();
-    const studentIds = enrollments.map(e => e.studentId as Id<'users'>);
-    const enrollmentByStudent = new Map(enrollments.map(e => [e.studentId as Id<'users'>, e]));
-    const studentDocs = await Promise.all(studentIds.map(id => ctx.db.get(id)));
-    const students = studentDocs
-      .filter((s): s is Doc<'users'> => Boolean(s))
-      .map(s => ({ id: s._id as Id<'users'>, firstName: s.firstName, lastName: s.lastName, email: s.email }));
-
-    // Attendance and manual changes
-    const attendanceRecords = classDayIds.length > 0
-      ? (await Promise.all(
-          classDayIds.map((id) =>
-            ctx.db
-              .query("attendanceRecords")
-              .withIndex("by_classDay", (q) => q.eq("classDayId", id))
-              .collect()
-          )
-        )).flat()
-      : [];
-    const manualChanges = classDayIds.length > 0
-      ? (await Promise.all(
-          classDayIds.map((id) =>
-            ctx.db
-              .query("manualStatusChanges")
-              .withIndex("by_classDay", (q) => q.eq("classDayId", id))
-              .collect()
-          )
-        )).flat()
-      : [];
-
-    const attendanceMap = new Map<string, Doc<'attendanceRecords'>>();
-    for (const ar of attendanceRecords) attendanceMap.set(`${ar.classDayId}-${ar.studentId}`, ar as Doc<'attendanceRecords'>);
-    const manualMap = new Map<string, Doc<'manualStatusChanges'>>();
-    for (const mc of manualChanges) manualMap.set(`${mc.classDayId}-${mc.studentId}`, mc as Doc<'manualStatusChanges'>);
-
-    // Build day headers (ISO YYYY-MM-DD in ET)
-    const days = classDays.map(cd => new Date(getEasternDayBounds(cd.date as number).startMs).toISOString().split('T')[0]);
-
-    // Build rows per student with final status per day
-    const rows = students.map((s) => {
-      const statuses = classDays.map((classDay): "PRESENT" | "ABSENT" | "EXCUSED" | "NOT_JOINED" | "BLANK" => {
-        const k = `${classDay._id}-${s.id}`;
-        const ar = attendanceMap.get(k);
-        const mc = manualMap.get(k);
-        return resolveAttendanceCell({
-          classDay,
-          enrollment: enrollmentByStudent.get(s.id as Id<"users">) ?? null,
-          attendance: ar ?? null,
-          manual: mc ?? null,
-          now,
-        }).status;
-      });
-      return { firstName: s.firstName, lastName: s.lastName, email: s.email, statuses };
-    });
-
-    return { days, rows };
+    await requireTeacherOwnsSection(ctx, args.sectionId, teacher._id);
+    return getSectionExportPage(ctx, args.sectionId, args.cursor);
   },
 });

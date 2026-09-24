@@ -1,4 +1,6 @@
 import * as rv from "./_returnValidators";
+import { exportPageResult, getSectionExportPage } from "./_export";
+import { MAX_COURSE_MEMBERSHIP_ROWS, MAX_POLL_ANSWERS, MAX_SECTION_INSTRUCTORS, MAX_WORD_CLOUD_ANSWERS, takeRequired } from "./_bounded";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -407,12 +409,11 @@ async function getSectionInstructorSnapshot(
   if (!section) return null;
 
   const activeInstructorRows = options.includeStudents
-    ? await ctx.db
+    ? await takeRequired(ctx.db
         .query("sectionInstructors")
         .withIndex("by_section_removedAt", (q) =>
           q.eq("sectionId", sectionId).eq("removedAt", undefined)
-        )
-        .collect()
+        ), MAX_SECTION_INSTRUCTORS, "Canvas section instructors")
     : [];
   const activeInstructorIds = options.includeStudents
     ? Array.from(
@@ -736,10 +737,10 @@ export const syncCanvasRoster = mutation({
       }
     }
 
-    const currentInstructorRows = await ctx.db
+    const currentInstructorRows = await takeRequired(ctx.db
       .query("sectionInstructors")
-      .withIndex("by_section", (q) => q.eq("sectionId", section._id))
-      .collect();
+      .withIndex("by_section", (q) => q.eq("sectionId", section._id)),
+      MAX_SECTION_INSTRUCTORS, "Canvas section instructors");
     for (const row of currentInstructorRows) {
       if (activeInstructorIds.has(row.instructorId)) {
         if (row.removedAt !== undefined) {
@@ -755,10 +756,10 @@ export const syncCanvasRoster = mutation({
       }
     }
 
-    const currentEnrollments = await ctx.db
+    const currentEnrollments = await takeRequired(ctx.db
       .query("enrollments")
-      .withIndex("by_section", (q) => q.eq("sectionId", section._id))
-      .collect();
+      .withIndex("by_section", (q) => q.eq("sectionId", section._id)),
+      MAX_COURSE_MEMBERSHIP_ROWS, "Canvas section enrollments");
     for (const enrollment of currentEnrollments) {
       if (activeStudentIds.has(enrollment.studentId)) {
         if (enrollment.removedAt !== undefined) {
@@ -1283,10 +1284,11 @@ export const getCanvasStudentHistory = query({
 });
 
 export const exportCanvasSectionHistory = query({
-  returns: rv.historyExport,
+  returns: exportPageResult,
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
+    cursor: v.union(v.string(), v.null()),
   },
   handler: async (ctx, args) => {
     await requireCanvasSessionForSection(ctx, {
@@ -1295,23 +1297,7 @@ export const exportCanvasSectionHistory = query({
       role: "teacher",
       scope: "attendance:read:section",
     });
-
-    const history = await getCanvasSectionHistoryForSection(ctx, args.sectionId, 0, 10000, {
-      studentLimit: 10000,
-      maxStudentLimit: 10000,
-    });
-    return {
-      days: history.days.map((day: { date: string }) => day.date),
-      rows: history.students.map((student: { id: string; firstName: string; lastName: string; email: string }) => {
-        const recordRow = history.records.find((record: { studentId: string }) => String(record.studentId) === String(student.id));
-        return {
-          firstName: student.firstName,
-          lastName: student.lastName,
-          email: student.email,
-          statuses: history.days.map((_day: unknown, index: number) => recordRow?.records?.[index]?.status ?? "BLANK"),
-        };
-      }),
-    };
+    return getSectionExportPage(ctx, args.sectionId, args.cursor);
   },
 });
 
@@ -1695,7 +1681,7 @@ export const getCanvasWordCloudResults = query({
     });
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.sectionId !== args.sectionId) throw new Error("Word cloud session not found");
-    const answers = await ctx.db.query("wordCloudAnswers").withIndex("by_session", (q) => q.eq("sessionId", args.sessionId)).collect();
+    const answers = await takeRequired(ctx.db.query("wordCloudAnswers").withIndex("by_session", (q) => q.eq("sessionId", args.sessionId)), MAX_WORD_CLOUD_ANSWERS, "Canvas word-cloud answers");
     const counts = new Map<string, number>();
     for (const answer of answers) counts.set(answer.text, (counts.get(answer.text) || 0) + 1);
     return {
@@ -1722,7 +1708,7 @@ export const getCanvasPollResults = query({
     });
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.sectionId !== args.sectionId) throw new Error("Poll session not found");
-    const answers = await ctx.db.query("pollAnswers").withIndex("by_session", (q) => q.eq("sessionId", args.sessionId)).collect();
+    const answers = await takeRequired(ctx.db.query("pollAnswers").withIndex("by_session", (q) => q.eq("sessionId", args.sessionId)), MAX_POLL_ANSWERS, "Canvas poll answers");
     const options = JSON.parse(String(session.optionsJson ?? "[]")) as string[];
     const countsByOption = new Map<number, number>();
     for (const answer of answers) {

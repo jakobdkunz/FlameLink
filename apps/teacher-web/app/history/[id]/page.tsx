@@ -6,6 +6,8 @@ import { Card, Badge, Button, Skeleton, Modal, AttendanceHistorySkeleton } from 
 import { HiOutlineArrowPath, HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
 import {
   batchAttendanceSummaryStudentIds,
+  buildAttendanceExport,
+  downloadAttendanceExport,
   formatDateMDY,
   getEasternDayBounds,
   getEasternStartOfDay,
@@ -628,31 +630,11 @@ function HistoryPageCore({
       setExportOpen(true);
       setExporting(true);
       if (!params.id) throw new Error('Missing section id');
-      const data = await convex.query(api.functions.history.exportSectionHistory, { sectionId, ...demoArgs });
-      const { days, rows } = data as { days: string[]; rows: Array<{ firstName: string; lastName: string; email: string; statuses: string[] }>; };
-      const header = ['First Name', 'Last Name', 'Email', ...days];
-      const lines = [header];
-      for (const r of rows) {
-        lines.push([r.firstName, r.lastName, r.email, ...r.statuses.map(s => s || 'BLANK')]);
-      }
-      const csv = lines.map(cols => cols.map((c) => {
-        const v = String(c ?? '');
-        // Escape quotes and wrap fields containing commas, quotes or newlines
-        if (/[",\n]/.test(v)) {
-          return '"' + v.replace(/"/g, '""') + '"';
-        }
-        return v;
-      }).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const urlObj = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = urlObj;
+      const blob = await buildAttendanceExport((cursor) =>
+        convex.query(api.functions.history.exportSectionHistory, { sectionId, cursor, ...demoArgs }),
+      );
       const date = new Date().toISOString().slice(0,10);
-      a.download = `attendance_${params.id}_${date}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(urlObj);
+      downloadAttendanceExport(blob, `attendance_${params.id}_${date}.csv`);
       setExporting(false);
       setExportOpen(false);
     } catch (e: unknown) {

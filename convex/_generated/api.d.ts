@@ -14,7 +14,9 @@ import type * as functions__attendanceAggregates from "../functions/_attendanceA
 import type * as functions__attendanceCore from "../functions/_attendanceCore.js";
 import type * as functions__attendanceSummaries from "../functions/_attendanceSummaries.js";
 import type * as functions__auth from "../functions/_auth.js";
+import type * as functions__bounded from "../functions/_bounded.js";
 import type * as functions__canvasAuth from "../functions/_canvasAuth.js";
+import type * as functions__export from "../functions/_export.js";
 import type * as functions__historyRoster from "../functions/_historyRoster.js";
 import type * as functions__identity from "../functions/_identity.js";
 import type * as functions__rateLimit from "../functions/_rateLimit.js";
@@ -49,7 +51,9 @@ declare const fullApi: ApiFromModules<{
   "functions/_attendanceCore": typeof functions__attendanceCore;
   "functions/_attendanceSummaries": typeof functions__attendanceSummaries;
   "functions/_auth": typeof functions__auth;
+  "functions/_bounded": typeof functions__bounded;
   "functions/_canvasAuth": typeof functions__canvasAuth;
+  "functions/_export": typeof functions__export;
   "functions/_historyRoster": typeof functions__historyRoster;
   "functions/_identity": typeof functions__identity;
   "functions/_rateLimit": typeof functions__rateLimit;

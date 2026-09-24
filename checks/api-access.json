@@ -795,6 +795,19 @@
       "tests/api-access.test.ts"
     ]
   },
+  "functions/enrollments:getStudentsBySection": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Only section instructors may read enrolled students in the roster editor.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, teacher._id)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
   "functions/enrollments:getByStudent": {
     "kind": "query",
     "access": "student",
@@ -902,7 +915,7 @@
     "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
     "guards": [
       "requireTeacher(ctx, args.demoUserEmail)",
-      "requireTeacherOwnsSection(ctx, args.sectionId as Id<'sections'>, teacher._id)"
+      "requireTeacherOwnsSection(ctx, args.sectionId, teacher._id)"
     ],
     "legacyValidators": false,
     "tests": [

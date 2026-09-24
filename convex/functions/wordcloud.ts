@@ -1,4 +1,5 @@
 import * as rv from "./_returnValidators";
+import { MAX_WORD_CLOUD_ANSWERS, takeRequired } from "./_bounded";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
@@ -101,10 +102,10 @@ export const getResults = query({
       }
     }
 
-    const answers = await ctx.db
+    const answers = await takeRequired(ctx.db
       .query("wordCloudAnswers")
-      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-      .collect();
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId)),
+      MAX_WORD_CLOUD_ANSWERS, "Word-cloud answers");
 
     // Group by text and count occurrences
     const wordCounts = new Map<string, number>();
@@ -174,10 +175,10 @@ export const getAnswers = query({
     const session = await ctx.db.get(args.sessionId);
     if (!session) return [];
     await requireTeacherOwnsSection(ctx, session.sectionId, teacher._id);
-    return await ctx.db
+    return await takeRequired(ctx.db
       .query("wordCloudAnswers")
-      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-      .collect();
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId)),
+      MAX_WORD_CLOUD_ANSWERS, "Word-cloud answers");
   },
 });
 

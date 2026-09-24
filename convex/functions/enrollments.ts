@@ -1,4 +1,5 @@
 import * as rv from "./_returnValidators";
+import { MAX_COURSE_MEMBERSHIP_ROWS, MAX_USER_COURSES, takeRequired } from "./_bounded";
 import { v, ConvexError } from "convex/values";
 import type { MutationCtx } from "../_generated/server";
 import { findOrCreateRosterStudent, rosterEmail, rosterName } from "./_roster";
@@ -98,13 +99,40 @@ export const getBySection = query({
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
-    const rows = await ctx.db
+    const rows = await takeRequired(ctx.db
       .query("enrollments")
       .withIndex("by_section_removedAt", (q) =>
         q.eq("sectionId", args.sectionId).eq("removedAt", undefined)
-      )
-      .collect();
+      ), MAX_COURSE_MEMBERSHIP_ROWS, "Section enrollments");
     return rows;
+  },
+});
+
+// The roster editor needs names only for members of this section. Looking up
+// every student in the institution made a single course depend on global size.
+export const getStudentsBySection = query({
+  returns: v.array(v.object({
+    id: v.id("users"),
+    firstName: v.string(),
+    lastName: v.string(),
+    email: v.string(),
+  })),
+  args: { sectionId: v.id("sections"), demoUserEmail: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    await requireTeacherOwnsSection(ctx, args.sectionId, teacher._id);
+    const enrollments = await takeRequired(ctx.db
+      .query("enrollments")
+      .withIndex("by_section_removedAt", (q) =>
+        q.eq("sectionId", args.sectionId).eq("removedAt", undefined)
+      ), MAX_COURSE_MEMBERSHIP_ROWS, "Section roster");
+    const users = await Promise.all(enrollments.map((enrollment) => ctx.db.get(enrollment.studentId)));
+    return users.filter((user) => user !== null).map((user) => ({
+      id: user._id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+    }));
   },
 });
 
@@ -123,7 +151,7 @@ export const getByStudent = query({
           .withIndex("by_student_removedAt", (q) =>
             q.eq("studentId", args.studentId).eq("removedAt", undefined)
           );
-    const rows = await enrollmentQuery.collect();
+    const rows = await takeRequired(enrollmentQuery, MAX_USER_COURSES, "Student enrollments");
     const visible = await Promise.all(rows.map(async e => {
       const section = await ctx.db.get(e.sectionId);
       return section && section.archivedAt === undefined ? e : null;

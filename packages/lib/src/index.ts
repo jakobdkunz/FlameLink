@@ -20,6 +20,7 @@ export function formatDateFromTimestamp(timestamp: number): string {
 }
 
 export { isValidEmail } from './email';
+export { buildAttendanceExport, downloadAttendanceExport, type AttendanceExportPage } from './attendance-export';
 export { getWorkosRedirectUri } from './workos';
 export {
   ATTENDANCE_CODE_LENGTH,

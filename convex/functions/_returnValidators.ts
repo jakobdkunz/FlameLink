@@ -160,16 +160,6 @@ export const studentHistory = v.object({
   offset: v.number(),
   limit: v.number(),
 });
-export const historyExport = v.object({
-  days: v.array(v.string()),
-  rows: v.array(v.object({
-    firstName: v.string(),
-    lastName: v.string(),
-    email: v.string(),
-    statuses: v.array(attendanceStatus),
-  })),
-});
-
 export const wordCloudResults = v.object({
   session: wordCloudSessionDoc,
   results: v.array(v.object({ text: v.string(), count: v.number() })),

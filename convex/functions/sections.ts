@@ -1,4 +1,5 @@
 import * as rv from "./_returnValidators";
+import { MAX_SECTION_INSTRUCTORS, MAX_USER_COURSES, takeRequired } from "./_bounded";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -279,12 +280,11 @@ export const getByIds = query({
       return sections.filter((s) => allowed.has(s._id));
     }
     // Student: return only sections where the student is enrolled
-    const enrollments = await ctx.db
+    const enrollments = await takeRequired(ctx.db
       .query("enrollments")
       .withIndex("by_student_removedAt", (q) =>
         q.eq("studentId", user._id).eq("removedAt", undefined)
-      )
-      .collect();
+      ), MAX_USER_COURSES, "Student sections");
     const allowed = new Set(enrollments.map((e) => e.sectionId));
     return sections.filter((s) => allowed.has(s._id));
   },
@@ -324,12 +324,11 @@ export const getDetailsByIds = query({
     }
 
     // Student: return only sections where the student is enrolled
-    const enrollments = await ctx.db
+    const enrollments = await takeRequired(ctx.db
       .query("enrollments")
       .withIndex("by_student_removedAt", (q) =>
         q.eq("studentId", user._id).eq("removedAt", undefined)
-      )
-      .collect();
+      ), MAX_USER_COURSES, "Student sections");
     const allowed = new Set(enrollments.map((e) => e.sectionId));
     const filtered = sections.filter((s) => allowed.has(s._id));
     // Fetch instructor docs
@@ -370,12 +369,11 @@ export const getInstructors = query({
     const section = await ctx.db.get(args.sectionId);
     if (!section) throw new Error("Forbidden");
 
-    const coInstructors = await ctx.db
+    const coInstructors = await takeRequired(ctx.db
       .query("sectionInstructors")
       .withIndex("by_section_removedAt", (q) =>
         q.eq("sectionId", args.sectionId).eq("removedAt", undefined)
-      )
-      .collect();
+      ), MAX_SECTION_INSTRUCTORS, "Section instructors");
 
     const instructorIds = Array.from(
       new Set([

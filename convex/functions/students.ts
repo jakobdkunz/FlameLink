@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import { query } from "../_generated/server";
 import type { Doc } from "../_generated/dataModel";
 import { requireStudent } from "./_auth";
+import { MAX_USER_COURSES, takeRequired } from "./_bounded";
 
 export const getActiveInteractive = query({
   returns: rv.activeInteractive,
@@ -14,12 +15,11 @@ export const getActiveInteractive = query({
     const currentStudent = await requireStudent(ctx, args.demoUserEmail);
     if (currentStudent._id !== args.studentId) return null;
     // Get student's enrollments
-    const enrollments = await ctx.db
+    const enrollments = await takeRequired(ctx.db
       .query("enrollments")
       .withIndex("by_student_removedAt", (q) =>
         q.eq("studentId", args.studentId).eq("removedAt", undefined)
-      )
-      .collect();
+      ), MAX_USER_COURSES, "Student sections");
 
     const sections = await Promise.all(enrollments.map(e => ctx.db.get(e.sectionId)));
     const sectionIds = sections.flatMap(s => s && s.archivedAt === undefined ? [s._id] : []);

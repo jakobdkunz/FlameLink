@@ -1,5 +1,6 @@
 import * as rv from "./_returnValidators";
 import { v } from "convex/values";
+import { paginationOptsValidator, paginationResultValidator } from "convex/server";
 import { mutation, query } from "../_generated/server";
 import { requireCurrentUser, requireTeacher } from "./_auth";
 import { findOrCreateRosterStudent, rosterEmail, rosterName } from "./_roster";
@@ -54,26 +55,23 @@ export const create = mutation({
 });
 
 export const list = query({
-  returns: v.array(rv.userDoc),
+  returns: paginationResultValidator(rv.userDoc),
   args: {
     role: v.optional(v.union(v.literal("TEACHER"), v.literal("STUDENT"))),
+    paginationOpts: paginationOptsValidator,
     demoUserEmail: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     // Teachers may list students; students may not list users
-    const teacher = await requireTeacher(ctx, args.demoUserEmail);
-    if (args.role) {
-      const role = args.role;
-      return await ctx.db
-        .query("users")
-        .withIndex("by_role", (q) => q.eq("role", role))
-        .collect();
-    }
-    // Avoid full table scans: default to listing only students for teachers
+    await requireTeacher(ctx, args.demoUserEmail);
+    const role = args.role ?? "STUDENT";
     return await ctx.db
       .query("users")
-      .withIndex("by_role", (q) => q.eq("role", "STUDENT"))
-      .collect();
+      .withIndex("by_role", (q) => q.eq("role", role))
+      .paginate({
+        ...args.paginationOpts,
+        numItems: Math.max(1, Math.min(100, Math.floor(args.paginationOpts.numItems))),
+      });
   },
 });
 

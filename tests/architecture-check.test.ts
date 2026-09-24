@@ -36,6 +36,12 @@ it('flags untyped code and empty error handlers, but not words in strings', () =
   expect(findings.map(f => f.rule)).toEqual(['explicit-any', 'empty-catch']);
 });
 
+it('rejects unbounded Convex collect calls', () => {
+  const actual = analyzeSource(file, 'export const rows = async ctx => ctx.db.query("users").collect();');
+  expect(actual.findings.map(f => f.rule)).toContain('unbounded-collect');
+  expect(checkArchitecture(actual, [], {})).toEqual(expect.arrayContaining([expect.stringContaining('unbounded .collect()')]));
+});
+
 it('a baseline exemption does not allow another copy of the same problem', () => {
   const actual = analyzeSource('apps/example.ts', 'let x: any;');
   const finding = actual.findings[0];

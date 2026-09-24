@@ -8,7 +8,7 @@ type RouteContext = {
   };
 };
 
-export async function GET(_request: Request, { params }: RouteContext) {
+export async function GET(request: Request, { params }: RouteContext) {
   const resolved = await readCourseSession(params.courseId);
   if ('error' in resolved) return resolved.error;
   if (resolved.session.role !== 'teacher') {
@@ -20,6 +20,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     const data = await convex.query(api.functions.canvas.exportCanvasSectionHistory, {
       sectionId: resolved.sectionId,
       canvasSessionToken: resolved.gatewaySessionToken,
+      cursor: new URL(request.url).searchParams.get('cursor'),
     });
     return NextResponse.json(data);
   } catch (error) {

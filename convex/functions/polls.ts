@@ -1,4 +1,5 @@
 import * as rv from "./_returnValidators";
+import { MAX_POLL_ANSWERS, takeRequired } from "./_bounded";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
@@ -103,10 +104,10 @@ export const getResults = query({
       }
     }
 
-    const answers = await ctx.db
+    const answers = await takeRequired(ctx.db
       .query("pollAnswers")
-      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId))
-      .collect();
+      .withIndex("by_session", (q) => q.eq("sessionId", args.sessionId)),
+      MAX_POLL_ANSWERS, "Poll answers");
 
     const options = JSON.parse(session.optionsJson);
     const results = options.map((option: string, idx: number) => ({

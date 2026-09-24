@@ -8,6 +8,8 @@ import { useMutation, useQueries, useQuery, type RequestForQueries } from 'conve
 import { HiOutlineArrowPath, HiOutlineDocumentArrowDown, HiOutlineMagnifyingGlass } from 'react-icons/hi2';
 import {
   batchAttendanceSummaryStudentIds,
+  buildAttendanceExport,
+  downloadAttendanceExport,
   getEasternDayBounds,
   getEasternStartOfDay,
 } from '@flamelink/lib';
@@ -429,25 +431,14 @@ export function TeacherCanvasHistory({
     setExporting(true);
     setError(null);
     try {
-      const response = await fetch(`/api/course/${encodeURIComponent(courseId)}/history/export`, { cache: 'no-store' });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || 'Unable to export course history');
-      const rows = payload.rows as Array<{ firstName: string; lastName: string; email: string; statuses: string[] }>;
-      const header = ['First Name', 'Last Name', 'Email', ...(payload.days as string[])];
-      const lines = [header, ...rows.map((row) => [row.firstName, row.lastName, row.email, ...row.statuses.map((status) => status || 'BLANK')])];
-      const csv = lines.map((cols) => cols.map((col) => {
-        const value = String(col ?? '');
-        return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
-      }).join(',')).join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `attendance_${courseId}_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      const blob = await buildAttendanceExport(async (cursor) => {
+        const url = `/api/course/${encodeURIComponent(courseId)}/history/export${cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`}`;
+        const response = await fetch(url, { cache: 'no-store' });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Unable to export course history');
+        return payload;
+      });
+      downloadAttendanceExport(blob, `attendance_${courseId}_${new Date().toISOString().slice(0, 10)}.csv`);
     } catch (exportError) {
       setError(exportError instanceof Error ? exportError.message : 'Unable to export course history');
     } finally {
