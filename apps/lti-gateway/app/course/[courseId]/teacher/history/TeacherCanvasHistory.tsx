@@ -431,13 +431,28 @@ export function TeacherCanvasHistory({
     setExporting(true);
     setError(null);
     try {
-      const blob = await buildAttendanceExport(async (cursor) => {
-        const url = `/api/course/${encodeURIComponent(courseId)}/history/export${cursor === null ? '' : `?cursor=${encodeURIComponent(cursor)}`}`;
-        const response = await fetch(url, { cache: 'no-store' });
+      const exportUrl = `/api/course/${encodeURIComponent(courseId)}/history/export`;
+      const fetchExport = async (params: URLSearchParams) => {
+        const response = await fetch(`${exportUrl}?${params}`, { cache: 'no-store' });
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || 'Unable to export course history');
         return payload;
-      });
+      };
+      const blob = await buildAttendanceExport(
+        (cursor) => {
+          const params = new URLSearchParams();
+          if (cursor !== null) params.set('cursor', cursor);
+          return fetchExport(params);
+        },
+        {
+          fetchFactsPage: (studentId, attendanceCursor, manualCursor) => {
+            const params = new URLSearchParams({ studentId });
+            if (attendanceCursor !== null) params.set('attendanceCursor', attendanceCursor);
+            if (manualCursor !== null) params.set('manualCursor', manualCursor);
+            return fetchExport(params);
+          },
+        },
+      );
       downloadAttendanceExport(blob, `attendance_${courseId}_${new Date().toISOString().slice(0, 10)}.csv`);
     } catch (exportError) {
       setError(exportError instanceof Error ? exportError.message : 'Unable to export course history');

@@ -363,12 +363,36 @@
       "tests/api-access.test.ts"
     ]
   },
-  "functions/canvas:syncCanvasRoster": {
+  "functions/canvas:beginCanvasRosterSync": {
     "kind": "mutation",
     "access": "canvas",
     "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
     "guards": [
-      "requireGatewaySessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", })"
+      "requireCanvasRosterSyncSection(ctx, args.sectionId, args.canvasSessionToken)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:syncCanvasRosterBatch": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas gateway session tied to the section and current roster sync.",
+    "guards": [
+      "requireCanvasRosterSyncSection(ctx, args.sectionId, args.canvasSessionToken, args.syncId)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:finishCanvasRosterSyncPage": {
+    "kind": "mutation",
+    "access": "canvas",
+    "reason": "Verified Canvas gateway session tied to the section and current roster sync.",
+    "guards": [
+      "requireCanvasRosterSyncSection(ctx, args.sectionId, args.canvasSessionToken, args.syncId)"
     ],
     "legacyValidators": false,
     "tests": [
@@ -523,6 +547,18 @@
     "kind": "query",
     "access": "canvas",
     "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "guards": [
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/canvas:exportCanvasSectionHistoryFacts": {
+    "kind": "query",
+    "access": "canvas",
+    "reason": "Verified instructor Canvas session can read bounded export facts for its section.",
     "guards": [
       "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"attendance:read:section\", })"
     ],
@@ -915,6 +951,19 @@
     "kind": "query",
     "access": "course",
     "reason": "Section ownership or co-instructor membership enforced; student reads require enrollment.",
+    "guards": [
+      "requireTeacher(ctx, args.demoUserEmail)",
+      "requireTeacherOwnsSection(ctx, args.sectionId, teacher._id)"
+    ],
+    "legacyValidators": false,
+    "tests": [
+      "tests/api-access.test.ts"
+    ]
+  },
+  "functions/history:exportSectionHistoryFacts": {
+    "kind": "query",
+    "access": "course",
+    "reason": "Section instructor can read bounded export facts for a student in that section.",
     "guards": [
       "requireTeacher(ctx, args.demoUserEmail)",
       "requireTeacherOwnsSection(ctx, args.sectionId, teacher._id)"

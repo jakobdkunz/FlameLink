@@ -1,5 +1,5 @@
 import * as rv from "./_returnValidators";
-import { exportPageResult, getSectionExportPage } from "./_export";
+import { exportFactsPageResult, exportPageResult, getSectionExportFactsPage, getSectionExportPage } from "./_export";
 import { MAX_USER_COURSES, takeRequired } from "./_bounded";
 import { v } from "convex/values";
 import { query, mutation } from "../_generated/server";
@@ -428,5 +428,21 @@ export const exportSectionHistory = query({
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
     await requireTeacherOwnsSection(ctx, args.sectionId, teacher._id);
     return getSectionExportPage(ctx, args.sectionId, args.cursor);
+  },
+});
+
+export const exportSectionHistoryFacts = query({
+  returns: exportFactsPageResult,
+  args: {
+    sectionId: v.id("sections"),
+    studentId: v.id("users"),
+    attendanceCursor: v.union(v.string(), v.null()),
+    manualCursor: v.union(v.string(), v.null()),
+    demoUserEmail: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    await requireTeacherOwnsSection(ctx, args.sectionId, teacher._id);
+    return getSectionExportFactsPage(ctx, args.sectionId, args.studentId, args.attendanceCursor, args.manualCursor);
   },
 });

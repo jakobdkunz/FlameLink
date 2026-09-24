@@ -11,6 +11,7 @@ describe('browser attendance export', () => {
           id: 'student-1', firstName: 'Ada, Jr.', lastName: 'Lee', email: 'ada@example.com',
           enrollment: { createdAt: date - 86_400_000 },
           attendance: [{ classDayId: 'day-1', status: 'PRESENT' }], manual: [],
+          attendanceCursor: null, manualCursor: null,
         }],
         continueCursor: 'next', isDone: false,
       },
@@ -20,11 +21,13 @@ describe('browser attendance export', () => {
           {
             id: 'student-2', firstName: 'Bea', lastName: 'Smith', email: 'bea@example.com',
             enrollment: { createdAt: date - 86_400_000 }, attendance: [], manual: [],
+            attendanceCursor: null, manualCursor: null,
           },
           {
             id: 'student-3', firstName: 'Cy', lastName: 'Jones', email: 'cy@example.com',
             enrollment: { createdAt: date - 86_400_000 }, attendance: [],
             manual: [{ classDayId: 'day-1', status: 'EXCUSED' }],
+            attendanceCursor: null, manualCursor: null,
           },
         ],
         continueCursor: 'done', isDone: true,
@@ -35,7 +38,7 @@ describe('browser attendance export', () => {
     const csv = await buildAttendanceExport(async (cursor) => {
       cursors.push(cursor);
       return pages[cursors.length - 1];
-    }, (count) => progress.push(count));
+    }, { onProgress: (count) => progress.push(count) });
 
     expect(cursors).toEqual([null, 'next']);
     expect(progress).toEqual([1, 3]);

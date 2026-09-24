@@ -630,8 +630,14 @@ function HistoryPageCore({
       setExportOpen(true);
       setExporting(true);
       if (!params.id) throw new Error('Missing section id');
-      const blob = await buildAttendanceExport((cursor) =>
-        convex.query(api.functions.history.exportSectionHistory, { sectionId, cursor, ...demoArgs }),
+      const blob = await buildAttendanceExport(
+        (cursor) => convex.query(api.functions.history.exportSectionHistory, { sectionId, cursor, ...demoArgs }),
+        {
+          fetchFactsPage: (studentId, attendanceCursor, manualCursor) =>
+            convex.query(api.functions.history.exportSectionHistoryFacts, {
+              sectionId, studentId: studentId as Id<'users'>, attendanceCursor, manualCursor, ...demoArgs,
+            }),
+        },
       );
       const date = new Date().toISOString().slice(0,10);
       downloadAttendanceExport(blob, `attendance_${params.id}_${date}.csv`);

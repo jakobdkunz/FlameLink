@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { api } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import schema from '../convex/schema';
+import { buildAttendanceExport } from '../packages/lib/src/attendance-export';
 
 const modules = import.meta.glob('../convex/**/!(*.*.*)*.*s');
 const sessionSecret = 'activity-parity-secret';
@@ -506,6 +507,41 @@ it('reports the enrolled roster before attendance starts in both surfaces', asyn
   ]);
   expect(standalone).toEqual(canvas);
   expect(standalone).toMatchObject({ hasActiveAttendance: false, totalStudents: 1 });
+});
+
+it('exports more than 200 attendance days identically in standalone and Canvas', async () => {
+  const { t, teacher, teacherToken, sectionId, studentId } = await fixture();
+  const firstDay = Date.UTC(2026, 0, 1, 12);
+  await t.run(async (ctx) => {
+    const enrollment = await ctx.db.query('enrollments')
+      .withIndex('by_section_student', q => q.eq('sectionId', sectionId).eq('studentId', studentId)).first();
+    await ctx.db.patch(enrollment!._id, { createdAt: firstDay - 86_400_000 });
+    for (let index = 0; index < 205; index += 1) {
+      const classDayId = await ctx.db.insert('classDays', {
+        sectionId, date: firstDay + index * 86_400_000,
+        attendanceCode: '1234', hasActivity: true,
+      });
+      await ctx.db.insert('attendanceRecords', { sectionId, classDayId, studentId, status: 'PRESENT' });
+    }
+  });
+  const standalone = await buildAttendanceExport(
+    (cursor) => teacher.query(api.functions.history.exportSectionHistory, { sectionId, cursor }),
+    { fetchFactsPage: (id, attendanceCursor, manualCursor) =>
+      teacher.query(api.functions.history.exportSectionHistoryFacts, {
+        sectionId, studentId: id as Id<'users'>, attendanceCursor, manualCursor,
+      }) },
+  );
+  const canvas = await buildAttendanceExport(
+    (cursor) => t.query(api.functions.canvas.exportCanvasSectionHistory, {
+      sectionId, canvasSessionToken: teacherToken, cursor,
+    }),
+    { fetchFactsPage: (id, attendanceCursor, manualCursor) =>
+      t.query(api.functions.canvas.exportCanvasSectionHistoryFacts, {
+        sectionId, canvasSessionToken: teacherToken, studentId: id as Id<'users'>,
+        attendanceCursor, manualCursor,
+      }) },
+  );
+  expect(await canvas.text()).toBe(await standalone.text());
 });
 
 it('opens Canvas student history on the same newest days as standalone', async () => {

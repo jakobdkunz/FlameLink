@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { api, createConvexHttpClient } from '../../../../../_lib/convex';
+import { api, createConvexHttpClient, type Id } from '../../../../../_lib/convex';
 import { readCourseSession } from '../../../../_lib/course-session';
 
 type RouteContext = {
@@ -17,11 +17,23 @@ export async function GET(request: Request, { params }: RouteContext) {
 
   try {
     const convex = createConvexHttpClient();
-    const data = await convex.query(api.functions.canvas.exportCanvasSectionHistory, {
+    const searchParams = new URL(request.url).searchParams;
+    const sharedArgs = {
       sectionId: resolved.sectionId,
       canvasSessionToken: resolved.gatewaySessionToken,
-      cursor: new URL(request.url).searchParams.get('cursor'),
-    });
+    };
+    const studentId = searchParams.get('studentId');
+    const data = studentId
+      ? await convex.query(api.functions.canvas.exportCanvasSectionHistoryFacts, {
+        ...sharedArgs,
+        studentId: studentId as Id<'users'>,
+        attendanceCursor: searchParams.get('attendanceCursor'),
+        manualCursor: searchParams.get('manualCursor'),
+      })
+      : await convex.query(api.functions.canvas.exportCanvasSectionHistory, {
+        ...sharedArgs,
+        cursor: searchParams.get('cursor'),
+      });
     return NextResponse.json(data);
   } catch (error) {
     return NextResponse.json(

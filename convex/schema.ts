@@ -49,6 +49,7 @@ export default defineSchema({
     canvasDeploymentId: v.optional(v.string()),
     canvasContextMembershipsUrl: v.optional(v.string()),
     canvasRosterSyncedAt: v.optional(v.number()),
+    canvasRosterSyncId: v.optional(v.string()),
     joinCode: v.optional(v.string()),
     activeEnrollmentCount: v.number(),
     attendanceSummaryRevision: v.number(),

@@ -4,7 +4,7 @@ import type { QueryCtx } from "../_generated/server";
 import { getActiveClassDaysForSection } from "./_attendanceSummaries";
 
 const MAX_EXPORT_STUDENTS_PER_PAGE = 20;
-const MAX_EXPORT_FACTS_PER_STUDENT = 200;
+const EXPORT_FACTS_PER_PAGE = 200;
 
 const status = v.union(
   v.literal("PRESENT"),
@@ -24,10 +24,46 @@ export const exportPageResult = v.object({
     enrollment: v.object({ createdAt: v.number(), removedAt: v.optional(v.number()) }),
     attendance: v.array(v.object({ classDayId: v.id("classDays"), status })),
     manual: v.array(v.object({ classDayId: v.id("classDays"), status })),
+    attendanceCursor: v.union(v.string(), v.null()),
+    manualCursor: v.union(v.string(), v.null()),
   })),
   continueCursor: v.string(),
   isDone: v.boolean(),
 });
+
+export const exportFactsPageResult = v.object({
+  attendance: v.array(v.object({ classDayId: v.id("classDays"), status })),
+  manual: v.array(v.object({ classDayId: v.id("classDays"), status })),
+  attendanceCursor: v.union(v.string(), v.null()),
+  manualCursor: v.union(v.string(), v.null()),
+});
+
+function factCursor(page: { isDone: boolean; continueCursor: string }) {
+  return page.isDone ? null : page.continueCursor;
+}
+
+export async function getSectionExportFactsPage(
+  ctx: QueryCtx,
+  sectionId: Id<"sections">,
+  studentId: Id<"users">,
+  attendanceCursor: string | null,
+  manualCursor: string | null,
+) {
+  const [attendancePage, manualPage] = await Promise.all([
+    attendanceCursor === null ? null : ctx.db.query("attendanceRecords")
+      .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", studentId))
+      .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: attendanceCursor }),
+    manualCursor === null ? null : ctx.db.query("manualStatusChanges")
+      .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", studentId))
+      .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: manualCursor }),
+  ]);
+  return {
+    attendance: attendancePage?.page.map((row) => ({ classDayId: row.classDayId, status: row.status })) ?? [],
+    manual: manualPage?.page.map((row) => ({ classDayId: row.classDayId, status: row.status })) ?? [],
+    attendanceCursor: attendancePage ? factCursor(attendancePage) : null,
+    manualCursor: manualPage ? factCursor(manualPage) : null,
+  };
+}
 
 export async function getSectionExportPage(
   ctx: QueryCtx,
@@ -42,18 +78,15 @@ export async function getSectionExportPage(
     .paginate({ numItems: MAX_EXPORT_STUDENTS_PER_PAGE, cursor });
 
   const students = await Promise.all(enrollments.page.map(async (enrollment) => {
-    const [user, attendance, manual] = await Promise.all([
+    const [user, attendancePage, manualPage] = await Promise.all([
       ctx.db.get(enrollment.studentId),
       ctx.db.query("attendanceRecords")
         .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", enrollment.studentId))
-        .take(MAX_EXPORT_FACTS_PER_STUDENT + 1),
+        .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: null }),
       ctx.db.query("manualStatusChanges")
         .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", enrollment.studentId))
-        .take(MAX_EXPORT_FACTS_PER_STUDENT + 1),
+        .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: null }),
     ]);
-    if (attendance.length > MAX_EXPORT_FACTS_PER_STUDENT || manual.length > MAX_EXPORT_FACTS_PER_STUDENT) {
-      throw new Error("Attendance history exceeds the supported export size per student.");
-    }
     if (!user) return null;
     return {
       id: user._id,
@@ -61,10 +94,12 @@ export async function getSectionExportPage(
       lastName: user.lastName,
       email: user.email,
       enrollment: { createdAt: enrollment.createdAt, removedAt: enrollment.removedAt },
-      attendance: attendance.filter((record) => activeDayIds.has(String(record.classDayId)))
+      attendance: attendancePage.page.filter((record) => activeDayIds.has(String(record.classDayId)))
         .map((record) => ({ classDayId: record.classDayId, status: record.status })),
-      manual: manual.filter((record) => activeDayIds.has(String(record.classDayId)))
+      manual: manualPage.page.filter((record) => activeDayIds.has(String(record.classDayId)))
         .map((record) => ({ classDayId: record.classDayId, status: record.status })),
+      attendanceCursor: factCursor(attendancePage),
+      manualCursor: factCursor(manualPage),
     };
   }));
 

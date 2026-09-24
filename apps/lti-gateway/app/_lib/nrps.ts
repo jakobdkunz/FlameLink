@@ -209,22 +209,65 @@ export async function syncCanvasRosterFromLaunch(params: {
   }
 
   const members = await fetchNrpsMembers(contextMembershipsUrl, tokenPayload.access_token);
-  if (members.length === 0) {
-    throw new Error('Canvas NRPS returned no members');
+  const activeMembers = members.filter((member) => (member.status || 'Active').toLowerCase() === 'active');
+  if (activeMembers.length === 0) {
+    throw new Error('Canvas NRPS returned no active members');
+  }
+  if (activeMembers.some((member) => !member.email?.trim())) {
+    throw new Error('Canvas did not provide an email address for every active roster member');
   }
 
   const convex = createConvexHttpClient();
-  return await convex.mutation(api.functions.canvas.syncCanvasRoster, {
+  const syncId = randomUUID();
+  const baseArgs = {
     sectionId: params.sectionId,
     canvasSessionToken: params.canvasSessionToken,
-    members: members.map((member) => ({
-      status: member.status,
-      user_id: member.user_id,
-      roles: member.roles,
-      name: member.name,
-      given_name: member.given_name,
-      family_name: member.family_name,
-      email: member.email,
-    })),
-  });
+    syncId,
+  };
+  await convex.mutation(api.functions.canvas.beginCanvasRosterSync, baseArgs);
+
+  const activeInstructorIds = new Set<Id<'users'>>();
+  const activeStudentIds = new Set<Id<'users'>>();
+  let chosenPrimaryInstructor: Id<'users'> | null = null;
+  for (let offset = 0; offset < activeMembers.length; offset += 50) {
+    const result = await convex.mutation(api.functions.canvas.syncCanvasRosterBatch, {
+      ...baseArgs,
+      members: activeMembers.slice(offset, offset + 50).map((member) => ({
+        status: member.status,
+        user_id: member.user_id,
+        roles: member.roles,
+        name: member.name,
+        given_name: member.given_name,
+        family_name: member.family_name,
+        email: member.email,
+      })),
+    });
+    for (const id of result.instructorIds) {
+      chosenPrimaryInstructor ??= id;
+      activeInstructorIds.add(id);
+    }
+    for (const id of result.studentIds) activeStudentIds.add(id);
+  }
+
+  let cursor: string | null = null;
+  for (;;) {
+    const result: { continueCursor: string; isDone: boolean; instructorCount?: number; studentCount?: number } =
+      await convex.mutation(api.functions.canvas.finishCanvasRosterSyncPage, {
+        ...baseArgs,
+        cursor,
+        activeInstructorIds: Array.from(activeInstructorIds),
+        activeStudentIds: Array.from(activeStudentIds),
+        chosenPrimaryInstructor,
+      });
+    if (result.isDone) {
+      return {
+        ok: true as const,
+        sectionId: params.sectionId,
+        instructorCount: result.instructorCount ?? activeInstructorIds.size,
+        studentCount: result.studentCount ?? activeStudentIds.size,
+      };
+    }
+    if (result.continueCursor === cursor) throw new Error('Canvas roster sync did not advance');
+    cursor = result.continueCursor;
+  }
 }

@@ -1,6 +1,6 @@
 import * as rv from "./_returnValidators";
-import { exportPageResult, getSectionExportPage } from "./_export";
-import { MAX_COURSE_MEMBERSHIP_ROWS, MAX_POLL_ANSWERS, MAX_SECTION_INSTRUCTORS, MAX_WORD_CLOUD_ANSWERS, takeRequired } from "./_bounded";
+import { exportFactsPageResult, exportPageResult, getSectionExportFactsPage, getSectionExportPage } from "./_export";
+import { MAX_POLL_ANSWERS, MAX_SECTION_INSTRUCTORS, MAX_WORD_CLOUD_ANSWERS, takeRequired } from "./_bounded";
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -604,11 +604,51 @@ export const upsertCanvasLaunchSection = mutation({
   },
 });
 
-export const syncCanvasRoster = mutation({
-  returns: v.object({ ok: v.literal(true), sectionId: v.id("sections"), instructorCount: v.number(), studentCount: v.number() }),
+const CANVAS_ROSTER_BATCH_SIZE = 50;
+const CANVAS_ROSTER_RECONCILE_PAGE_SIZE = 100;
+
+async function requireCanvasRosterSyncSection(
+  ctx: MutationCtx,
+  sectionId: Id<"sections">,
+  canvasSessionToken: string,
+  syncId?: string,
+) {
+  await requireGatewaySessionForSection(ctx, {
+    sectionId,
+    canvasSessionToken,
+    role: "teacher",
+  });
+  const section = await ctx.db.get(sectionId);
+  if (!section || section.source !== "canvas" || !section.canvasIssuer) {
+    throw new Error("Canvas section not found");
+  }
+  if (syncId !== undefined && section.canvasRosterSyncId !== syncId) {
+    throw new Error("Canvas roster sync was superseded. Please try again.");
+  }
+  return section as Doc<"sections"> & { canvasIssuer: string };
+}
+
+export const beginCanvasRosterSync = mutation({
+  returns: v.object({ ok: v.literal(true) }),
   args: {
     sectionId: v.id("sections"),
     canvasSessionToken: v.string(),
+    syncId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    const section = await requireCanvasRosterSyncSection(ctx, args.sectionId, args.canvasSessionToken);
+    if (!args.syncId) throw new Error("Canvas roster sync ID required");
+    await ctx.db.patch(section._id, { canvasRosterSyncId: args.syncId });
+    return { ok: true as const };
+  },
+});
+
+export const syncCanvasRosterBatch = mutation({
+  returns: v.object({ instructorIds: v.array(v.id("users")), studentIds: v.array(v.id("users")) }),
+  args: {
+    sectionId: v.id("sections"),
+    canvasSessionToken: v.string(),
+    syncId: v.string(),
     members: v.array(
       v.object({
         status: v.optional(v.string()),
@@ -622,21 +662,10 @@ export const syncCanvasRoster = mutation({
     ),
   },
   handler: async (ctx, args) => {
-    await requireGatewaySessionForSection(ctx, {
-      sectionId: args.sectionId,
-      canvasSessionToken: args.canvasSessionToken,
-      role: "teacher",
-    });
-    const section = await ctx.db.get(args.sectionId);
-    if (!section) {
-      throw new Error("Canvas section not found");
+    if (args.members.length === 0 || args.members.length > CANVAS_ROSTER_BATCH_SIZE) {
+      throw new Error(`Canvas roster batches must contain 1-${CANVAS_ROSTER_BATCH_SIZE} members`);
     }
-    if (section.source !== "canvas") {
-      throw new Error("Section is not Canvas-backed");
-    }
-    if (!section.canvasIssuer) {
-      throw new Error("Canvas issuer is not stored for this section");
-    }
+    const section = await requireCanvasRosterSyncSection(ctx, args.sectionId, args.canvasSessionToken, args.syncId);
     const institutionKey =
       section.canvasInstitutionKey ??
       resolveCanvasInstitutionKey({
@@ -647,13 +676,9 @@ export const syncCanvasRoster = mutation({
       const status = (member.status || "Active").toLowerCase();
       return status === "active";
     });
-    if (activeMembers.length === 0) {
-      throw new Error("Canvas roster sync returned no active members");
-    }
 
     const activeInstructorIds = new Set<Id<"users">>();
     const activeStudentIds = new Set<Id<"users">>();
-    let chosenPrimaryInstructor: Id<"users"> | null = null;
 
     for (const member of activeMembers) {
       const role = normalizeLtiRole(member.roles);
@@ -677,9 +702,6 @@ export const syncCanvasRoster = mutation({
       );
 
       if (role === "teacher") {
-        if (!chosenPrimaryInstructor) {
-          chosenPrimaryInstructor = user._id;
-        }
         activeInstructorIds.add(user._id);
         await ensureSectionInstructor(ctx, section._id, user._id, "canvas");
       } else {
@@ -688,30 +710,42 @@ export const syncCanvasRoster = mutation({
       }
     }
 
-    const currentInstructorRows = await takeRequired(ctx.db
-      .query("sectionInstructors")
-      .withIndex("by_section", (q) => q.eq("sectionId", section._id)),
-      MAX_SECTION_INSTRUCTORS, "Canvas section instructors");
-    for (const row of currentInstructorRows) {
-      if (activeInstructorIds.has(row.instructorId)) {
-        if (row.removedAt !== undefined) {
-          await ctx.db.patch(row._id, { removedAt: undefined, source: "canvas" });
-        }
-        continue;
-      }
-      if (row.source !== "canvas") {
-        continue;
-      }
-      if (row.removedAt === undefined) {
-        await softRemoveSectionInstructor(ctx, section._id, row.instructorId);
-      }
+    return {
+      instructorIds: Array.from(activeInstructorIds),
+      studentIds: Array.from(activeStudentIds),
+    };
+  },
+});
+
+export const finishCanvasRosterSyncPage = mutation({
+  returns: v.object({
+    continueCursor: v.string(),
+    isDone: v.boolean(),
+    studentCount: v.optional(v.number()),
+    instructorCount: v.optional(v.number()),
+  }),
+  args: {
+    sectionId: v.id("sections"),
+    canvasSessionToken: v.string(),
+    syncId: v.string(),
+    cursor: v.union(v.string(), v.null()),
+    activeStudentIds: v.array(v.id("users")),
+    activeInstructorIds: v.array(v.id("users")),
+    chosenPrimaryInstructor: v.union(v.id("users"), v.null()),
+  },
+  handler: async (ctx, args) => {
+    const section = await requireCanvasRosterSyncSection(ctx, args.sectionId, args.canvasSessionToken, args.syncId);
+    const activeStudentIds = new Set(args.activeStudentIds);
+    const activeInstructorIds = new Set(args.activeInstructorIds);
+    if (activeInstructorIds.size === 0 && activeStudentIds.size === 0) {
+      throw new Error("Canvas roster sync returned no active members");
     }
 
-    const currentEnrollments = await takeRequired(ctx.db
+    const currentEnrollments = await ctx.db
       .query("enrollments")
-      .withIndex("by_section", (q) => q.eq("sectionId", section._id)),
-      MAX_COURSE_MEMBERSHIP_ROWS, "Canvas section enrollments");
-    for (const enrollment of currentEnrollments) {
+      .withIndex("by_section", (q) => q.eq("sectionId", section._id))
+      .paginate({ numItems: CANVAS_ROSTER_RECONCILE_PAGE_SIZE, cursor: args.cursor });
+    for (const enrollment of currentEnrollments.page) {
       if (activeStudentIds.has(enrollment.studentId)) {
         if (enrollment.removedAt !== undefined) {
           await ctx.db.patch(enrollment._id, { removedAt: undefined });
@@ -725,22 +759,45 @@ export const syncCanvasRoster = mutation({
         await softRemoveEnrollment(ctx, section._id, enrollment.studentId);
       }
     }
+    if (!currentEnrollments.isDone) {
+      return { continueCursor: currentEnrollments.continueCursor, isDone: false };
+    }
+
+    const currentInstructorRows = await takeRequired(ctx.db
+      .query("sectionInstructors")
+      .withIndex("by_section", (q) => q.eq("sectionId", section._id)),
+      MAX_SECTION_INSTRUCTORS, "Canvas section instructors");
+    for (const row of currentInstructorRows) {
+      if (activeInstructorIds.has(row.instructorId)) {
+        if (row.removedAt !== undefined) {
+          await ctx.db.patch(row._id, { removedAt: undefined, source: "canvas" });
+        }
+        continue;
+      }
+      if (row.source !== "canvas") continue;
+      if (row.removedAt === undefined) {
+        await softRemoveSectionInstructor(ctx, section._id, row.instructorId);
+      }
+    }
     await refreshActiveEnrollmentCount(ctx, section._id);
 
     const refreshedSection = await ctx.db.get(section._id);
-    if (refreshedSection && chosenPrimaryInstructor && refreshedSection.teacherId !== chosenPrimaryInstructor) {
+    if (args.chosenPrimaryInstructor && !activeInstructorIds.has(args.chosenPrimaryInstructor)) {
+      throw new Error("Primary instructor was not part of the Canvas roster");
+    }
+    if (refreshedSection && args.chosenPrimaryInstructor && refreshedSection.teacherId !== args.chosenPrimaryInstructor) {
       const primaryStillActive = activeInstructorIds.has(refreshedSection.teacherId);
       if (!primaryStillActive) {
-        await ctx.db.patch(refreshedSection._id, { teacherId: chosenPrimaryInstructor });
+        await ctx.db.patch(refreshedSection._id, { teacherId: args.chosenPrimaryInstructor });
       }
     }
 
-    await ctx.db.patch(section._id, { canvasRosterSyncedAt: Date.now() });
+    await ctx.db.patch(section._id, { canvasRosterSyncedAt: Date.now(), canvasRosterSyncId: undefined });
     return {
-      ok: true as const,
-      sectionId: section._id,
-      instructorCount: activeInstructorIds.size,
+      continueCursor: currentEnrollments.continueCursor,
+      isDone: true,
       studentCount: activeStudentIds.size,
+      instructorCount: activeInstructorIds.size,
     };
   },
 });
@@ -1254,6 +1311,26 @@ export const exportCanvasSectionHistory = query({
       scope: "attendance:read:section",
     });
     return getSectionExportPage(ctx, args.sectionId, args.cursor);
+  },
+});
+
+export const exportCanvasSectionHistoryFacts = query({
+  returns: exportFactsPageResult,
+  args: {
+    sectionId: v.id("sections"),
+    canvasSessionToken: v.string(),
+    studentId: v.id("users"),
+    attendanceCursor: v.union(v.string(), v.null()),
+    manualCursor: v.union(v.string(), v.null()),
+  },
+  handler: async (ctx, args) => {
+    await requireCanvasSessionForSection(ctx, {
+      sectionId: args.sectionId,
+      canvasSessionToken: args.canvasSessionToken,
+      role: "teacher",
+      scope: "attendance:read:section",
+    });
+    return getSectionExportFactsPage(ctx, args.sectionId, args.studentId, args.attendanceCursor, args.manualCursor);
   },
 });
 

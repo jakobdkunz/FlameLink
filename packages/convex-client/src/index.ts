@@ -55,7 +55,9 @@ export const convexApi = {
   // Canvas / LTI gateway functions
   canvas: {
     upsertCanvasLaunchSection: api.functions.canvas.upsertCanvasLaunchSection,
-    syncCanvasRoster: api.functions.canvas.syncCanvasRoster,
+    beginCanvasRosterSync: api.functions.canvas.beginCanvasRosterSync,
+    syncCanvasRosterBatch: api.functions.canvas.syncCanvasRosterBatch,
+    finishCanvasRosterSyncPage: api.functions.canvas.finishCanvasRosterSyncPage,
     getCanvasCourseSnapshot: api.functions.canvas.getCanvasCourseSnapshot,
   },
   
