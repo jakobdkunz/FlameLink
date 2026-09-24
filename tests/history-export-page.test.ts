@@ -89,7 +89,7 @@ it('exports a student with more than 200 attendance and manual history rows', as
     } },
   );
   const lines = (await csv.text()).trim().split('\n');
-  expect(extraPages).toBe(1);
+  expect(extraPages).toBe(4);
   expect(lines).toHaveLength(2);
   expect(lines[0].split(',')).toHaveLength(208);
   expect(lines[1].split(',').slice(3)).toEqual(Array(205).fill('EXCUSED'));

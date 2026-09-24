@@ -21,6 +21,7 @@
     "build:mobile": "pnpm --filter @flamelink/student-mobile build",
     "sync:mobile": "pnpm --filter @flamelink/student-mobile native:sync",
     "dev:canvas-lti": "node scripts/dev-canvas-lti.mjs",
+    "load:dev": "node scripts/load-test-dev.mjs",
     "build": "turbo run build",
     "start": "turbo run start",
     "lint": "turbo run lint",

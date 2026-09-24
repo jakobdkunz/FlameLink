@@ -5,6 +5,7 @@ import { getActiveClassDaysForSection } from "./_attendanceSummaries";
 
 const MAX_EXPORT_STUDENTS_PER_PAGE = 20;
 const EXPORT_FACTS_PER_PAGE = 200;
+const FIRST_FACT_PAGE_CURSOR = "start";
 
 const status = v.union(
   v.literal("PRESENT"),
@@ -49,20 +50,31 @@ export async function getSectionExportFactsPage(
   attendanceCursor: string | null,
   manualCursor: string | null,
 ) {
-  const [attendancePage, manualPage] = await Promise.all([
-    attendanceCursor === null ? null : ctx.db.query("attendanceRecords")
+  // Convex permits only one paginate() call per function. Finish attendance
+  // before advancing manual changes; the browser merges both result streams.
+  if (attendanceCursor !== null) {
+    const page = await ctx.db.query("attendanceRecords")
       .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", studentId))
-      .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: attendanceCursor }),
-    manualCursor === null ? null : ctx.db.query("manualStatusChanges")
+      .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: attendanceCursor === FIRST_FACT_PAGE_CURSOR ? null : attendanceCursor });
+    return {
+      attendance: page.page.map((row) => ({ classDayId: row.classDayId, status: row.status })),
+      manual: [],
+      attendanceCursor: factCursor(page),
+      manualCursor,
+    };
+  }
+  if (manualCursor !== null) {
+    const page = await ctx.db.query("manualStatusChanges")
       .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", studentId))
-      .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: manualCursor }),
-  ]);
-  return {
-    attendance: attendancePage?.page.map((row) => ({ classDayId: row.classDayId, status: row.status })) ?? [],
-    manual: manualPage?.page.map((row) => ({ classDayId: row.classDayId, status: row.status })) ?? [],
-    attendanceCursor: attendancePage ? factCursor(attendancePage) : null,
-    manualCursor: manualPage ? factCursor(manualPage) : null,
-  };
+      .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: manualCursor === FIRST_FACT_PAGE_CURSOR ? null : manualCursor });
+    return {
+      attendance: [],
+      manual: page.page.map((row) => ({ classDayId: row.classDayId, status: row.status })),
+      attendanceCursor: null,
+      manualCursor: factCursor(page),
+    };
+  }
+  return { attendance: [], manual: [], attendanceCursor: null, manualCursor: null };
 }
 
 export async function getSectionExportPage(
@@ -78,28 +90,30 @@ export async function getSectionExportPage(
     .paginate({ numItems: MAX_EXPORT_STUDENTS_PER_PAGE, cursor });
 
   const students = await Promise.all(enrollments.page.map(async (enrollment) => {
-    const [user, attendancePage, manualPage] = await Promise.all([
+    const [user, attendanceRows, manualRows] = await Promise.all([
       ctx.db.get(enrollment.studentId),
       ctx.db.query("attendanceRecords")
         .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", enrollment.studentId))
-        .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: null }),
+        .take(EXPORT_FACTS_PER_PAGE + 1),
       ctx.db.query("manualStatusChanges")
         .withIndex("by_section_student", (q) => q.eq("sectionId", sectionId).eq("studentId", enrollment.studentId))
-        .paginate({ numItems: EXPORT_FACTS_PER_PAGE, cursor: null }),
+        .take(EXPORT_FACTS_PER_PAGE + 1),
     ]);
     if (!user) return null;
+    const attendanceNeedsPaging = attendanceRows.length > EXPORT_FACTS_PER_PAGE;
+    const manualNeedsPaging = manualRows.length > EXPORT_FACTS_PER_PAGE;
     return {
       id: user._id,
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
       enrollment: { createdAt: enrollment.createdAt, removedAt: enrollment.removedAt },
-      attendance: attendancePage.page.filter((record) => activeDayIds.has(String(record.classDayId)))
+      attendance: (attendanceNeedsPaging ? [] : attendanceRows).filter((record) => activeDayIds.has(String(record.classDayId)))
         .map((record) => ({ classDayId: record.classDayId, status: record.status })),
-      manual: manualPage.page.filter((record) => activeDayIds.has(String(record.classDayId)))
+      manual: (manualNeedsPaging ? [] : manualRows).filter((record) => activeDayIds.has(String(record.classDayId)))
         .map((record) => ({ classDayId: record.classDayId, status: record.status })),
-      attendanceCursor: factCursor(attendancePage),
-      manualCursor: factCursor(manualPage),
+      attendanceCursor: attendanceNeedsPaging ? FIRST_FACT_PAGE_CURSOR : null,
+      manualCursor: manualNeedsPaging ? FIRST_FACT_PAGE_CURSOR : null,
     };
   }));
 
