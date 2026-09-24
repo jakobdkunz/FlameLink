@@ -4,7 +4,7 @@ import { MAX_COURSE_MEMBERSHIP_ROWS, MAX_POLL_ANSWERS, MAX_SECTION_INSTRUCTORS, 
 import { ConvexError, v } from "convex/values";
 import { mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
-import { getEasternDayBounds, getEasternStartOfDay } from "./_tz";
+import { getEasternDayBounds } from "./_tz";
 import {
   LtiLaunchClaimsSchema,
   normalizeLtiRole,
@@ -25,7 +25,7 @@ import { checkAndIncrementRateLimit } from "./_rateLimit";
 import { requireCanvasSessionForSection, requireGatewaySessionForSection } from "./_canvasAuth";
 import {
   checkInStudentWithAttendanceCode,
-  getLiveAttendanceCodeLookup,
+  getAttendanceStatusForSection,
   resetAttendanceForSection,
   setAttendancePausedForSection,
   startOrRotateAttendanceForSection,
@@ -34,11 +34,9 @@ import {
   adjustActiveEnrollmentCount,
   adjustLiveAttendanceCountersForEnrollmentChange,
   getActiveEnrollmentCount,
-  getCheckedInCountForClassDay,
   refreshActiveEnrollmentCount,
 } from "./_attendanceAggregates";
 import {
-  advanceAttendanceSummaryRevision,
   computeAbsenceTotalsForStudents,
   getActiveClassDaysForSection,
   getAttendanceSummaryRows,
@@ -46,6 +44,7 @@ import {
   resolveAttendanceCell,
   warmAttendanceSummaryRows,
 } from "./_attendanceSummaries";
+import { updateManualAttendanceForClassDay } from "./_manualAttendance";
 import { getHistoryRosterIndex, getHistoryRosterPage } from "./_historyRoster";
 import {
   closeActivitySession,
@@ -478,54 +477,6 @@ async function getSectionInstructorSnapshot(
   };
 }
 
-async function getCanvasAttendanceStatusForSection(ctx: QueryCtx | MutationCtx, sectionId: Id<"sections">) {
-  const { startMs, nextStartMs } = getEasternDayBounds(Date.now());
-  const classDay = await ctx.db
-    .query("classDays")
-    .withIndex("by_section_date", (q) =>
-      q
-        .eq("sectionId", sectionId)
-        .gte("date", startMs)
-        .lt("date", nextStartMs)
-    )
-    .first();
-
-  const section = await ctx.db.get(sectionId);
-  if (!section) throw new Error("Canvas section not found");
-  const totalStudents = await getActiveEnrollmentCount(ctx, section);
-
-  if (!classDay) {
-    return {
-      hasActiveAttendance: false,
-      totalStudents,
-      checkedIn: 0,
-      progress: 0,
-      attendanceCode: null,
-      expiresAt: null,
-      codeIsActive: false,
-      codeExpired: false,
-      codePaused: false,
-    };
-  }
-
-  const checkedIn = await getCheckedInCountForClassDay(ctx, classDay);
-  const progress = totalStudents > 0 ? Math.round((checkedIn / totalStudents) * 100) : 0;
-  const liveCode = await getLiveAttendanceCodeLookup(ctx, classDay);
-  const codeIsActive = Boolean(liveCode);
-
-  return {
-    hasActiveAttendance: true,
-    totalStudents,
-    checkedIn,
-    progress,
-    attendanceCode: classDay.attendanceCode,
-    expiresAt: classDay.attendanceCodeExpiresAt ?? null,
-    codeIsActive,
-    codeExpired: Boolean(classDay.attendanceCode) && !codeIsActive,
-    codePaused: Boolean(liveCode?.pausedAt),
-  };
-}
-
 export const upsertCanvasLaunchSection = mutation({
   returns: v.object({ sectionId: v.id("sections"), title: v.string(), created: v.boolean() }),
   args: { idToken: v.string() },
@@ -890,7 +841,7 @@ export const getCanvasAttendanceStatus = query({
       canvasSessionToken: args.canvasSessionToken,
       scope: "attendance:read:section",
     });
-    return await getCanvasAttendanceStatusForSection(ctx, args.sectionId);
+    return await getAttendanceStatusForSection(ctx, args.sectionId);
   },
 });
 
@@ -914,7 +865,7 @@ export const startCanvasAttendance = mutation({
 
     return {
       classDayId: classDay._id,
-      ...(await getCanvasAttendanceStatusForSection(ctx, args.sectionId)),
+      ...(await getAttendanceStatusForSection(ctx, args.sectionId)),
     };
   },
 });
@@ -938,7 +889,7 @@ export const setCanvasAttendancePaused = mutation({
       sectionId: args.sectionId,
       paused: args.paused,
     });
-    return await getCanvasAttendanceStatusForSection(ctx, args.sectionId);
+    return await getAttendanceStatusForSection(ctx, args.sectionId);
   },
 });
 
@@ -1007,15 +958,19 @@ async function getCanvasSectionHistoryForSection(
     studentIds?: Id<"users">[];
     includeAbsenceTotals?: boolean;
     latest?: boolean;
+    newestFirst?: boolean;
   } = {}
 ) {
   const now = Date.now();
   const allClassDays = await getActiveClassDaysForSection(ctx, sectionId);
   const totalDays = allClassDays.length;
-  const effectiveOffset = options.latest
-    ? Math.max(0, totalDays - limit)
-    : Math.max(0, Math.min(offset, Math.max(0, totalDays - limit)));
-  const pageForDisplay = allClassDays.slice(effectiveOffset, effectiveOffset + limit);
+  const effectiveOffset = options.newestFirst
+    ? Math.max(0, offset)
+    : options.latest
+      ? Math.max(0, totalDays - limit)
+      : Math.max(0, Math.min(offset, Math.max(0, totalDays - limit)));
+  const orderedDays = options.newestFirst ? allClassDays.reverse() : allClassDays;
+  const pageForDisplay = orderedDays.slice(effectiveOffset, effectiveOffset + limit);
   const rosterPage = await getHistoryRosterPage(ctx, {
     sectionId,
     studentOffset: options.studentOffset,
@@ -1245,6 +1200,7 @@ export const getCanvasStudentHistory = query({
       studentIds: [user._id as Id<"users">],
       studentLimit: 1,
       includeAbsenceTotals: true,
+      newestFirst: true,
     });
     const studentRecords = sectionHistory.records.find((record) => String(record.studentId) === String(user._id));
     const total = sectionHistory.students.find((student) => String(student.id) === String(user._id))?.totalAbsences ?? 0;
@@ -1277,7 +1233,7 @@ export const getCanvasStudentHistory = query({
       }],
       totals: [{ sectionId: args.sectionId, total }],
       totalDays: sectionHistory.totalDays,
-      offset: page.offset,
+      offset: sectionHistory.offset,
       limit: page.limit,
     };
   },
@@ -1327,71 +1283,12 @@ export const updateCanvasManualStatus = mutation({
     if (!classDay || classDay.sectionId !== args.sectionId) {
       throw new Error("Class day not found");
     }
-    const enrollment = await ctx.db
-      .query("enrollments")
-      .withIndex("by_section_student", (q) =>
-        q.eq("sectionId", args.sectionId).eq("studentId", args.studentId)
-      )
-      .first();
-    if (!enrollment) {
-      throw new Error("Student is not in this Canvas course");
-    }
-    if (args.status !== "BLANK" && classDay.hasActivity !== true) {
-      await advanceAttendanceSummaryRevision(ctx, args.sectionId);
-    }
-    if (args.status === "BLANK") {
-      const originalRecord = await ctx.db
-        .query("attendanceRecords")
-        .withIndex("by_classDay_student", (q) =>
-          q.eq("classDayId", args.classDayId).eq("studentId", args.studentId)
-        )
-        .first();
-      if (originalRecord && originalRecord.status !== "BLANK") {
-        throw new Error("Cannot change to BLANK once a non-blank status is recorded");
-      }
-      if ((classDay.date as number) < getEasternStartOfDay()) {
-        throw new Error("Cannot change to BLANK after the day has passed");
-      }
-      const existing = await ctx.db
-        .query("manualStatusChanges")
-        .withIndex("by_classDay_student", (q) =>
-          q.eq("classDayId", args.classDayId).eq("studentId", args.studentId)
-        )
-        .first();
-      if (existing) {
-        await ctx.db.delete(existing._id);
-        await invalidateAttendanceSummary(ctx, args.sectionId, args.studentId);
-        return { ok: true as const };
-      }
-      return { ok: true as const };
-    }
-
-    const existingManualChange = await ctx.db
-      .query("manualStatusChanges")
-      .withIndex("by_classDay_student", (q) =>
-        q.eq("classDayId", args.classDayId).eq("studentId", args.studentId)
-      )
-      .first();
-
-    if (existingManualChange) {
-      await ctx.db.patch(existingManualChange._id, {
-        sectionId: args.sectionId,
-        status: args.status,
-        teacherId: user._id,
-        createdAt: Date.now(),
-      });
-    } else {
-      await ctx.db.insert("manualStatusChanges", {
-        sectionId: args.sectionId,
-        classDayId: args.classDayId,
-        studentId: args.studentId,
-        status: args.status,
-        teacherId: user._id,
-        createdAt: Date.now(),
-      });
-    }
-    await ctx.db.patch(args.classDayId, { hasActivity: true });
-    await invalidateAttendanceSummary(ctx, args.sectionId, args.studentId);
+    await updateManualAttendanceForClassDay(ctx, {
+      classDay,
+      studentId: args.studentId,
+      teacherId: user._id,
+      status: args.status,
+    });
     return { ok: true as const };
   },
 });
@@ -1543,7 +1440,11 @@ export const getCanvasActiveInteractive = query({
       activeBible ? { kind: "bible" as const, session: activeBible as Doc<"biblePassageSessions"> } : null,
     ].filter((value): value is NonNullable<typeof value> => Boolean(value))
       .filter(({ session }) => now - ((session.instructorLastSeenAt as number | undefined) ?? session.createdAt) <= staleMs)
-      .sort((a, b) => ((b.session.createdAt as number) || 0) - ((a.session.createdAt as number) || 0));
+      .sort((a, b) =>
+        (b.session.createdAt - a.session.createdAt) ||
+        ((b.session.instructorLastSeenAt ?? b.session.createdAt) -
+          (a.session.instructorLastSeenAt ?? a.session.createdAt))
+      );
     const top = candidates[0];
     if (!top) return null;
     if (top.kind === "wordcloud") {
@@ -1676,8 +1577,7 @@ export const getCanvasWordCloudResults = query({
     await requireCanvasSessionForSection(ctx, {
       sectionId: args.sectionId,
       canvasSessionToken: args.canvasSessionToken,
-      role: "teacher",
-      scope: "activities:manage:section",
+      scope: ["activities:manage:section", "activities:read:section"],
     });
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.sectionId !== args.sectionId) throw new Error("Word cloud session not found");
@@ -1700,14 +1600,14 @@ export const getCanvasPollResults = query({
     sessionId: v.id("pollSessions"),
   },
   handler: async (ctx, args) => {
-    await requireCanvasSessionForSection(ctx, {
+    const { session: canvasSession } = await requireCanvasSessionForSection(ctx, {
       sectionId: args.sectionId,
       canvasSessionToken: args.canvasSessionToken,
-      role: "teacher",
-      scope: "activities:manage:section",
+      scope: ["activities:manage:section", "activities:read:section"],
     });
     const session = await ctx.db.get(args.sessionId);
     if (!session || session.sectionId !== args.sectionId) throw new Error("Poll session not found");
+    if (canvasSession.role === "student" && !session.showResults) throw new Error("Forbidden");
     const answers = await takeRequired(ctx.db.query("pollAnswers").withIndex("by_session", (q) => q.eq("sessionId", args.sessionId)), MAX_POLL_ANSWERS, "Canvas poll answers");
     const options = JSON.parse(String(session.optionsJson ?? "[]")) as string[];
     const countsByOption = new Map<number, number>();

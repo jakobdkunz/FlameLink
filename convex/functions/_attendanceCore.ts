@@ -3,6 +3,8 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import {
   adjustAttendanceCheckedInCounter,
   ensureAttendanceCountersInitialized,
+  getActiveEnrollmentCount,
+  getCheckedInCountForClassDay,
   rebuildAttendanceCountersForClassDay,
   refreshActiveEnrollmentCount,
 } from "./_attendanceAggregates";
@@ -322,6 +324,51 @@ export async function getLiveAttendanceCodeLookup(ctx: QueryCtx | MutationCtx, c
   if (activeCode.expiresAt !== classDay.attendanceCodeExpiresAt) return null;
   if (activeCode.expiresAt < now) return null;
   return activeCode;
+}
+
+export async function getAttendanceStatusForSection(
+  ctx: QueryCtx | MutationCtx,
+  sectionId: Id<"sections">,
+  date = Date.now(),
+) {
+  const { startMs, nextStartMs } = getEasternDayBounds(date);
+  const [section, classDay] = await Promise.all([
+    ctx.db.get(sectionId),
+    ctx.db.query("classDays")
+      .withIndex("by_section_date", (q) => q.eq("sectionId", sectionId).gte("date", startMs).lt("date", nextStartMs))
+      .first(),
+  ]);
+  if (!section) throw new Error("Section not found");
+  const totalStudents = await getActiveEnrollmentCount(ctx, section);
+  if (!classDay) {
+    return {
+      hasActiveAttendance: false,
+      totalStudents,
+      checkedIn: 0,
+      progress: 0,
+      attendanceCode: null,
+      expiresAt: null,
+      codeIsActive: false,
+      codeExpired: false,
+      codePaused: false,
+    };
+  }
+  const [checkedIn, liveCode] = await Promise.all([
+    getCheckedInCountForClassDay(ctx, classDay),
+    getLiveAttendanceCodeLookup(ctx, classDay),
+  ]);
+  const codeIsActive = Boolean(liveCode);
+  return {
+    hasActiveAttendance: true,
+    totalStudents,
+    checkedIn,
+    progress: totalStudents > 0 ? Math.round((checkedIn / totalStudents) * 100) : 0,
+    attendanceCode: classDay.attendanceCode,
+    expiresAt: classDay.attendanceCodeExpiresAt ?? null,
+    codeIsActive,
+    codeExpired: Boolean(classDay.attendanceCode) && !codeIsActive,
+    codePaused: Boolean(liveCode?.pausedAt),
+  };
 }
 
 export async function setAttendancePausedForSection(

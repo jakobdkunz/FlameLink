@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button, Card, Skeleton } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
 import type { Id } from '@flamelink/convex-client';
@@ -40,8 +40,14 @@ export function StudentCanvasAttendanceHistory() {
   const totalAbsences = data?.totals?.find((entry) => String(entry.sectionId) === String(session?.sectionId))?.total ?? 0;
   const days = data?.days ?? [];
   const totalDays = data?.totalDays ?? 0;
-  const canPrevious = offset > 0;
-  const canNext = data ? offset + days.length < totalDays : false;
+  const canPrevious = data ? offset + days.length < totalDays : false;
+  const canNext = offset > 0;
+
+  useEffect(() => {
+    if (data && offset >= data.totalDays && offset > 0) {
+      setOffset(Math.max(0, Math.ceil(data.totalDays / limit) - 1) * limit);
+    }
+  }, [data, limit, offset]);
 
   return (
     <Card className="p-4 sm:p-6">
@@ -55,7 +61,7 @@ export function StudentCanvasAttendanceHistory() {
               <>
                 Absences: <span className="font-medium text-slate-800 dark:text-slate-200">{totalAbsences}</span>
                 <span className="mx-2 text-slate-300 dark:text-slate-700">|</span>
-                {totalDays > 0 ? `${offset + 1}-${Math.min(totalDays, offset + days.length)}` : '0'} of {totalDays} class days
+                {totalDays > 0 ? `${totalDays - offset - days.length + 1}-${totalDays - offset}` : '0'} of {totalDays} class days
               </>
             )}
           </div>
@@ -64,14 +70,14 @@ export function StudentCanvasAttendanceHistory() {
           <Button
             variant="ghost"
             disabled={!canPrevious || loading}
-            onClick={() => setOffset((value) => Math.max(0, value - limit))}
+            onClick={() => setOffset((value) => value + limit)}
           >
             Previous
           </Button>
           <Button
             variant="ghost"
             disabled={!canNext || loading}
-            onClick={() => setOffset((value) => value + limit)}
+            onClick={() => setOffset((value) => Math.max(0, value - limit))}
           >
             Next
           </Button>

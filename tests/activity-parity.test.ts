@@ -494,3 +494,113 @@ it('opens standalone and Canvas instructor history on the same latest date windo
   expect(wideCanvas.days).toHaveLength(60);
   expect(wideCanvas.days.map((day) => day.id)).toEqual(wideStandalone.days.map((day) => day.id));
 });
+
+it('reports the enrolled roster before attendance starts in both surfaces', async () => {
+  const { t, teacher, teacherToken, sectionId } = await fixture();
+  const [standalone, canvas] = await Promise.all([
+    teacher.query(api.functions.attendance.getAttendanceStatus, { sectionId }),
+    t.query(api.functions.canvas.getCanvasAttendanceStatus, {
+      sectionId,
+      canvasSessionToken: teacherToken,
+    }),
+  ]);
+  expect(standalone).toEqual(canvas);
+  expect(standalone).toMatchObject({ hasActiveAttendance: false, totalStudents: 1 });
+});
+
+it('opens Canvas student history on the same newest days as standalone', async () => {
+  const { t, student, studentToken, studentId, sectionId } = await fixture();
+  await t.run(async (ctx) => {
+    for (let index = 0; index < 25; index += 1) {
+      await ctx.db.insert('classDays', {
+        sectionId,
+        date: Date.UTC(2026, 0, index + 1, 12),
+        attendanceCode: '1234',
+        hasActivity: true,
+      });
+    }
+  });
+  for (const offset of [0, 12, 24]) {
+    const [standalone, canvas] = await Promise.all([
+      student.query(api.functions.history.getStudentHistory, { studentId, offset, limit: 12 }),
+      t.query(api.functions.canvas.getCanvasStudentHistory, {
+        sectionId,
+        canvasSessionToken: studentToken,
+        offset,
+        limit: 12,
+      }),
+    ]);
+    expect(canvas.days).toEqual(standalone.days);
+    expect(canvas.totalDays).toBe(standalone.totalDays);
+    expect(canvas.days).toHaveLength(Math.min(12, 25 - offset));
+  }
+});
+
+it('uses the same student visibility for activity results', async () => {
+  const { t, teacher, student, studentToken, teacherToken, sectionId } = await fixture();
+  const wordSessionId = await teacher.mutation(api.functions.wordcloud.startWordCloud, {
+    sectionId,
+    prompt: 'One word',
+  });
+  const pollSessionId = await teacher.mutation(api.functions.polls.startPoll, {
+    sectionId,
+    prompt: 'Choose one',
+    options: ['Yes', 'No'],
+    showResults: false,
+  });
+  expect(await student.query(api.functions.wordcloud.getResults, { sessionId: wordSessionId })).not.toBeNull();
+  expect(await t.query(api.functions.canvas.getCanvasWordCloudResults, {
+    sectionId,
+    canvasSessionToken: studentToken,
+    sessionId: wordSessionId,
+  })).toMatchObject({ totalAnswers: 0 });
+  await expect(student.query(api.functions.polls.getResults, { sessionId: pollSessionId })).rejects.toThrow('Forbidden');
+  await expect(t.query(api.functions.canvas.getCanvasPollResults, {
+    sectionId,
+    canvasSessionToken: studentToken,
+    sessionId: pollSessionId,
+  })).rejects.toThrow('Forbidden');
+  await teacher.mutation(api.functions.polls.toggleResults, { sessionId: pollSessionId });
+  expect(await student.query(api.functions.polls.getResults, { sessionId: pollSessionId })).not.toBeNull();
+  expect(await t.query(api.functions.canvas.getCanvasPollResults, {
+    sectionId,
+    canvasSessionToken: studentToken,
+    sessionId: pollSessionId,
+  })).toMatchObject({ totalAnswers: 0 });
+  expect(await t.query(api.functions.canvas.getCanvasPollResults, {
+    sectionId,
+    canvasSessionToken: teacherToken,
+    sessionId: pollSessionId,
+  })).toMatchObject({ totalAnswers: 0 });
+});
+
+it('applies the same manual attendance edits through both instructor entry points', async () => {
+  const { t, teacher, teacherToken, studentId, sectionId } = await fixture();
+  const classDayId = await t.run(async (ctx) => ctx.db.insert('classDays', {
+    sectionId,
+    date: Date.now(),
+    attendanceCode: '1234',
+    hasActivity: true,
+  }));
+  await teacher.mutation(api.functions.attendance.updateManualStatus, {
+    classDayId, studentId, status: 'EXCUSED',
+  });
+  expect(await t.run(async (ctx) => ctx.db.query('manualStatusChanges')
+    .withIndex('by_classDay_student', (q) => q.eq('classDayId', classDayId).eq('studentId', studentId))
+    .first())).toMatchObject({ status: 'EXCUSED' });
+  await t.mutation(api.functions.canvas.updateCanvasManualStatus, {
+    sectionId, canvasSessionToken: teacherToken, classDayId, studentId, status: 'BLANK',
+  });
+  expect(await t.run(async (ctx) => ctx.db.query('manualStatusChanges')
+    .withIndex('by_classDay_student', (q) => q.eq('classDayId', classDayId).eq('studentId', studentId))
+    .first())).toBeNull();
+  await t.mutation(api.functions.canvas.updateCanvasManualStatus, {
+    sectionId, canvasSessionToken: teacherToken, classDayId, studentId, status: 'PRESENT',
+  });
+  await teacher.mutation(api.functions.attendance.updateManualStatus, {
+    classDayId, studentId, status: 'BLANK',
+  });
+  expect(await t.run(async (ctx) => ctx.db.query('manualStatusChanges')
+    .withIndex('by_classDay_student', (q) => q.eq('classDayId', classDayId).eq('studentId', studentId))
+    .first())).toBeNull();
+});

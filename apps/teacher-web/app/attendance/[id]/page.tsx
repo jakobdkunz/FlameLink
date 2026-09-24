@@ -4,6 +4,7 @@ import { AnimatedWorkspacePanel, AttendanceBackdropAccents, AttendanceCodeSkelet
 import { HiOutlineArrowLeft, HiOutlineGlobeAlt, HiOutlineDevicePhoneMobile, HiOutlinePause, HiOutlinePlay, HiOutlineUserGroup } from 'react-icons/hi2';
 import React from 'react';
 import { api } from '@flamelink/convex-client';
+import { getEasternDayBounds } from '@flamelink/lib';
 import type { Id } from '@flamelink/convex-client';
 import { useQuery, useMutation } from 'convex/react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -214,27 +215,25 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
     }
   }, [section]);
 
-  // At local midnight, automatically start a new attendance day and reset progress
+  // Start the next class day at the Eastern date boundary used by the backend.
   useEffect(() => {
-    function msUntilNextMidnight() {
-      const now = new Date();
-      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      return next.getTime() - now.getTime();
-    }
+    if (devMode) return;
+    let cancelled = false;
     let timeout: number | undefined;
     function schedule() {
-      const ms = msUntilNextMidnight();
+      const now = Date.now();
+      const ms = getEasternDayBounds(now).nextStartMs - now;
       timeout = window.setTimeout(async () => {
         await start();
-        // schedule again for the following midnight
-        schedule();
+        if (!cancelled) schedule();
       }, ms + 100);
     }
     schedule();
     return () => {
+      cancelled = true;
       if (timeout) window.clearTimeout(timeout);
     };
-  }, [params.id, start, sectionAccess?.status]);
+  }, [devMode, start]);
 
   if (section?.archivedAt !== undefined) {
     return <Card className="mx-auto max-w-lg p-6 text-center space-y-4">

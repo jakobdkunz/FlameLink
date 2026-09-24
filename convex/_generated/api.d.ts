@@ -19,6 +19,7 @@ import type * as functions__canvasAuth from "../functions/_canvasAuth.js";
 import type * as functions__export from "../functions/_export.js";
 import type * as functions__historyRoster from "../functions/_historyRoster.js";
 import type * as functions__identity from "../functions/_identity.js";
+import type * as functions__manualAttendance from "../functions/_manualAttendance.js";
 import type * as functions__rateLimit from "../functions/_rateLimit.js";
 import type * as functions__returnValidators from "../functions/_returnValidators.js";
 import type * as functions__roster from "../functions/_roster.js";
@@ -56,6 +57,7 @@ declare const fullApi: ApiFromModules<{
   "functions/_export": typeof functions__export;
   "functions/_historyRoster": typeof functions__historyRoster;
   "functions/_identity": typeof functions__identity;
+  "functions/_manualAttendance": typeof functions__manualAttendance;
   "functions/_rateLimit": typeof functions__rateLimit;
   "functions/_returnValidators": typeof functions__returnValidators;
   "functions/_roster": typeof functions__roster;

@@ -197,7 +197,7 @@ export async function requireCanvasSessionForSection(
     sectionId: Id<"sections">;
     canvasSessionToken: string;
     role?: "teacher" | "student";
-    scope?: CanvasClientScope;
+    scope?: CanvasClientScope | readonly CanvasClientScope[];
   }
 ) {
   const sessionSecret = env("LTI_GATEWAY_SESSION_SECRET");
@@ -212,7 +212,10 @@ export async function requireCanvasSessionForSection(
     if (session.expiresAt <= Date.now()) {
       throw new Error("Canvas client session expired");
     }
-    if (!args.scope || !session.scopes.includes(args.scope)) {
+    const acceptedScopes = args.scope
+      ? Array.isArray(args.scope) ? args.scope : [args.scope]
+      : [];
+    if (!acceptedScopes.some((scope) => session.scopes.includes(scope))) {
       throw new Error("Canvas client session missing required scope");
     }
   }

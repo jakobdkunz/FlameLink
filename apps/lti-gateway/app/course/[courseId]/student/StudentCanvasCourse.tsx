@@ -42,10 +42,8 @@ function BlockedBanner({ blockedUntil, onUnblock }: { blockedUntil: number; onUn
 }
 
 export function StudentCanvasCourse({
-  courseId,
   studentName,
 }: {
-  courseId: string;
   studentName: string;
 }) {
   const input0Ref = useRef<HTMLInputElement>(null);
@@ -73,8 +71,7 @@ export function StudentCanvasCourse({
 
       try {
         if (!session) {
-          window.location.href = `/dev/session/student?courseId=${encodeURIComponent(courseId)}`;
-          return;
+          throw new Error('Canvas client session is not ready. Please try again.');
         }
         const result = await checkInCanvasAttendance({
           sectionId: session.sectionId as Id<'sections'>,
@@ -96,13 +93,13 @@ export function StudentCanvasCourse({
             setBlockedUntil(result.blockedUntil);
           }
         }
-      } catch {
-        setErrorMessage('Failed to check in. Please try again.');
+      } catch (error) {
+        setErrorMessage(error instanceof Error ? error.message : 'Failed to check in. Please try again.');
       } finally {
         setChecking(false);
       }
     },
-    [checkInCanvasAttendance, checking, courseId, inputRefs, session]
+    [checkInCanvasAttendance, checking, inputRefs, session]
   );
 
   useEffect(() => {

@@ -23,7 +23,6 @@ export default async function StudentCoursePage({
 
   return (
     <StudentCanvasCourse
-      courseId={courseId}
       studentName={session.name ?? 'student'}
     />
   );

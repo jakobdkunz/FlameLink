@@ -642,25 +642,27 @@
   "functions/canvas:getCanvasWordCloudResults": {
     "kind": "query",
     "access": "canvas",
-    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "reason": "Assigned Canvas instructors and students may read word-cloud results, matching standalone access.",
     "guards": [
-      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, scope: [\"activities:manage:section\", \"activities:read:section\"], })"
     ],
     "legacyValidators": false,
     "tests": [
-      "tests/api-access.test.ts"
+      "tests/api-access.test.ts",
+      "tests/activity-parity.test.ts"
     ]
   },
   "functions/canvas:getCanvasPollResults": {
     "kind": "query",
     "access": "canvas",
-    "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
+    "reason": "Assigned Canvas instructors may read poll results; assigned students may read them only while results are enabled.",
     "guards": [
-      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, role: \"teacher\", scope: \"activities:manage:section\", })"
+      "requireCanvasSessionForSection(ctx, { sectionId: args.sectionId, canvasSessionToken: args.canvasSessionToken, scope: [\"activities:manage:section\", \"activities:read:section\"], })"
     ],
     "legacyValidators": false,
     "tests": [
-      "tests/api-access.test.ts"
+      "tests/api-access.test.ts",
+      "tests/activity-parity.test.ts"
     ]
   },
   "functions/canvas:heartbeatCanvasActivity": {

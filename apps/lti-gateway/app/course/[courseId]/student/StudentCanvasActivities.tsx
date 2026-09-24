@@ -37,6 +37,7 @@ export function StudentCanvasActivities() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tick, setTick] = useState(0);
   const { session, error: sessionError } = useLtiClientSession();
   const submitCanvasWordCloudAnswer = useMutation(api.functions.canvas.submitCanvasWordCloudAnswer);
   const submitCanvasPollAnswer = useMutation(api.functions.canvas.submitCanvasPollAnswer);
@@ -46,10 +47,16 @@ export function StudentCanvasActivities() {
       ? {
           sectionId: session.sectionId as Id<'sections'>,
           canvasSessionToken: session.clientToken,
+          tick,
         }
       : 'skip'
   ) as ActiveActivity | null | undefined;
   const activityKey = useMemo(() => activity ? `${activity.kind}:${activity.sessionId}` : 'none', [activity]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setTick((value) => value + 1), 15000);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     setWord('');

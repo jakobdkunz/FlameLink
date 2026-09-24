@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatedWorkspacePanel, AttendanceBackdropAccents, AttendanceCodeSkeleton, AttendanceOptionsMenu, Button, Card, FullscreenButton, Skeleton, useHistoryBackedPanel } from '@flamelink/ui';
 import { api } from '@flamelink/convex-client';
+import { getEasternDayBounds } from '@flamelink/lib';
 import type { Id } from '@flamelink/convex-client';
 import { useMutation, useQuery } from 'convex/react';
 import { useRouter } from 'next/navigation';
@@ -113,6 +114,25 @@ export function TeacherCanvasAttendance({
       return () => window.clearTimeout(timeout);
     }
   }, [code]);
+
+  useEffect(() => {
+    if (!session) return;
+    let cancelled = false;
+    let timeout: number | undefined;
+    function schedule() {
+      const now = Date.now();
+      const ms = getEasternDayBounds(now).nextStartMs - now;
+      timeout = window.setTimeout(async () => {
+        await start();
+        if (!cancelled) schedule();
+      }, ms + 100);
+    }
+    schedule();
+    return () => {
+      cancelled = true;
+      if (timeout) window.clearTimeout(timeout);
+    };
+  }, [session, start]);
 
   const codeExpired = Boolean(status?.codeExpired);
   const loadedAttendanceCode = code !== '....' ? code : status?.attendanceCode ?? null;

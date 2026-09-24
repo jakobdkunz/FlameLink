@@ -228,6 +228,7 @@ function SectionsPageCore({
   const [confirmMsg, setConfirmMsg] = useState<string | null>(null);
   const [answer, setAnswer] = useState('');
   const [submitMsg, setSubmitMsg] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Join Code modal state
   const [joinOpen, setJoinOpen] = useState(false);
@@ -335,6 +336,7 @@ function SectionsPageCore({
   // Reset local single-submit state when a new session starts
   useEffect(() => {
     setSubmitMsg(null);
+    setSubmitError(null);
     setAnswer('');
   }, [renderInteractive?.sessionId]);
 
@@ -606,11 +608,12 @@ function SectionsPageCore({
                   <Button key={i} className="w-full justify-start"
                     onClick={async () => {
                       if (!effectiveUserId) return;
+                      setSubmitError(null);
                       try {
                         await submitPoll({ sessionId: renderInteractive.sessionId as Id<'pollSessions'>, optionIdx: i, ...demoArgs });
                         setSubmitMsg('Response submitted');
-                      } catch {
-                        setSubmitMsg('Response submitted');
+                      } catch (error) {
+                        setSubmitError(error instanceof Error ? error.message : 'Unable to submit response. Please try again.');
                       }
                     }}
                   >{opt}</Button>
@@ -619,6 +622,9 @@ function SectionsPageCore({
             </div>
             {submitMsg && (
               <div className="text-green-700 bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-center w-full dark:text-green-200 dark:bg-green-900/30 dark:border-green-800">{submitMsg}</div>
+            )}
+            {submitError && (
+              <div className="text-red-700 bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-center w-full dark:text-red-200 dark:bg-red-900/30 dark:border-red-800">{submitError}</div>
             )}
           </div>
         ) : renderInteractive.kind === 'bible' ? (
