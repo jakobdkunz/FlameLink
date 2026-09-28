@@ -5,7 +5,10 @@ import { api, internal } from '../convex/_generated/api';
 import { createHmac } from 'node:crypto';
 
 const modules = import.meta.glob('../convex/**/!(*.*.*)*.*s');
-beforeEach(() => vi.stubEnv('DEMO_MODE', 'true'));
+beforeEach(() => {
+  vi.stubEnv('DEMO_MODE', 'true');
+  vi.stubEnv('MANUAL_USER_MANAGEMENT_ENABLED', 'true');
+});
 afterEach(() => vi.unstubAllEnvs());
 
 async function fixture() {
@@ -73,6 +76,7 @@ it('revokes existing Canvas sessions for student reads and instructor writes', a
   const secret = 'archive-test-secret';
   vi.stubEnv('LTI_GATEWAY_SESSION_SECRET', secret);
   await t.run(async ctx => {
+    await ctx.db.patch(section._id, { source: 'canvas', canvasIssuer: 'canvas-test', canvasCourseId: 'course' });
     for (const user of [teacher, student]) await ctx.db.insert('identityLinks', {
       provider: 'canvas', issuer: 'canvas-test', subject: user._id, userId: user._id,
       institutionKey: 'canvas-test', createdAt: 1, updatedAt: 1,

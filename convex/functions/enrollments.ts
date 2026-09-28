@@ -11,6 +11,7 @@ import {
   adjustLiveAttendanceCountersForEnrollmentChange,
 } from "./_attendanceAggregates";
 import { invalidateAttendanceSummary } from "./_attendanceSummaries";
+import { nameUpdate, requireManualManagement } from "./_identityPolicy";
 
 export const create = mutation({
   returns: v.id("enrollments"),
@@ -21,7 +22,9 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
-    await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    requireManualManagement();
+    const section = await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    if (section.source === "canvas") throw new ConvexError("Manage this roster in Canvas.");
     return await enrollStudent(ctx, args);
   },
 });
@@ -62,6 +65,7 @@ export const addStudent = mutation({
   returns: v.union(v.object({ needsNames: v.literal(true) }), v.object({ needsNames: v.literal(false), studentId: v.id("users") })),
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    requireManualManagement();
     const section = await requireTeacherOwnsSection(ctx, args.sectionId, teacher._id);
     if (section.source === "canvas") throw new ConvexError("Manage this roster in Canvas.");
     const studentId = await findOrCreateRosterStudent(ctx, args);
@@ -76,6 +80,7 @@ export const updateStudent = mutation({
   returns: v.null(),
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
+    requireManualManagement();
     const section = await requireTeacherOwnsSection(ctx, args.sectionId, teacher._id);
     if (section.source === "canvas") throw new ConvexError("Manage this roster in Canvas.");
     const enrollment = await ctx.db.query("enrollments").withIndex("by_section_student", q => q.eq("sectionId", args.sectionId).eq("studentId", args.studentId)).first();
@@ -88,7 +93,10 @@ export const updateStudent = mutation({
       const matches = await ctx.db.query("users").withIndex("by_email", q => q.eq("email", email)).take(2);
       if (matches.some(user => user._id !== student._id)) throw new ConvexError("Another account already uses this email.");
     }
-    await ctx.db.patch(student._id, { email, firstName: rosterName(args.firstName), lastName: rosterName(args.lastName) });
+    await ctx.db.patch(student._id, {
+      email,
+      ...nameUpdate(student, { firstName: rosterName(args.firstName), lastName: rosterName(args.lastName), source: "manual" }),
+    });
     return null;
   },
 });
@@ -169,7 +177,9 @@ export const remove = mutation({
   },
   handler: async (ctx, args) => {
     const teacher = await requireTeacher(ctx, args.demoUserEmail);
-    await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    requireManualManagement();
+    const section = await requireTeacherOwnsSection(ctx, args.sectionId as Id<"sections">, teacher._id);
+    if (section.source === "canvas") throw new ConvexError("Manage this roster in Canvas.");
     const enrollment = await ctx.db
       .query("enrollments")
       .withIndex("by_section_student", (q) => 
@@ -194,6 +204,7 @@ export const joinByCode = mutation({
   args: { code: v.string(), demoUserEmail: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const student = await requireStudent(ctx, args.demoUserEmail);
+    requireManualManagement();
     const code = (args.code || "").trim();
     if (!/^\d{6}$/.test(code)) {
       return { ok: false as const, error: "Enter a 6-digit join code." };
@@ -202,7 +213,7 @@ export const joinByCode = mutation({
       .query("sections")
       .withIndex("by_joinCode", (q) => q.eq("joinCode", code))
       .first();
-    if (!section || section.archivedAt !== undefined) {
+    if (!section || section.archivedAt !== undefined || section.source !== "manual") {
       return { ok: false as const, error: "No course matches that join code." };
     }
     // Check if already enrolled

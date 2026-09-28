@@ -260,6 +260,15 @@ async function requireSessionAssignment<TSession extends CanvasSessionPayload>(
   if (!section) {
     throw new Error("Canvas section not found");
   }
+  if (section.source !== "canvas" || (section.canvasIssuer && section.canvasIssuer !== session.issuer)) {
+    throw new Error("Canvas session does not match this installation");
+  }
+  if (env("LTI_JWKS_URL")) {
+    const approved = (env("LTI_ALLOWED_DEPLOYMENT_IDS") ?? "").split(",").map(id => id.trim());
+    if (!section.canvasIssuer || !section.canvasDeploymentId || !approved.includes(section.canvasDeploymentId)) {
+      throw new Error("Canvas deployment is not approved");
+    }
+  }
   if (section.archivedAt !== undefined && (session.role === "student" || "insert" in ctx.db)) {
     throw new Error("This course is archived. Ask an instructor to restore it.");
   }

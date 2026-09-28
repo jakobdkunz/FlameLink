@@ -37,6 +37,8 @@ export default function TeacherProfilePage() {
     api.functions.auth.getCurrentUser,
     isDemoMode ? { demoUserEmail } : {}
   );
+  const identityPolicy = useQuery(api.functions.identityPolicy.get, {});
+  const canEditName = identityPolicy?.manualManagement === true;
 
   // Get teacher data
   const teacher = useQuery(api.functions.users.get, teacherId ? { id: teacherId as unknown as Id<'users'>, ...demoArgs } : "skip");
@@ -62,6 +64,7 @@ export default function TeacherProfilePage() {
   }, [teacher]);
 
   async function onSave() {
+    if (!canEditName) return;
     if (!teacherId) return;
     setSaving(true);
     try {
@@ -122,19 +125,20 @@ export default function TeacherProfilePage() {
         <div className="text-lg font-semibold">Your Profile</div>
         <div className="space-y-2">
           <label className="text-sm text-slate-600">First name</label>
-          <TextInput value={firstName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && firstName.trim() && lastName.trim() && !saving) { e.preventDefault(); onSave(); } }} />
+          <TextInput value={firstName} disabled={!canEditName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && firstName.trim() && lastName.trim() && !saving) { e.preventDefault(); onSave(); } }} />
         </div>
         <div className="space-y-2">
           <label className="text-sm text-slate-600">Last name</label>
-          <TextInput value={lastName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && firstName.trim() && lastName.trim() && !saving) { e.preventDefault(); onSave(); } }} />
+          <TextInput value={lastName} disabled={!canEditName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && firstName.trim() && lastName.trim() && !saving) { e.preventDefault(); onSave(); } }} />
         </div>
         <div className="space-y-2">
           <label className="text-sm text-slate-600">Email</label>
           <TextInput value={email} disabled />
         </div>
-        <Button onClick={onSave} disabled={saving || !firstName.trim() || !lastName.trim()}>
+        {!canEditName && <p className="text-sm text-slate-600">Your name comes from Canvas or your sign-in account.</p>}
+        {canEditName && <Button onClick={onSave} disabled={saving || !firstName.trim() || !lastName.trim()}>
           {saving ? 'Saving…' : 'Save changes'}
-        </Button>
+        </Button>}
 
         {devMode && (
           <div className="pt-6 border-t border-slate-200">

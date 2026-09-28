@@ -3,7 +3,7 @@ import type { QueryCtx, MutationCtx } from "../_generated/server";
 import { MAX_TEACHER_COURSES, takeRequired } from "./_bounded";
 import { DEMO_STUDENTS, DEMO_INSTRUCTORS } from "./seed";
 import {
-  findUserByInstitutionEmail,
+  findUserByEmail,
   getUserByIdentityLink,
   normalizeEmail,
   resolveSsoIdentityParts,
@@ -124,8 +124,8 @@ export async function requireCurrentUser(
     if (linked) return linked.user as AuthenticatedUser;
   }
   
-  if (email) {
-    const userByEmail = await findUserByInstitutionEmail(ctx, sso.institutionKey, email);
+  if (email && identity.emailVerified === true) {
+    const userByEmail = await findUserByEmail(ctx, email);
     if (userByEmail) return userByEmail as AuthenticatedUser;
   }
   

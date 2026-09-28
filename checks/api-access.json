@@ -356,11 +356,13 @@
     "access": "canvas",
     "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
     "guards": [
+      "verifyGatewayLaunchProof(args.idToken, args.signedAt, args.gatewayProof)",
       "verifyJwtWithJwks(args.idToken, jwksUrl)"
     ],
     "legacyValidators": false,
     "tests": [
-      "tests/api-access.test.ts"
+      "tests/api-access.test.ts",
+      "tests/canvas-launch-auth.test.ts"
     ]
   },
   "functions/canvas:beginCanvasRosterSync": {
@@ -973,6 +975,14 @@
       "tests/api-access.test.ts"
     ]
   },
+  "functions/migrations:mergeUnlinkedDuplicateStudents": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only guarded repair of legacy duplicate student accounts.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": ["tests/duplicate-student-merge.test.ts"]
+  },
   "functions/migrations:backfillRequiredSectionMetadata": {
     "kind": "internalMutation",
     "access": "internal",
@@ -1465,5 +1475,29 @@
     "tests": [
       "tests/api-access.test.ts"
     ]
+  },
+  "functions/identityPolicy:get": {
+    "kind": "query",
+    "access": "public",
+    "reason": "Only returns the server policy for displaying manual roster controls.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": ["tests/api-access.test.ts"]
+  },
+  "functions/workos:syncCurrentUser": {
+    "kind": "action",
+    "access": "identity",
+    "reason": "Requires a signed WorkOS session and verifies its method and profile with WorkOS.",
+    "guards": ["ctx.auth.getUserIdentity()"],
+    "legacyValidators": false,
+    "tests": ["tests/api-access.test.ts", "tests/name-ownership.test.ts"]
+  },
+  "functions/workos:applyVerifiedName": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Only the verified WorkOS action can write this name and source.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": ["tests/name-ownership.test.ts"]
   }
 }

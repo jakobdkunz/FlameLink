@@ -16,7 +16,7 @@ import { useDemoUser } from '../../_components/DemoUserContext';
 
 type Student = { id: Id<'users'>; email: string; firstName: string; lastName: string };
 type SectionAccessStatus =
-  | { status: "ok"; section: { title?: string; gradient?: string; archivedAt?: number } }
+  | { status: "ok"; section: { title?: string; gradient?: string; archivedAt?: number; source?: "canvas" | "manual" } }
   | { status: "forbidden" | "not_found" };
 
 export default function ModifyPage() {
@@ -52,6 +52,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
   // Convex hooks
   // Ensure the current Clerk user is provisioned in Convex before running protected queries
   const currentUser = useQuery(api.functions.auth.getCurrentUser, { demoUserEmail });
+  const identityPolicy = useQuery(api.functions.identityPolicy.get, {});
   const demoArgs = useMemo(
     () => ((isDemoMode && demoUserEmail) ? { demoUserEmail } : {}),
     [isDemoMode, demoUserEmail]
@@ -78,6 +79,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
     (params.id && teacherReady) ? { id: params.id as Id<'sections'>, ...demoArgs } : "skip"
   ) as SectionAccessStatus | undefined;
   const section = sectionAccess?.status === "ok" ? sectionAccess.section : null;
+  const canManageRoster = identityPolicy?.manualManagement === true && section?.source === "manual";
   const rosterStudents = useQuery(
     api.functions.enrollments.getStudentsBySection,
     (params.id && teacherReady && sectionAccess?.status === "ok") ? { sectionId: params.id as Id<'sections'>, ...demoArgs } : "skip"
@@ -464,7 +466,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
             <div className="font-medium text-lg">Roster</div>
             <div className="text-sm text-slate-500">{students.length} student{students.length === 1 ? '' : 's'}</div>
           </div>
-          <div className={section?.archivedAt !== undefined ? 'hidden' : 'flex items-center gap-2'}>
+          {canManageRoster && section?.archivedAt === undefined && <div className="flex items-center gap-2">
             <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={onImportCsv} disabled={importing || importWorking} />
             <Button variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={importing || importWorking} className="inline-flex items-center gap-2">
               <HiOutlineArrowUpTray className="h-5 w-5" /> {importWorking ? 'Importing…' : 'Import CSV'}
@@ -474,7 +476,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
                 <HiOutlineTrash className="h-5 w-5" /> Remove All Students
               </Button>
             )}
-          </div>
+          </div>}
         </div>
         {importMessage && (
           <div className="flex items-center justify-between text-sm text-green-700 bg-green-50 border border-green-200 rounded p-2 mb-3">
@@ -499,11 +501,11 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
               ))}
             </div>
           ) : students.length === 0 ? (
-            <div className="text-sm text-slate-600 dark:text-slate-300 p-3 border rounded-lg bg-white/50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700">No students yet. Add one below.</div>
+            <div className="text-sm text-slate-600 dark:text-slate-300 p-3 border rounded-lg bg-white/50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700">{canManageRoster ? 'No students yet. Add one below.' : section?.source === 'canvas' ? 'No students are on this roster. Canvas controls course membership.' : 'No students are on this roster. Manual roster changes are off.'}</div>
           ) : students.map((s) => (
             <RosterRow
               key={String(s.id)}
-              readOnly={section?.archivedAt !== undefined}
+              readOnly={!canManageRoster || section?.archivedAt !== undefined}
               student={{ id: String(s.id), email: s.email, firstName: s.firstName, lastName: s.lastName }}
               isEditing={editId === s.id}
               editEmail={editEmail}
@@ -535,7 +537,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
             />
           ))}
         </div>
-        <div className={section?.archivedAt !== undefined ? 'hidden' : 'mt-6 space-y-3'}>
+        {canManageRoster && section?.archivedAt === undefined && <div className="mt-6 space-y-3">
           <div className="font-medium">Add Student</div>
           <TextInput placeholder="Email" value={newEmail} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setNewEmail(e.target.value); setNeedNames(false); setNewFirstName(''); setNewLastName(''); }} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
           {needNames && (
@@ -550,7 +552,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
             </div>
           )}
           <Button className="w-full sm:w-auto" disabled={adding} onClick={handleAdd}>{adding ? 'Adding...' : 'Add Student'}</Button>
-        </div>
+        </div>}
       </Card>
       {/* Mapping Modal */}
       {mappingOpen && (

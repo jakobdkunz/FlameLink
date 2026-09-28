@@ -80,6 +80,7 @@ function SectionsPageCore({
   // Get current user.
   // In demo mode, use getCurrentStudent with the selected demo user email.
   const currentUserAuthed = useQuery(api.functions.auth.getCurrentUser, {});
+  const identityPolicy = useQuery(api.functions.identityPolicy.get, {});
   const demoStudent = useQuery(
     api.functions.auth.getCurrentStudent,
     isDemoMode && demoUserEmail ? { demoUserEmail } : "skip"
@@ -640,7 +641,7 @@ function SectionsPageCore({
 
       <div className="flex items-center justify-between">
         <div className="text-slate-600 dark:text-slate-300 text-sm">My courses</div>
-        <button className="text-blue-500 text-sm font-medium hover:underline" onClick={() => { setJoinOpen(true); setJoinCode(''); setJoinError(null); }}>+ Enter Join Code</button>
+        {identityPolicy?.manualManagement && <button className="text-blue-500 text-sm font-medium hover:underline" onClick={() => { setJoinOpen(true); setJoinCode(''); setJoinError(null); }}>+ Enter Join Code</button>}
       </div>
       {enrollments === undefined || (sectionIds !== null && sectionIds.length > 0 && sectionsData === undefined) ? (
         <div className="text-center text-slate-600">Loading sections...</div>
@@ -673,14 +674,14 @@ function SectionsPageCore({
         </div>
       )}
 
-      <JoinCodeModal
+      {identityPolicy?.manualManagement && <JoinCodeModal
         open={joinOpen}
         onClose={() => { setJoinOpen(false); }}
         onSubmit={handleJoinSubmit}
         error={joinError}
         value={joinCode}
         setValue={(v) => { setJoinError(null); setJoinCode(v); }}
-      />
+      />}
     </div>
   );
 }

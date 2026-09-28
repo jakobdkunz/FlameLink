@@ -1,4 +1,5 @@
 import * as rv from "./_returnValidators";
+import { requireManualManagement } from "./_identityPolicy";
 import { MAX_SECTION_INSTRUCTORS, MAX_USER_COURSES, takeRequired } from "./_bounded";
 import { v } from "convex/values";
 import { mutation, query } from "../_generated/server";
@@ -83,6 +84,7 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
+    requireManualManagement();
     const title = (args.title || "").trim();
     if (title.length === 0 || title.length > 200) throw new Error("Title must be 1-200 chars");
     async function generateUniqueJoinCode(): Promise<string> {
@@ -368,7 +370,6 @@ export const getInstructors = query({
     await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
     const section = await ctx.db.get(args.sectionId);
     if (!section) throw new Error("Forbidden");
-
     const coInstructors = await takeRequired(ctx.db
       .query("sectionInstructors")
       .withIndex("by_section_removedAt", (q) =>
@@ -404,9 +405,11 @@ export const addInstructor = mutation({
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
+    requireManualManagement();
     await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
     const section = await ctx.db.get(args.sectionId);
     if (!section) throw new Error("Forbidden");
+    if (section.source === "canvas") throw new Error("Manage this course roster in Canvas.");
     if (section.teacherId === args.instructorId) {
       return { ok: true as const, alreadyPrimary: true as const };
     }
@@ -447,9 +450,11 @@ export const removeInstructor = mutation({
   handler: async (ctx, args) => {
     const user = await requireCurrentUser(ctx, args.demoUserEmail);
     if (user.role !== "TEACHER") throw new Error("Forbidden");
+    requireManualManagement();
     await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
     const section = await ctx.db.get(args.sectionId);
     if (!section) throw new Error("Forbidden");
+    if (section.source === "canvas") throw new Error("Manage this course roster in Canvas.");
     if (section.teacherId === args.instructorId) {
       throw new Error("Cannot remove the primary instructor");
     }

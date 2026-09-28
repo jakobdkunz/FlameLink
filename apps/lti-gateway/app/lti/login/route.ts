@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { env } from '../../_lib/lti-keys';
 import { brandedLtiErrorResponse } from '../../_lib/branded-error-response';
+import { ltiLoginCookieName } from '../../_lib/lti-login-state';
 
 type LoginParams = {
   issuer: string | null;
@@ -45,6 +46,12 @@ async function handleLogin(request: Request, formData: FormData | null = null) {
       details: 'Invalid LTI login initiation: missing issuer, client_id, login_hint, lti_message_hint, or target_link_uri.',
     });
   }
+  if (env('LTI_JWKS_URL') && (
+    issuer !== env('LTI_EXPECTED_ISSUER') || clientId !== env('LTI_CLIENT_ID') ||
+    targetLinkUri !== `${url.origin}/lti/launch`
+  )) {
+    throw new Error('Canvas login does not match the configured installation');
+  }
 
   const authorizationUrl = new URL(
     env('LTI_CANVAS_AUTHORIZATION_URL') ?? `${issuer.replace(/\/$/, '')}/api/lti/authorize_redirect`
@@ -57,10 +64,17 @@ async function handleLogin(request: Request, formData: FormData | null = null) {
   authorizationUrl.searchParams.set('redirect_uri', targetLinkUri);
   authorizationUrl.searchParams.set('login_hint', loginHint);
   authorizationUrl.searchParams.set('lti_message_hint', ltiMessageHint);
-  authorizationUrl.searchParams.set('state', randomUUID());
-  authorizationUrl.searchParams.set('nonce', randomUUID());
+  const state = randomUUID();
+  const nonce = randomUUID();
+  authorizationUrl.searchParams.set('state', state);
+  authorizationUrl.searchParams.set('nonce', nonce);
 
-  return NextResponse.redirect(authorizationUrl, { status: 303 });
+  const response = NextResponse.redirect(authorizationUrl, { status: 303 });
+  const secure = env('NODE_ENV') === 'production' || env('NEXT_PUBLIC_LTI_FORCE_SECURE_COOKIE', 'true') === 'true';
+  response.cookies.set(ltiLoginCookieName(state), nonce, {
+    httpOnly: true, sameSite: secure ? 'none' : 'lax', secure, path: '/lti/launch', maxAge: 300,
+  });
+  return response;
 }
 
 async function safelyHandleLogin(request: Request, formData: FormData | null = null) {

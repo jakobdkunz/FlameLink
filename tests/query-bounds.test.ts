@@ -1,7 +1,7 @@
 import { convexTest } from 'convex-test';
 import { afterEach, expect, it, vi } from 'vitest';
 import schema from '../convex/schema';
-import { findUserByInstitutionEmail } from '../convex/functions/_identity';
+import { findUserByEmail } from '../convex/functions/_identity';
 import { checkAndIncrementRateLimit } from '../convex/functions/_rateLimit';
 
 const modules = import.meta.glob('../convex/**/!(*.*.*)*.*s');
@@ -46,13 +46,13 @@ it('detects multiple identity owners without loading every link', async () => {
 
   expect(firstUser).not.toBe(secondUser);
   await expect(
-    t.run((ctx) => findUserByInstitutionEmail(ctx, 'school', 'shared@example.com'))
-  ).rejects.toThrow('Multiple users are linked to this institution email');
+    t.run((ctx) => findUserByEmail(ctx, 'shared@example.com'))
+  ).rejects.toThrow('Multiple accounts use this email');
 });
 
-it('limits the legacy email fallback to users without an institution', async () => {
+it('rejects duplicate emails even when old institution labels differ', async () => {
   const t = convexTest(schema, modules);
-  const legacyUser = await t.run(async (ctx) => {
+  await t.run(async (ctx) => {
     await ctx.db.insert('users', {
       email: 'legacy@example.com',
       firstName: 'Other',
@@ -60,7 +60,7 @@ it('limits the legacy email fallback to users without an institution', async () 
       role: 'STUDENT',
       institutionKey: 'other-school',
     });
-    return await ctx.db.insert('users', {
+    await ctx.db.insert('users', {
       email: 'legacy@example.com',
       firstName: 'Legacy',
       lastName: 'User',
@@ -68,10 +68,8 @@ it('limits the legacy email fallback to users without an institution', async () 
     });
   });
 
-  const found = await t.run((ctx) =>
-    findUserByInstitutionEmail(ctx, 'target-school', 'legacy@example.com')
-  );
-  expect(found?._id).toBe(legacyUser);
+  await expect(t.run((ctx) => findUserByEmail(ctx, 'legacy@example.com')))
+    .rejects.toThrow('Multiple accounts use this email');
 });
 
 it('finds an active rate-limit block without scanning historical windows', async () => {

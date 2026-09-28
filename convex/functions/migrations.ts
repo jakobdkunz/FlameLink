@@ -2,6 +2,63 @@ import { v } from "convex/values";
 import { internal } from "../_generated/api";
 import { internalMutation } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
+import { normalizeEmail } from "./_identity";
+import { refreshActiveEnrollmentCount } from "./_attendanceAggregates";
+import { invalidateAttendanceSummary } from "./_attendanceSummaries";
+
+// A legacy import can have two student rows with one email. Only merge an
+// unlinked row with no attendance or activity facts; otherwise stop for review.
+export const mergeUnlinkedDuplicateStudents = internalMutation({
+  args: { keepUserId: v.id("users"), removeUserId: v.id("users") },
+  returns: v.object({ enrollmentsMoved: v.number(), duplicateEnrollmentsRemoved: v.number() }),
+  handler: async (ctx, args) => {
+    if (args.keepUserId === args.removeUserId) throw new Error("Select two different accounts");
+    const [keep, remove] = await Promise.all([ctx.db.get(args.keepUserId), ctx.db.get(args.removeUserId)]);
+    if (!keep || !remove || keep.role !== "STUDENT" || remove.role !== "STUDENT" ||
+      !normalizeEmail(keep.email) || normalizeEmail(keep.email) !== normalizeEmail(remove.email)) {
+      throw new Error("Accounts are not duplicate students");
+    }
+    if (remove.tokenIdentifier) throw new Error("The account to remove has a sign-in identity");
+    const refs = await Promise.all([
+      ctx.db.query("identityLinks").withIndex("by_user", q => q.eq("userId", remove._id)).first(),
+      ctx.db.query("sections").withIndex("by_teacher", q => q.eq("teacherId", remove._id)).first(),
+      ctx.db.query("sectionInstructors").withIndex("by_instructor", q => q.eq("instructorId", remove._id)).first(),
+      ctx.db.query("studentSectionAttendanceSummaries").withIndex("by_student", q => q.eq("studentId", remove._id)).first(),
+      ctx.db.query("attendanceRecords").withIndex("by_student", q => q.eq("studentId", remove._id)).first(),
+      ctx.db.query("manualStatusChanges").withIndex("by_student", q => q.eq("studentId", remove._id)).first(),
+      ctx.db.query("manualStatusChanges").withIndex("by_teacher", q => q.eq("teacherId", remove._id)).first(),
+      ctx.db.query("wordCloudAnswers").withIndex("by_student", q => q.eq("studentId", remove._id)).first(),
+      ctx.db.query("pollAnswers").withIndex("by_student", q => q.eq("studentId", remove._id)).first(),
+      ctx.db.query("rateLimits").withIndex("by_user_key", q => q.eq("userId", remove._id)).first(),
+    ]);
+    if (refs.some(Boolean)) throw new Error("This account has linked identity or activity data; review it before merging");
+
+    const enrollments = await ctx.db.query("enrollments")
+      .withIndex("by_student", q => q.eq("studentId", remove._id)).take(501);
+    if (enrollments.length > 500) throw new Error("Too many enrollments for one migration");
+    let moved = 0;
+    let removed = 0;
+    for (const enrollment of enrollments) {
+      const existing = await ctx.db.query("enrollments")
+        .withIndex("by_section_student", q => q.eq("sectionId", enrollment.sectionId).eq("studentId", keep._id))
+        .first();
+      if (existing) {
+        if (existing.removedAt !== undefined && enrollment.removedAt === undefined) {
+          await ctx.db.patch(existing._id, { removedAt: undefined });
+        }
+        await ctx.db.delete(enrollment._id);
+        removed++;
+      } else {
+        await ctx.db.patch(enrollment._id, { studentId: keep._id });
+        moved++;
+      }
+      await invalidateAttendanceSummary(ctx, enrollment.sectionId, keep._id);
+      await refreshActiveEnrollmentCount(ctx, enrollment.sectionId);
+    }
+    await ctx.db.delete(remove._id);
+    return { enrollmentsMoved: moved, duplicateEnrollmentsRemoved: removed };
+  },
+});
 
 const migrationResultValidator = v.object({
   attendanceRecordsUpdated: v.number(),

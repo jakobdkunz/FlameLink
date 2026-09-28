@@ -80,6 +80,8 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
 
   // Current user (demo returns demo teacher without auth)
   const currentUser: CurrentUser = useQuery(api.functions.auth.getCurrentUser, isDemoMode || canUpsert ? { demoUserEmail } : 'skip');
+  const identityPolicy = useQuery(api.functions.identityPolicy.get, {});
+  const canCreateManualSection = identityPolicy?.manualManagement === true;
   // Only set teacherId if user exists AND has TEACHER role (prevents getByTeacher query from erroring for students)
   const currentUserRole = (currentUser as unknown as { role?: string })?.role;
   const teacherId: Id<'users'> | null = hasId(currentUser) && currentUserRole === 'TEACHER' ? (currentUser._id as Id<'users'>) : null;
@@ -313,8 +315,8 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
       {!hasSections ? (
         <Card className="p-8 text-center">
           <div className="text-lg font-medium">No sections yet</div>
-          <div className="text-slate-500 dark:text-slate-300">Create your first section to begin.</div>
-          <Button variant="primary" className="mt-4 inline-flex items-center gap-2" onClick={() => setCreateModalOpen(true)}><HiOutlinePlus className="h-5 w-5" /> Create New Section</Button>
+          <div className="text-slate-500 dark:text-slate-300">{canCreateManualSection ? 'Create your first section to begin.' : 'Your Canvas courses will appear here after you open the integration in Canvas.'}</div>
+          {canCreateManualSection && <Button variant="primary" className="mt-4 inline-flex items-center gap-2" onClick={() => setCreateModalOpen(true)}><HiOutlinePlus className="h-5 w-5" /> Create New Section</Button>}
         </Card>
       ) : (
         <>
@@ -407,7 +409,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
         </>
       )}
       
-      <Button variant="primary" className="fixed right-6 rounded-full px-5 py-3 shadow-soft z-50 inline-flex items-center gap-2" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)' }} onClick={() => setCreateModalOpen(true)}><HiOutlinePlus className="h-5 w-5" /> Create New Section</Button>
+      {canCreateManualSection && <Button variant="primary" className="fixed right-6 rounded-full px-5 py-3 shadow-soft z-50 inline-flex items-center gap-2" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)' }} onClick={() => setCreateModalOpen(true)}><HiOutlinePlus className="h-5 w-5" /> Create New Section</Button>}
 
       {/* Edit Section Modal */}
       <Modal open={!!customizeModal.open && !!customizeModal.section} onClose={handleCloseCustomize}>

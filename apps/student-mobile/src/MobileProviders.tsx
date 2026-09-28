@@ -1,8 +1,8 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AuthKitProvider, useAuth } from '@workos-inc/authkit-react';
 import { Capacitor } from '@capacitor/core';
-import { ConvexProviderWithAuth } from 'convex/react';
-import { createConvexClient } from '@flamelink/convex-client';
+import { ConvexProviderWithAuth, useAction, useConvexAuth as useConvexAuthState } from 'convex/react';
+import { api, createConvexClient } from '@flamelink/convex-client';
 import { NATIVE_AUTH_REDIRECT_URI } from './native-auth';
 import { nativeSessionStorage } from './native-session-storage';
 
@@ -24,9 +24,53 @@ function ConvexWithWorkOS({ children, convexUrl }: { children: ReactNode; convex
 
   return (
     <ConvexProviderWithAuth client={clientRef.current} useAuth={useConvexAuth}>
-      {children}
+      <VerifiedMobileAccess>{children}</VerifiedMobileAccess>
     </ConvexProviderWithAuth>
   );
+}
+
+function VerifiedMobileAccess({ children }: { children: ReactNode }) {
+  const { user, isLoading: workosLoading, signOut } = useAuth();
+  const { isAuthenticated, isLoading: convexLoading } = useConvexAuthState();
+  const syncCurrentUser = useAction(api.functions.workos.syncCurrentUser);
+  const userId = user?.id;
+  const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null);
+  const [error, setError] = useState<{ userId: string; message: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!userId) setVerifiedUserId(null);
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId || !isAuthenticated || verifiedUserId === userId) return;
+    let active = true;
+    setError(null);
+    syncCurrentUser({ role: 'STUDENT' })
+      .then(() => { if (active) setVerifiedUserId(userId); })
+      .catch((cause: unknown) => {
+        if (active) setError({ userId, message: cause instanceof Error ? cause.message : 'Account verification failed.' });
+      });
+    return () => { active = false; };
+  }, [userId, isAuthenticated, verifiedUserId, syncCurrentUser, attempt]);
+
+  if (!user || workosLoading || verifiedUserId === user.id) return children;
+  if (!convexLoading && !isAuthenticated) {
+    return <div className="grid min-h-dvh place-items-center gap-3 p-6 text-center">
+      <p>Could not verify your sign-in.</p>
+      <button type="button" onClick={() => void signOut()}>Sign out and try again</button>
+    </div>;
+  }
+  if (error?.userId === user.id) {
+    return <div className="grid min-h-dvh place-items-center p-6 text-center">
+      <div className="space-y-3">
+        <p>Could not load your account: {error.message}</p>
+        <button type="button" onClick={() => setAttempt(value => value + 1)}>Try again</button>
+        <button type="button" onClick={() => void signOut()}>Sign out</button>
+      </div>
+    </div>;
+  }
+  return <div className="grid min-h-dvh place-items-center p-6">Loading your account…</div>;
 }
 
 export function MobileProviders({ children }: { children: ReactNode }) {

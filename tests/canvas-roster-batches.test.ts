@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { convexTest } from 'convex-test';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { api } from '../convex/_generated/api';
+import { api, internal } from '../convex/_generated/api';
 import type { Id } from '../convex/_generated/dataModel';
 import schema from '../convex/schema';
 
@@ -150,4 +150,44 @@ it('keeps the syncing instructor authorized until the final reconciliation page'
   const formerInstructor = await t.run(ctx => ctx.db.query('sectionInstructors')
     .withIndex('by_section_instructor', q => q.eq('sectionId', sectionId).eq('instructorId', syncingInstructorId)).first());
   expect(formerInstructor?.removedAt).toBeTypeOf('number');
+});
+
+it('uses the Canvas roster name for a linked account and keeps it after SSO sync', async () => {
+  const t = convexTest(schema, modules);
+  const { sectionId, studentId } = await t.run(async (ctx) => {
+    const teacherId = await ctx.db.insert('users', {
+      email: 'teacher@example.com', firstName: 'Course', lastName: 'Owner', role: 'TEACHER',
+    });
+    await ctx.db.insert('identityLinks', {
+      userId: teacherId, provider: 'canvas', institutionKey: 'canvas-test',
+      issuer: 'canvas-test', subject: 'teacher', email: 'teacher@example.com',
+      createdAt: Date.now(), updatedAt: Date.now(),
+    });
+    const studentId = await ctx.db.insert('users', {
+      email: 'student@example.com', firstName: 'School', lastName: 'Name',
+      nameSource: 'sso', role: 'STUDENT', institutionKey: 'old-workos-label',
+    });
+    const sectionId = await ctx.db.insert('sections', {
+      title: 'Canvas Course', teacherId, source: 'canvas', canvasIssuer: 'canvas-test',
+      canvasInstitutionKey: 'canvas-test', canvasCourseId: 'course',
+      activeEnrollmentCount: 0, attendanceSummaryRevision: 0,
+    });
+    return { sectionId, studentId };
+  });
+  const base = { sectionId, canvasSessionToken: teacherToken(sectionId), syncId: 'name-sync' };
+  await t.mutation(api.functions.canvas.beginCanvasRosterSync, base);
+  await t.mutation(api.functions.canvas.syncCanvasRosterBatch, {
+    ...base,
+    members: [
+      { user_id: 'teacher', email: 'teacher@example.com', roles: ['Instructor'] },
+      { user_id: 'student', email: 'student@example.com', given_name: 'Canvas', family_name: 'Name', roles: ['Learner'] },
+    ],
+  });
+  expect(await t.run(ctx => ctx.db.get(studentId))).toMatchObject({ firstName: 'Canvas', lastName: 'Name', nameSource: 'canvas' });
+  const workosId = await t.mutation(internal.functions.workos.applyVerifiedName, {
+    role: 'STUDENT', email: 'student@example.com', firstName: 'New', lastName: 'School',
+    source: 'sso', issuer: 'https://api.workos.com/', subject: 'user-1', tokenIdentifier: 'workos|user-1',
+  });
+  expect(workosId).toBe(studentId);
+  expect(await t.run(ctx => ctx.db.get(studentId))).toMatchObject({ firstName: 'Canvas', lastName: 'Name', nameSource: 'canvas' });
 });

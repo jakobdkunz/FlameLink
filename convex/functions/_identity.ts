@@ -35,8 +35,7 @@ export function normalizeIdentityPart(value: string | undefined | null, fallback
 export function resolveSsoIdentityParts(identity: CurrentIdentity) {
   const issuer = normalizeIdentityPart(identity.issuer, "sso:unknown");
   const subject = normalizeIdentityPart(identity.subject, identity.tokenIdentifier ?? "");
-  const institutionKey = normalizeIdentityPart(process.env.SSO_INSTITUTION_KEY, `sso:${issuer}`);
-  return { issuer, subject, institutionKey };
+  return { issuer, subject };
 }
 
 export function resolveCanvasInstitutionKey(params: {
@@ -70,54 +69,17 @@ export async function getUserByIdentityLink(
   return user ? { user, link } : null;
 }
 
-export async function findUserByInstitutionEmail(
+// One Convex deployment serves one university. Email is unique within that
+// deployment; provider links retain stable identities when an email changes.
+export async function findUserByEmail(
   ctx: QueryCtx | MutationCtx,
-  institutionKey: string,
   email: string
 ) {
-  const firstLink = await ctx.db
-    .query("identityLinks")
-    .withIndex("by_institution_email_user", (q) =>
-      q.eq("institutionKey", institutionKey).eq("email", email)
-    )
-    .first();
-  const secondLinkedUser = firstLink
-    ? await ctx.db
-        .query("identityLinks")
-        .withIndex("by_institution_email_user", (q) =>
-          q
-            .eq("institutionKey", institutionKey)
-            .eq("email", email)
-            .gt("userId", firstLink.userId)
-        )
-        .first()
-    : null;
-  if (secondLinkedUser) {
-    throw new Error("Multiple users are linked to this institution email");
-  }
-  if (firstLink) {
-    return await ctx.db.get(firstLink.userId);
-  }
-
-  const institutionUsers = await ctx.db
-    .query("users")
-    .withIndex("by_institution_email", (q) => q.eq("institutionKey", institutionKey).eq("email", email))
+  const users = await ctx.db.query("users")
+    .withIndex("by_email", (q) => q.eq("email", email))
     .take(2);
-  if (institutionUsers.length > 1) {
-    throw new Error("Multiple users exist for this institution email");
-  }
-  if (institutionUsers.length === 1) {
-    return institutionUsers[0];
-  }
-
-  const legacyUsers = await ctx.db
-    .query("users")
-    .withIndex("by_institution_email", (q) => q.eq("institutionKey", undefined).eq("email", email))
-    .take(2);
-  if (legacyUsers.length > 1) {
-    throw new Error("Multiple legacy users share this email");
-  }
-  return legacyUsers[0] ?? null;
+  if (users.length > 1) throw new Error("Multiple accounts use this email; resolve the duplicate before sign-in");
+  return users[0] ?? null;
 }
 
 export function assertIdentityEmailMatchesUser(user: Doc<"users">, email: string) {
