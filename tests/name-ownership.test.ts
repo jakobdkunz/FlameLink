@@ -32,6 +32,26 @@ it('blocks every manual membership path by default', async () => {
   await expect(student.mutation(api.functions.enrollments.joinByCode, { code: '123456' })).rejects.toThrow(/Canvas/);
 });
 
+it('keeps Canvas membership under Canvas control when the manual flag is on', async () => {
+  vi.stubEnv('MANUAL_USER_MANAGEMENT_ENABLED', 'true');
+  const t = convexTest(schema, modules);
+  const { sectionId, studentId, instructorId } = await t.run(async (ctx) => {
+    const teacherId = await ctx.db.insert('users', { email: 'teacher@test.edu', firstName: 'T', lastName: 'T', role: 'TEACHER', tokenIdentifier: 'test|teacher' });
+    const instructorId = await ctx.db.insert('users', { email: 'other@test.edu', firstName: 'O', lastName: 'T', role: 'TEACHER' });
+    const studentId = await ctx.db.insert('users', { email: 'student@test.edu', firstName: 'S', lastName: 'T', role: 'STUDENT', tokenIdentifier: 'test|student' });
+    const sectionId = await ctx.db.insert('sections', { title: 'Canvas Course', teacherId, source: 'canvas', joinCode: '123456', activeEnrollmentCount: 1, attendanceSummaryRevision: 0 });
+    await ctx.db.insert('enrollments', { sectionId, studentId, createdAt: Date.now() });
+    return { sectionId, studentId, instructorId };
+  });
+  const teacher = t.withIdentity({ tokenIdentifier: 'test|teacher', subject: 'teacher', issuer: 'test' });
+  const student = t.withIdentity({ tokenIdentifier: 'test|student', subject: 'student', issuer: 'test' });
+  await expect(teacher.mutation(api.functions.enrollments.create, { sectionId, studentId })).rejects.toThrow(/Canvas/);
+  await expect(teacher.mutation(api.functions.enrollments.remove, { sectionId, studentId })).rejects.toThrow(/Canvas/);
+  await expect(teacher.mutation(api.functions.sections.addInstructor, { sectionId, instructorId })).rejects.toThrow(/Canvas/);
+  await expect(teacher.mutation(api.functions.sections.removeInstructor, { sectionId, instructorId })).rejects.toThrow(/Canvas/);
+  expect(await student.mutation(api.functions.enrollments.joinByCode, { code: '123456' })).toMatchObject({ ok: false });
+});
+
 it('keeps one name and applies Canvas, SSO, then WorkOS priority', async () => {
   vi.stubEnv('SSO_INSTITUTION_KEY', 'school');
   const t = convexTest(schema, modules);

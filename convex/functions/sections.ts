@@ -370,7 +370,6 @@ export const getInstructors = query({
     await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
     const section = await ctx.db.get(args.sectionId);
     if (!section) throw new Error("Forbidden");
-
     const coInstructors = await takeRequired(ctx.db
       .query("sectionInstructors")
       .withIndex("by_section_removedAt", (q) =>
@@ -410,6 +409,7 @@ export const addInstructor = mutation({
     await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
     const section = await ctx.db.get(args.sectionId);
     if (!section) throw new Error("Forbidden");
+    if (section.source === "canvas") throw new Error("Manage this course roster in Canvas.");
     if (section.teacherId === args.instructorId) {
       return { ok: true as const, alreadyPrimary: true as const };
     }
@@ -454,6 +454,7 @@ export const removeInstructor = mutation({
     await requireTeacherOwnsSection(ctx, args.sectionId, user._id);
     const section = await ctx.db.get(args.sectionId);
     if (!section) throw new Error("Forbidden");
+    if (section.source === "canvas") throw new Error("Manage this course roster in Canvas.");
     if (section.teacherId === args.instructorId) {
       throw new Error("Cannot remove the primary instructor");
     }
