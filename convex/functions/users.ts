@@ -5,6 +5,7 @@ import { mutation, query } from "../_generated/server";
 import { requireCurrentUser, requireTeacher } from "./_auth";
 import { findOrCreateRosterStudent, rosterEmail, rosterName } from "./_roster";
 import { nameUpdate, requireManualManagement } from "./_identityPolicy";
+import { findUserByEmail } from "./_identity";
 
 export const get = query({
   returns: v.union(rv.userDoc, v.null()),
@@ -47,8 +48,12 @@ export const create = mutation({
     await requireTeacher(ctx, args.demoUserEmail);
     requireManualManagement();
     if (args.role === "STUDENT") return (await findOrCreateRosterStudent(ctx, args))!;
+    const email = rosterEmail(args.email);
+    if (await findUserByEmail(ctx, email)) {
+      throw new Error("An account already uses this email");
+    }
     return await ctx.db.insert("users", {
-      email: rosterEmail(args.email),
+      email,
       firstName: rosterName(args.firstName),
       lastName: rosterName(args.lastName),
       nameSource: "manual",

@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import { action, internalMutation } from "../_generated/server";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
-import { assertIdentityEmailMatchesUser, findUserByInstitutionEmail, getUserByIdentityLink, normalizeEmail, resolveSsoIdentityParts, upsertIdentityLink } from "./_identity";
+import { assertIdentityEmailMatchesUser, findUserByEmail, getUserByIdentityLink, normalizeEmail, upsertIdentityLink } from "./_identity";
 import { nameUpdate } from "./_identityPolicy";
 
 const roleValidator = v.union(v.literal("TEACHER"), v.literal("STUDENT"));
@@ -93,19 +93,15 @@ export const applyVerifiedName = internalMutation({
   },
   returns: v.id("users"),
   handler: async (ctx, args) => {
-    const sso = resolveSsoIdentityParts(args);
     const linked = await getUserByIdentityLink(ctx, "sso", args.issuer, args.subject);
     let user = linked?.user ?? await ctx.db.query("users")
       .withIndex("by_tokenIdentifier", (q) => q.eq("tokenIdentifier", args.tokenIdentifier))
       .first();
-    if (!user) user = await findUserByInstitutionEmail(ctx, sso.institutionKey, args.email);
+    if (!user) user = await findUserByEmail(ctx, args.email);
 
     if (user) {
       const userId = user._id;
       if (user.role !== args.role) throw new Error(`Account is already registered as ${user.role}`);
-      if (user.institutionKey !== undefined && user.institutionKey !== sso.institutionKey) {
-        throw new Error("WorkOS identity belongs to a different institution than the matched account");
-      }
       if (linked) assertIdentityEmailMatchesUser(user, args.email);
       const canvasLink = user.nameSource === undefined
         ? (await ctx.db.query("identityLinks").withIndex("by_user", (q) => q.eq("userId", userId)).take(20))
@@ -117,7 +113,6 @@ export const applyVerifiedName = internalMutation({
       );
       await ctx.db.patch(user._id, {
         ...updates,
-        institutionKey: user.institutionKey ?? sso.institutionKey,
         tokenIdentifier: args.tokenIdentifier,
       });
     } else {
@@ -126,7 +121,6 @@ export const applyVerifiedName = internalMutation({
         firstName: "",
         lastName: "",
         role: args.role,
-        institutionKey: sso.institutionKey,
         tokenIdentifier: args.tokenIdentifier,
       });
       user = await ctx.db.get(id);
@@ -142,7 +136,7 @@ export const applyVerifiedName = internalMutation({
       // Existing WorkOS links use this provider key; nameSource carries the
       // actual distinction between school SSO and email sign-in.
       provider: "sso",
-      institutionKey: sso.institutionKey,
+      institutionKey: `sso:${args.issuer}`,
       issuer: args.issuer,
       subject: args.subject,
       email: args.email,

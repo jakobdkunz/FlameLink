@@ -53,7 +53,6 @@ it('keeps Canvas membership under Canvas control when the manual flag is on', as
 });
 
 it('keeps one name and applies Canvas, SSO, then WorkOS priority', async () => {
-  vi.stubEnv('SSO_INSTITUTION_KEY', 'school');
   const t = convexTest(schema, modules);
   const args = { role: 'STUDENT' as const, email: 'student@test.edu', issuer: 'https://api.workos.com/', subject: 'user-1', tokenIdentifier: 'workos|user-1' };
   const userId = await t.mutation(internal.functions.workos.applyVerifiedName, { ...args, firstName: 'Email', lastName: 'Name', source: 'workos' });
@@ -67,7 +66,6 @@ it('keeps one name and applies Canvas, SSO, then WorkOS priority', async () => {
 
 it('checks the WorkOS session before it trusts a school name', async () => {
   vi.stubEnv('WORKOS_API_KEY', 'test-key');
-  vi.stubEnv('SSO_INSTITUTION_KEY', 'school');
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url.endsWith('/sessions?limit=100&order=desc')) return new Response(JSON.stringify({ data: [{ id: 'session-1', user_id: 'user-1', status: 'active', auth_method: 'sso' }] }), { status: 200 });
     return new Response(JSON.stringify({ id: 'user-1', email: 'student@test.edu', email_verified: true, first_name: 'School', last_name: 'Name' }), { status: 200 });

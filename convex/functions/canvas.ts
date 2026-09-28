@@ -13,7 +13,7 @@ import {
 } from "../../packages/lti-core/src/claims";
 import {
   assertIdentityEmailMatchesUser,
-  findUserByInstitutionEmail,
+  findUserByEmail,
   getUserByIdentityLink,
   normalizeEmail,
   readCanvasToolPlatformGuid,
@@ -123,6 +123,25 @@ async function verifyJwtWithJwks(idToken: string, jwksUrl: string) {
   return JSON.parse(base64UrlToString(encodedPayload)) as Record<string, unknown>;
 }
 
+async function verifyGatewayLaunchProof(idToken: string, signedAt: number, proof: string) {
+  const secret = env("LTI_GATEWAY_SESSION_SECRET");
+  if (!secret || !Number.isSafeInteger(signedAt) || Math.abs(Date.now() - signedAt) > 60_000) {
+    throw new Error("Canvas gateway proof is missing or expired");
+  }
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["verify"],
+  );
+  const valid = await crypto.subtle.verify(
+    "HMAC", key, base64UrlToBytes(proof),
+    new TextEncoder().encode(`canvas-launch:v1:${signedAt}:${idToken}`),
+  );
+  if (!valid) throw new Error("Invalid Canvas gateway proof");
+}
+
+function approvedCanvasDeployments() {
+  return (env("LTI_ALLOWED_DEPLOYMENT_IDS") ?? "").split(",").map(id => id.trim()).filter(Boolean);
+}
+
 function splitDisplayName(displayName: string) {
   const clean = displayName.trim();
   if (!clean) return { firstName: "", lastName: "" };
@@ -138,11 +157,10 @@ function splitDisplayName(displayName: string) {
 
 async function ensureCanvasEmailAvailableForUser(
   ctx: MutationCtx,
-  institutionKey: string,
   email: string,
   userId: Id<"users">
 ) {
-  const userWithEmail = await findUserByInstitutionEmail(ctx, institutionKey, email);
+  const userWithEmail = await findUserByEmail(ctx, email);
   if (userWithEmail && userWithEmail._id !== userId) {
     throw new Error("Canvas email is already linked to a different user account");
   }
@@ -188,7 +206,7 @@ async function upsertCanvasUser(
   }
 
   if (!user) {
-    user = await findUserByInstitutionEmail(ctx, params.institutionKey, email);
+    user = await findUserByEmail(ctx, email);
   }
 
   if (!user) {
@@ -208,7 +226,6 @@ async function upsertCanvasUser(
       lastName: "",
       ...nameUpdate({ firstName: "", lastName: "" }, { firstName, lastName, source: "canvas" }),
       role,
-      institutionKey: params.institutionKey,
       tokenIdentifier,
     });
     const created = await ctx.db.get(id);
@@ -229,12 +246,8 @@ async function upsertCanvasUser(
   }
 
   const patch: Partial<Omit<Doc<"users">, "_id">> = {};
-  if (user.institutionKey === undefined) patch.institutionKey = params.institutionKey;
-  if (user.institutionKey !== undefined && user.institutionKey !== params.institutionKey) {
-    throw new Error("Canvas identity belongs to a different institution than the matched user account");
-  }
   if (matchedByCanvasIdentity && user.email !== email) {
-    await ensureCanvasEmailAvailableForUser(ctx, params.institutionKey, email, user._id);
+    await ensureCanvasEmailAvailableForUser(ctx, email, user._id);
   } else {
     assertIdentityEmailMatchesUser(user, email);
   }
@@ -464,11 +477,16 @@ async function getSectionInstructorSnapshot(
 
 export const upsertCanvasLaunchSection = mutation({
   returns: v.object({ sectionId: v.id("sections"), title: v.string(), created: v.boolean() }),
-  args: { idToken: v.string() },
+  args: { idToken: v.string(), signedAt: v.number(), gatewayProof: v.string() },
   handler: async (ctx, args) => {
+    await verifyGatewayLaunchProof(args.idToken, args.signedAt, args.gatewayProof);
     const jwksUrl = env("LTI_JWKS_URL");
     const issuer = env("LTI_EXPECTED_ISSUER");
     const audience = env("LTI_CLIENT_ID");
+    const approvedDeployments = approvedCanvasDeployments();
+    if (jwksUrl && (!issuer || !audience || approvedDeployments.length === 0)) {
+      throw new Error("Canvas issuer, client ID, and approved deployment IDs are required");
+    }
     const payload = jwksUrl
       ? await verifyJwtWithJwks(args.idToken, jwksUrl)
       : (() => {
@@ -478,6 +496,12 @@ export const upsertCanvasLaunchSection = mutation({
           return JSON.parse(base64UrlToString(args.idToken.split(".")[1] ?? ""));
         })();
     const claims = LtiLaunchClaimsSchema.parse(payload);
+    if (jwksUrl) {
+      const expiry = typeof payload.exp === "number" ? payload.exp : 0;
+      if (expiry <= Date.now() / 1000) throw new Error("Canvas launch token has expired");
+      const deploymentId = claims["https://purl.imsglobal.org/spec/lti/claim/deployment_id"];
+      if (!deploymentId || !approvedDeployments.includes(deploymentId)) throw new Error("Canvas deployment is not approved");
+    }
     if (issuer && claims.iss !== issuer) {
       throw new Error("Invalid Canvas issuer");
     }

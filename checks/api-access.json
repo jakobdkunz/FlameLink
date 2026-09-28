@@ -356,11 +356,13 @@
     "access": "canvas",
     "reason": "Verified Canvas launch/session tied to the section and required role/scope.",
     "guards": [
+      "verifyGatewayLaunchProof(args.idToken, args.signedAt, args.gatewayProof)",
       "verifyJwtWithJwks(args.idToken, jwksUrl)"
     ],
     "legacyValidators": false,
     "tests": [
-      "tests/api-access.test.ts"
+      "tests/api-access.test.ts",
+      "tests/canvas-launch-auth.test.ts"
     ]
   },
   "functions/canvas:beginCanvasRosterSync": {
@@ -972,6 +974,14 @@
     "tests": [
       "tests/api-access.test.ts"
     ]
+  },
+  "functions/migrations:mergeUnlinkedDuplicateStudents": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only guarded repair of legacy duplicate student accounts.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": ["tests/duplicate-student-merge.test.ts"]
   },
   "functions/migrations:backfillRequiredSectionMetadata": {
     "kind": "internalMutation",

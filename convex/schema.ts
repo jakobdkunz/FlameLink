@@ -142,6 +142,7 @@ export default defineSchema({
     computedForRevision: v.number(),
   })
     .index("by_section", ["sectionId"])
+    .index("by_student", ["studentId"])
     .index("by_section_student", ["sectionId", "studentId"]),
 
   attendanceMigrationOrphans: defineTable({

@@ -153,7 +153,6 @@ it('keeps the syncing instructor authorized until the final reconciliation page'
 });
 
 it('uses the Canvas roster name for a linked account and keeps it after SSO sync', async () => {
-  vi.stubEnv('SSO_INSTITUTION_KEY', 'canvas-test');
   const t = convexTest(schema, modules);
   const { sectionId, studentId } = await t.run(async (ctx) => {
     const teacherId = await ctx.db.insert('users', {
@@ -166,7 +165,7 @@ it('uses the Canvas roster name for a linked account and keeps it after SSO sync
     });
     const studentId = await ctx.db.insert('users', {
       email: 'student@example.com', firstName: 'School', lastName: 'Name',
-      nameSource: 'sso', role: 'STUDENT', institutionKey: 'canvas-test',
+      nameSource: 'sso', role: 'STUDENT', institutionKey: 'old-workos-label',
     });
     const sectionId = await ctx.db.insert('sections', {
       title: 'Canvas Course', teacherId, source: 'canvas', canvasIssuer: 'canvas-test',

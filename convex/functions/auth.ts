@@ -6,7 +6,7 @@ import type { Id } from "../_generated/dataModel";
 import { DEMO_STUDENTS, DEMO_INSTRUCTORS, seedDemoDataHandler } from "./seed";
 import {
   assertIdentityEmailMatchesUser,
-  findUserByInstitutionEmail,
+  findUserByEmail,
   getUserByIdentityLink,
   normalizeEmail,
   resolveSsoIdentityParts,
@@ -42,11 +42,10 @@ export const authenticateTeacher = mutation({
     const cleanEmail = await requireMatchingIdentityEmail(ctx, args.email);
 
     // Try to find existing teacher
-    let teacher = await ctx.db
-      .query("users")
-      .withIndex("by_email", (q) => q.eq("email", cleanEmail))
-      .first();
-    if (teacher?.role !== "TEACHER") teacher = null;
+    let teacher = await findUserByEmail(ctx, cleanEmail);
+    if (teacher && teacher.role !== "TEACHER") {
+      throw new Error("An account already uses this email as a student");
+    }
 
     if (teacher) {
       return { teacher };
@@ -69,9 +68,7 @@ export const authenticateTeacher = mutation({
         nameSource: "manual",
         role: "TEACHER",
       });
-      teacher = await ctx.db.get(teacherId);
-
-      return { teacher };
+      return { teacher: await ctx.db.get(teacherId) };
     }
 
     // Teacher not found and no names provided
@@ -87,10 +84,7 @@ export const authenticateStudent = mutation({
   handler: async (ctx, args) => {
     const cleanEmail = await requireMatchingIdentityEmail(ctx, args.email);
 
-    const student = await ctx.db
-      .query("users")
-      .withIndex("by_email", (q) => q.eq("email", cleanEmail))
-      .first();
+    const student = await findUserByEmail(ctx, cleanEmail);
 
     if (!student || student.role !== "STUDENT") {
       throw new Error("No student found with this email. Please ask your instructor to add you to a section.");
@@ -118,12 +112,8 @@ export const getUser = query({
       if (linked?.user._id === requestedUser._id) return requestedUser;
     }
     const identityEmail = normalizeEmail(identity.email);
-    if (identityEmail) {
-      const userByEmail = await findUserByInstitutionEmail(
-        ctx,
-        sso.institutionKey,
-        identityEmail,
-      );
+    if (identityEmail && identity.emailVerified === true) {
+      const userByEmail = await findUserByEmail(ctx, identityEmail);
       if (userByEmail?._id === requestedUser._id) return requestedUser;
     }
     if (identity.tokenIdentifier && identity.tokenIdentifier === requestedUser.tokenIdentifier) {
@@ -205,8 +195,8 @@ export const getCurrentUser = query({
       if (linked) return linked.user;
     }
     
-    if (email) {
-      const userByEmail = await findUserByInstitutionEmail(ctx, sso.institutionKey, email);
+    if (email && identity.emailVerified === true) {
+      const userByEmail = await findUserByEmail(ctx, email);
       if (userByEmail) return userByEmail;
     }
     
@@ -271,8 +261,8 @@ export const getCurrentStudent = query({
       if (linked && linked.user.role === "STUDENT") return linked.user;
     }
     
-    if (email) {
-      const userByEmail = await findUserByInstitutionEmail(ctx, sso.institutionKey, email);
+    if (email && identity.emailVerified === true) {
+      const userByEmail = await findUserByEmail(ctx, email);
       if (userByEmail && userByEmail.role === "STUDENT") return userByEmail;
     }
     
@@ -308,8 +298,7 @@ export const upsertCurrentUser = mutation({
     // Get tokenIdentifier for WorkOS/custom auth providers
     const tokenIdentifier = identity.tokenIdentifier;
     
-    // A browser-provided email may create a new account, but only a signed
-    // identity email may claim an existing account by email address.
+    // Only a verified identity email may create or claim an account by email.
     const identityEmail = normalizeEmail(identity.email);
     const requestedEmail = normalizeEmail(args.email);
     if (identityEmail && requestedEmail && identityEmail !== requestedEmail) {
@@ -328,8 +317,8 @@ export const upsertCurrentUser = mutation({
       if (existing && identityEmail) assertIdentityEmailMatchesUser(existing, identityEmail);
     }
 
-    if (!existing && identityEmail) {
-      existing = await findUserByInstitutionEmail(ctx, sso.institutionKey, identityEmail);
+    if (!existing && identityEmail && identity.emailVerified === true) {
+      existing = await findUserByEmail(ctx, identityEmail);
     }
 
     if (existing) {
@@ -339,10 +328,6 @@ export const upsertCurrentUser = mutation({
 
       // Keep identity metadata fresh, but never silently change account role.
       const updates: Record<string, string> = {};
-      if (existing.institutionKey === undefined) updates.institutionKey = sso.institutionKey;
-      if (existing.institutionKey !== undefined && existing.institutionKey !== sso.institutionKey) {
-        throw new Error("SSO identity belongs to a different institution than the matched user account");
-      }
       if (tokenIdentifier && existing.tokenIdentifier !== tokenIdentifier) updates.tokenIdentifier = tokenIdentifier;
       if (Object.keys(updates).length > 0) {
         await ctx.db.patch(existing._id as Id<"users">, updates);
@@ -350,7 +335,7 @@ export const upsertCurrentUser = mutation({
       if (subject) {
         await upsertIdentityLink(ctx, existing._id as Id<"users">, {
           provider: "sso",
-          institutionKey: sso.institutionKey,
+          institutionKey: `sso:${sso.issuer}`,
           issuer: sso.issuer,
           subject,
           email,
@@ -361,21 +346,20 @@ export const upsertCurrentUser = mutation({
     }
 
     // Create new user
-    if (!email) return null as unknown as Id<'users'>;
+    if (!identityEmail || identity.emailVerified !== true) return null as unknown as Id<'users'>;
     
     const created = await ctx.db.insert("users", {
-      email,
+      email: identityEmail,
       // Only the verified WorkOS sync may set the account name.
       firstName: "",
       lastName: "",
       role: args.role,
-      institutionKey: sso.institutionKey,
       tokenIdentifier: tokenIdentifier || undefined,
     });
     if (subject) {
       await upsertIdentityLink(ctx, created as Id<"users">, {
         provider: "sso",
-        institutionKey: sso.institutionKey,
+        institutionKey: `sso:${sso.issuer}`,
         issuer: sso.issuer,
         subject,
         email,

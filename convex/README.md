@@ -37,7 +37,9 @@ For account names, set `WORKOS_API_KEY` in each Convex deployment that serves th
 
 `MANUAL_USER_MANAGEMENT_ENABLED` defaults to off. Set it to `true` only on a deployment that must allow manual course creation, join codes, roster changes, and name edits. Canvas course rosters remain controlled by Canvas even when this flag is on.
 
-If Canvas and WorkOS must identify the same person, set `SSO_INSTITUTION_KEY` to that school's Canvas institution key (`canvas:<issuer>:<tool-platform-guid>`). The verified email must also match. Do not link accounts across institutions by email alone.
+Each university uses a separate Convex deployment. Within that deployment, a verified WorkOS email and an approved Canvas installation can link to one account by normalized email. Stable WorkOS and Canvas IDs remain linked to the account when its email changes. The older institution labels remain in stored records for compatibility but no longer control account matching. Existing duplicate emails must be resolved before those accounts can sign in.
+
+For a signed Canvas integration, set `LTI_JWKS_URL`, `LTI_EXPECTED_ISSUER`, `LTI_CLIENT_ID`, `LTI_ALLOWED_DEPLOYMENT_IDS`, and `LTI_GATEWAY_SESSION_SECRET` in both the gateway and Convex deployment. The deployment list contains the approved Canvas installation IDs, separated by commas. The gateway checks the login state and nonce, then proves each launch to Convex with a short-lived HMAC. The unsigned local test mode works only through the localhost gateway; a direct call to Convex cannot provision a Canvas account.
 
 ## Frontend Integration
 

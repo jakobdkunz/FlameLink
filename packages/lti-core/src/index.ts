@@ -83,6 +83,14 @@ export function createGatewaySessionToken(session: GatewaySession, secret: strin
   return `${encodedPayload}.${base64UrlEncode(signature)}`;
 }
 
+// A short-lived proof that the gateway checked a Canvas launch before asking
+// the public Convex function to provision it.
+export function createCanvasLaunchProof(idToken: string, signedAt: number, secret: string): string {
+  return createHmac('sha256', secret)
+    .update(`canvas-launch:v1:${signedAt}:${idToken}`)
+    .digest('base64url');
+}
+
 export function parseGatewaySessionToken(token: string, secret: string): GatewaySession | null {
   const [encodedPayload, encodedSignature] = token.split('.');
   if (!encodedPayload || !encodedSignature) return null;
