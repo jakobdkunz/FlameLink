@@ -33,6 +33,12 @@ The following environment variables are automatically set by Convex:
 - `CONVEX_DEPLOYMENT` - Development deployment name
 - `CONVEX_URL` - Production deployment URL
 
+For account names, set `WORKOS_API_KEY` in each Convex deployment that serves the standalone student or instructor app. The sign-in callback checks the signed WorkOS session and reads the user's verified WorkOS profile before it sets the name. Canvas roster names have priority over school SSO names, which have priority over other WorkOS names. The user record stores one name and its source.
+
+`MANUAL_USER_MANAGEMENT_ENABLED` defaults to off. Set it to `true` only on a deployment that must allow manual course creation, join codes, roster changes, and name edits. Canvas course rosters remain controlled by Canvas even when this flag is on.
+
+If Canvas and WorkOS must identify the same person, set `SSO_INSTITUTION_KEY` to that school's Canvas institution key (`canvas:<issuer>:<tool-platform-guid>`). The verified email must also match. Do not link accounts across institutions by email alone.
+
 ## Frontend Integration
 
 To use Convex in your frontend apps, add the environment variable:

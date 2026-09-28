@@ -6,6 +6,7 @@ export default defineSchema({
     email: v.string(),
     firstName: v.string(),
     lastName: v.string(),
+    nameSource: v.optional(v.union(v.literal("workos"), v.literal("sso"), v.literal("canvas"), v.literal("manual"))),
     role: v.union(v.literal("TEACHER"), v.literal("STUDENT")),
     institutionKey: v.optional(v.string()),
     // External auth provider token identifier (e.g., WorkOS user ID)

@@ -9,7 +9,6 @@ import {
   LtiLaunchClaimsSchema,
   normalizeLtiRole,
   resolveCourseContext,
-  resolveDisplayName,
   resolveNamesAndRolesService,
 } from "../../packages/lti-core/src/claims";
 import {
@@ -21,6 +20,7 @@ import {
   resolveCanvasInstitutionKey,
   upsertIdentityLink,
 } from "./_identity";
+import { nameUpdate } from "./_identityPolicy";
 import { checkAndIncrementRateLimit } from "./_rateLimit";
 import { requireCanvasSessionForSection, requireGatewaySessionForSection } from "./_canvasAuth";
 import {
@@ -125,10 +125,10 @@ async function verifyJwtWithJwks(idToken: string, jwksUrl: string) {
 
 function splitDisplayName(displayName: string) {
   const clean = displayName.trim();
-  if (!clean) return { firstName: "Canvas", lastName: "User" };
+  if (!clean) return { firstName: "", lastName: "" };
   const parts = clean.split(/\s+/);
   if (parts.length === 1) {
-    return { firstName: parts[0], lastName: "User" };
+    return { firstName: parts[0], lastName: "" };
   }
   return {
     firstName: parts[0],
@@ -174,7 +174,7 @@ async function upsertCanvasUser(
   }
   const givenName = claims.given_name?.trim();
   const familyName = claims.family_name?.trim();
-  const displayName = claims.name?.trim() || [givenName, familyName].filter(Boolean).join(" ") || email || claims.sub;
+  const displayName = claims.name?.trim() || [givenName, familyName].filter(Boolean).join(" ");
   const { firstName: fallbackFirstName, lastName: fallbackLastName } = splitDisplayName(displayName);
   const firstName = givenName || fallbackFirstName;
   const lastName = familyName || fallbackLastName;
@@ -204,8 +204,9 @@ async function upsertCanvasUser(
   if (!user) {
     const id = await ctx.db.insert("users", {
       email,
-      firstName,
-      lastName,
+      firstName: "",
+      lastName: "",
+      ...nameUpdate({ firstName: "", lastName: "" }, { firstName, lastName, source: "canvas" }),
       role,
       institutionKey: params.institutionKey,
       tokenIdentifier,
@@ -239,8 +240,7 @@ async function upsertCanvasUser(
   }
   if (user.tokenIdentifier !== tokenIdentifier) patch.tokenIdentifier = tokenIdentifier;
   if (email && user.email !== email) patch.email = email;
-  if (user.firstName !== firstName) patch.firstName = firstName;
-  if (user.lastName !== lastName) patch.lastName = lastName;
+  Object.assign(patch, nameUpdate(user, { firstName, lastName, source: "canvas" }));
   if (role === "TEACHER" && user.role !== "TEACHER") patch.role = "TEACHER";
   if (role === "STUDENT" && user.role !== "STUDENT" && user.role !== "TEACHER") patch.role = "STUDENT";
   if (Object.keys(patch).length > 0) {
@@ -384,21 +384,6 @@ async function softRemoveEnrollment(
   await invalidateAttendanceSummary(ctx, sectionId, studentId);
 }
 
-function resolveCanvasMemberDisplayName(member: {
-  name?: string;
-  given_name?: string;
-  family_name?: string;
-  email?: string;
-  user_id: string;
-}) {
-  const name = member.name?.trim();
-  if (name) return name;
-  const parts = [member.given_name?.trim(), member.family_name?.trim()].filter(Boolean);
-  if (parts.length > 0) return parts.join(" ");
-  if (member.email?.trim()) return member.email.trim();
-  return member.user_id;
-}
-
 async function getSectionInstructorSnapshot(
   ctx: QueryCtx | MutationCtx,
   sectionId: Id<"sections">,
@@ -502,7 +487,6 @@ export const upsertCanvasLaunchSection = mutation({
     }
     const context = resolveCourseContext(claims);
     const role = normalizeLtiRole(claims["https://purl.imsglobal.org/spec/lti/claim/roles"]);
-    const displayName = resolveDisplayName(claims);
     const deploymentId = claims["https://purl.imsglobal.org/spec/lti/claim/deployment_id"];
     const nrps = resolveNamesAndRolesService(claims);
     const institutionKey = resolveCanvasInstitutionKey({
@@ -514,7 +498,7 @@ export const upsertCanvasLaunchSection = mutation({
       iss: claims.iss,
       sub: claims.sub,
       email: claims.email,
-      name: displayName,
+      name: claims.name,
       given_name: claims.given_name,
       family_name: claims.family_name,
     }, role === "teacher" ? "TEACHER" : "STUDENT", {
@@ -682,14 +666,13 @@ export const syncCanvasRosterBatch = mutation({
 
     for (const member of activeMembers) {
       const role = normalizeLtiRole(member.roles);
-      const displayName = resolveCanvasMemberDisplayName(member);
       const user = await upsertCanvasUser(
         ctx,
         {
           iss: section.canvasIssuer,
           sub: member.user_id,
           email: member.email,
-          name: displayName,
+          name: member.name,
           given_name: member.given_name,
           family_name: member.family_name,
         },

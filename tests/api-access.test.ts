@@ -97,7 +97,8 @@ for (const [name, policy] of Object.entries(policies)) {
       expect(String(error)).toMatch(/Forbidden|Unauthenticated|not authenticated|not found|not configured|Invalid|disabled|no longer|required|requires|Only students|only available in demo mode/i);
       return;
     }
-    if (policy.access === 'public') expect(result).toBe('Hello test@example.com!');
+    if (name === 'functions/identityPolicy:get') expect(result).toEqual({ manualManagement: false });
+    else if (policy.access === 'public') expect(result).toBe('Hello test@example.com!');
     else if (name === 'functions/auth:ensureDemoDataExists') expect(result).toMatchObject({ seeded: false });
     else expect([null, [], { status: 'forbidden' }, { status: 'not_found' }]).toContainEqual(result);
   });

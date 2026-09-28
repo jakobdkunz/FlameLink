@@ -23,5 +23,5 @@ export async function findOrCreateRosterStudent(ctx: MutationCtx, args: { email:
     return matches[0]._id;
   }
   if (args.firstName === undefined || args.lastName === undefined) return null;
-  return await ctx.db.insert("users", { email, firstName: rosterName(args.firstName), lastName: rosterName(args.lastName), role: "STUDENT" });
+  return await ctx.db.insert("users", { email, firstName: rosterName(args.firstName), lastName: rosterName(args.lastName), nameSource: "manual", role: "STUDENT" });
 }

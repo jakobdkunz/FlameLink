@@ -19,6 +19,7 @@ import type * as functions__canvasAuth from "../functions/_canvasAuth.js";
 import type * as functions__export from "../functions/_export.js";
 import type * as functions__historyRoster from "../functions/_historyRoster.js";
 import type * as functions__identity from "../functions/_identity.js";
+import type * as functions__identityPolicy from "../functions/_identityPolicy.js";
 import type * as functions__manualAttendance from "../functions/_manualAttendance.js";
 import type * as functions__rateLimit from "../functions/_rateLimit.js";
 import type * as functions__returnValidators from "../functions/_returnValidators.js";
@@ -31,6 +32,7 @@ import type * as functions_canvas from "../functions/canvas.js";
 import type * as functions_demo from "../functions/demo.js";
 import type * as functions_enrollments from "../functions/enrollments.js";
 import type * as functions_history from "../functions/history.js";
+import type * as functions_identityPolicy from "../functions/identityPolicy.js";
 import type * as functions_migrations from "../functions/migrations.js";
 import type * as functions_polls from "../functions/polls.js";
 import type * as functions_sections from "../functions/sections.js";
@@ -38,6 +40,7 @@ import type * as functions_seed from "../functions/seed.js";
 import type * as functions_students from "../functions/students.js";
 import type * as functions_users from "../functions/users.js";
 import type * as functions_wordcloud from "../functions/wordcloud.js";
+import type * as functions_workos from "../functions/workos.js";
 
 import type {
   ApiFromModules,
@@ -57,6 +60,7 @@ declare const fullApi: ApiFromModules<{
   "functions/_export": typeof functions__export;
   "functions/_historyRoster": typeof functions__historyRoster;
   "functions/_identity": typeof functions__identity;
+  "functions/_identityPolicy": typeof functions__identityPolicy;
   "functions/_manualAttendance": typeof functions__manualAttendance;
   "functions/_rateLimit": typeof functions__rateLimit;
   "functions/_returnValidators": typeof functions__returnValidators;
@@ -69,6 +73,7 @@ declare const fullApi: ApiFromModules<{
   "functions/demo": typeof functions_demo;
   "functions/enrollments": typeof functions_enrollments;
   "functions/history": typeof functions_history;
+  "functions/identityPolicy": typeof functions_identityPolicy;
   "functions/migrations": typeof functions_migrations;
   "functions/polls": typeof functions_polls;
   "functions/sections": typeof functions_sections;
@@ -76,6 +81,7 @@ declare const fullApi: ApiFromModules<{
   "functions/students": typeof functions_students;
   "functions/users": typeof functions_users;
   "functions/wordcloud": typeof functions_wordcloud;
+  "functions/workos": typeof functions_workos;
 }>;
 
 /**

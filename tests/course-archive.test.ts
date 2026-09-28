@@ -5,7 +5,10 @@ import { api, internal } from '../convex/_generated/api';
 import { createHmac } from 'node:crypto';
 
 const modules = import.meta.glob('../convex/**/!(*.*.*)*.*s');
-beforeEach(() => vi.stubEnv('DEMO_MODE', 'true'));
+beforeEach(() => {
+  vi.stubEnv('DEMO_MODE', 'true');
+  vi.stubEnv('MANUAL_USER_MANAGEMENT_ENABLED', 'true');
+});
 afterEach(() => vi.unstubAllEnvs());
 
 async function fixture() {

@@ -6,7 +6,8 @@ import { getFunctionName } from 'convex/server';
 const state = vi.hoisted(() => ({
   mutations: new Map<string, ReturnType<typeof vi.fn>>(),
   user: { _id: 'teacher', role: 'TEACHER' },
-  section: { status: 'ok', section: { title: 'Course' } },
+  section: { status: 'ok', section: { title: 'Course', source: 'manual' } },
+  policy: { manualManagement: true },
   students: [{ id: 'student', firstName: 'Old', lastName: 'Name', email: 'old@test.com' }],
 }));
 vi.mock('../apps/teacher-web/node_modules/next/navigation.js', () => ({ useParams: () => ({ id: 'course' }), useRouter: () => ({ push: vi.fn() }) }));
@@ -21,6 +22,7 @@ vi.mock('convex/react', () => ({
     'functions/auth:getCurrentUser': state.user,
     'functions/sections:getAccessStatus': state.section,
     'functions/enrollments:getStudentsBySection': state.students,
+    'functions/identityPolicy:get': state.policy,
   })[getFunctionName(ref)],
 }));
 vi.mock('../packages/ui/src/index.ts', async () => {
@@ -39,7 +41,7 @@ vi.mock('../apps/teacher-web/app/modify/[id]/_components/RosterRow', () => ({ Ro
 import Page from '../apps/teacher-web/app/modify/[id]/page';
 
 let renderer: ReactTestRenderer;
-afterEach(async () => { await act(async () => renderer?.unmount()); vi.unstubAllGlobals(); state.mutations.clear(); });
+afterEach(async () => { await act(async () => renderer?.unmount()); vi.unstubAllGlobals(); state.mutations.clear(); state.policy.manualManagement = true; });
 async function mount() {
   vi.stubGlobal('React', React);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -72,4 +74,11 @@ it('a repeated click sends only one Add Student request while it is pending', as
   });
   expect(state.mutations.get('functions/enrollments:addStudent')).toHaveBeenCalledTimes(1);
   await act(async () => finish({ needsNames: true }));
+});
+it('shows a read-only roster when manual management is off', async () => {
+  state.policy.manualManagement = false;
+  await mount();
+  expect(renderer.root.findByType('roster-row').props.readOnly).toBe(true);
+  expect(renderer.root.findAllByType('button').some(b => b.props.children === 'Add Student')).toBe(false);
+  expect(renderer.root.findAllByType('button').some(b => b.props.children === 'Import CSV')).toBe(false);
 });

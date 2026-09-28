@@ -12,6 +12,7 @@ import {
   resolveSsoIdentityParts,
   upsertIdentityLink,
 } from "./_identity";
+import { requireManualManagement } from "./_identityPolicy";
 
 // Build a set of valid demo emails for quick lookup
 const VALID_DEMO_EMAILS: Set<string> = new Set([
@@ -53,6 +54,7 @@ export const authenticateTeacher = mutation({
 
     // If names provided, create new teacher
     if (args.firstName && args.lastName) {
+      requireManualManagement();
       const firstName = args.firstName.trim();
       const lastName = args.lastName.trim();
       
@@ -64,6 +66,7 @@ export const authenticateTeacher = mutation({
         email: cleanEmail,
         firstName,
         lastName,
+        nameSource: "manual",
         role: "TEACHER",
       });
       teacher = await ctx.db.get(teacherId);
@@ -360,12 +363,11 @@ export const upsertCurrentUser = mutation({
     // Create new user
     if (!email) return null as unknown as Id<'users'>;
     
-    const name = (identity.name || "").trim();
-    const [firstNameFromToken, ...rest] = name ? name.split(" ") : [identity.givenName || "", identity.familyName || ""];
     const created = await ctx.db.insert("users", {
       email,
-      firstName: args.firstName || firstNameFromToken || identity.givenName || "",
-      lastName: args.lastName || rest.join(" ") || identity.familyName || "",
+      // Only the verified WorkOS sync may set the account name.
+      firstName: "",
+      lastName: "",
       role: args.role,
       institutionKey: sso.institutionKey,
       tokenIdentifier: tokenIdentifier || undefined,

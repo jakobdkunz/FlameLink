@@ -165,6 +165,8 @@ function TeacherHeaderRightWorkOS() {
 
   // Convex hooks
   const currentUser = useQuery(api.functions.auth.getCurrentUser, {});
+  const identityPolicy = useQuery(api.functions.identityPolicy.get, {});
+  const canEditName = identityPolicy?.manualManagement === true;
   const updateUser = useMutation(api.functions.users.update);
   const generateDemo = useMutation(api.functions.demo.generateDemoData);
   const resetDemo = useMutation(api.functions.demo.resetDemoData);
@@ -216,6 +218,7 @@ function TeacherHeaderRightWorkOS() {
   }, [open]);
 
   async function saveProfile() {
+    if (!canEditName) return;
     const id = teacherId;
     if (!id || !firstName.trim() || !lastName.trim()) return;
     setSaving(true);
@@ -399,11 +402,11 @@ function TeacherHeaderRightWorkOS() {
           <div className="text-lg font-semibold">Your Profile</div>
           <div className="space-y-2 text-left">
             <label className="text-sm text-neutral-600 dark:text-neutral-400">First name</label>
-            <TextInput value={firstName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)} />
+            <TextInput value={firstName} disabled={!canEditName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)} />
           </div>
           <div className="space-y-2 text-left">
             <label className="text-sm text-neutral-600 dark:text-neutral-400">Last name</label>
-            <TextInput value={lastName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)} />
+            <TextInput value={lastName} disabled={!canEditName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)} />
           </div>
           <div className="space-y-2 text-left">
             <label className="text-sm text-neutral-600 dark:text-neutral-400">Email</label>
@@ -413,6 +416,7 @@ function TeacherHeaderRightWorkOS() {
           {teacherId && (
             <div className="text-xs text-neutral-600 dark:text-neutral-400">User ID: {teacherId}</div>
           )}
+          {!canEditName && <div className="text-xs text-neutral-600 dark:text-neutral-400">Your name comes from Canvas or your sign-in account.</div>}
 
           {devMode && (
             <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800">
@@ -480,7 +484,7 @@ function TeacherHeaderRightWorkOS() {
           )}
           <div className="flex gap-2 justify-end">
             <Button variant="ghost" onClick={() => setProfileOpen(false)}>Cancel</Button>
-            <Button onClick={saveProfile} disabled={saving || !firstName.trim() || !lastName.trim()}>{saving ? 'Saving…' : 'Save'}</Button>
+            {canEditName && <Button onClick={saveProfile} disabled={saving || !firstName.trim() || !lastName.trim()}>{saving ? 'Saving…' : 'Save'}</Button>}
           </div>
         </Card>
       </Modal>

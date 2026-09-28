@@ -8,6 +8,7 @@ const modules = import.meta.glob('../convex/**/!(*.*.*)*.*s');
 afterEach(() => vi.unstubAllEnvs());
 async function fixture() {
   vi.stubEnv('DEMO_MODE', 'false');
+  vi.stubEnv('MANUAL_USER_MANAGEMENT_ENABLED', 'true');
   const t = convexTest(schema, modules);
   const { teacherId, sectionId } = await t.run(async ctx => {
     const teacherId = await ctx.db.insert('users', { email: 'teacher@test.com', firstName: 'T', lastName: 'T', role: 'TEACHER', tokenIdentifier: 'test|teacher' });

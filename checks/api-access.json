@@ -1465,5 +1465,29 @@
     "tests": [
       "tests/api-access.test.ts"
     ]
+  },
+  "functions/identityPolicy:get": {
+    "kind": "query",
+    "access": "public",
+    "reason": "Only returns the server policy for displaying manual roster controls.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": ["tests/api-access.test.ts"]
+  },
+  "functions/workos:syncCurrentUser": {
+    "kind": "action",
+    "access": "identity",
+    "reason": "Requires a signed WorkOS session and verifies its method and profile with WorkOS.",
+    "guards": ["ctx.auth.getUserIdentity()"],
+    "legacyValidators": false,
+    "tests": ["tests/api-access.test.ts", "tests/name-ownership.test.ts"]
+  },
+  "functions/workos:applyVerifiedName": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Only the verified WorkOS action can write this name and source.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": ["tests/name-ownership.test.ts"]
   }
 }

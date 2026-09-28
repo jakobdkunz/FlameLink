@@ -4,6 +4,7 @@ import { paginationOptsValidator, paginationResultValidator } from "convex/serve
 import { mutation, query } from "../_generated/server";
 import { requireCurrentUser, requireTeacher } from "./_auth";
 import { findOrCreateRosterStudent, rosterEmail, rosterName } from "./_roster";
+import { nameUpdate, requireManualManagement } from "./_identityPolicy";
 
 export const get = query({
   returns: v.union(rv.userDoc, v.null()),
@@ -44,11 +45,13 @@ export const create = mutation({
   handler: async (ctx, args) => {
     // Only teachers (instructor console) can create users explicitly
     await requireTeacher(ctx, args.demoUserEmail);
+    requireManualManagement();
     if (args.role === "STUDENT") return (await findOrCreateRosterStudent(ctx, args))!;
     return await ctx.db.insert("users", {
       email: rosterEmail(args.email),
       firstName: rosterName(args.firstName),
       lastName: rosterName(args.lastName),
+      nameSource: "manual",
       role: args.role,
     });
   },
@@ -87,7 +90,13 @@ export const update = mutation({
     // Only allow self-updates for basic fields.
     const currentUser = await requireCurrentUser(ctx, args.demoUserEmail);
     if (currentUser._id !== args.id) throw new Error("Forbidden");
-    const { id, ...updates } = args;
-    return await ctx.db.patch(id, updates);
+    requireManualManagement();
+    const user = await ctx.db.get(args.id);
+    if (!user) throw new Error("User not found");
+    return await ctx.db.patch(args.id, nameUpdate(user, {
+      firstName: args.firstName ?? user.firstName,
+      lastName: args.lastName ?? user.lastName,
+      source: "manual",
+    }));
   },
 });
