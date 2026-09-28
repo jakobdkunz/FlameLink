@@ -1,6 +1,6 @@
 import { handleAuth } from '@workos-inc/authkit-nextjs';
 import { ConvexHttpClient } from 'convex/browser';
-import { api } from '@flamelink/convex-client';
+import { api } from '@flamelink/convex-client/server';
 
 // Redirect the user to `/dashboard` after successful sign in
 export const GET = handleAuth({

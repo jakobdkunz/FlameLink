@@ -5,7 +5,17 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".next/**", "build/**"],
-      "env": ["NEXTAUTH_SECRET", "CLERK_SECRET_KEY", "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY", "NEXT_PUBLIC_CONVEX_URL"]
+      "env": [
+        "NEXTAUTH_SECRET",
+        "CLERK_SECRET_KEY",
+        "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+        "NEXT_PUBLIC_CONVEX_URL",
+        "WORKOS_CLIENT_ID",
+        "WORKOS_API_KEY",
+        "WORKOS_COOKIE_PASSWORD",
+        "WORKOS_REDIRECT_URI",
+        "BLOB_READ_WRITE_TOKEN"
+      ]
     },
     "dev": {
       "cache": false,
@@ -15,4 +25,3 @@
     "typecheck": {}
   }
 }
-
