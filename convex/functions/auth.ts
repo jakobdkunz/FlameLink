@@ -23,6 +23,7 @@ const VALID_DEMO_EMAILS: Set<string> = new Set([
 async function requireMatchingIdentityEmail(ctx: MutationCtx, requestedEmail: string) {
   const identity = await ctx.auth.getUserIdentity();
   if (!identity) throw new Error("Unauthenticated");
+  if (identity.emailVerified !== true) throw new Error("A verified email is required");
   const identityEmail = normalizeEmail(identity.email);
   const cleanEmail = normalizeEmail(requestedEmail);
   if (!identityEmail || !cleanEmail || identityEmail !== cleanEmail) {
