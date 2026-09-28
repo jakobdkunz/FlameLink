@@ -60,6 +60,8 @@ The system supports multiple deployment models, from individual instructor use t
 
 ## Development
 
+See the [database diagram](docs/database-schema.md) for the schema in each Convex environment.
+
 ### Prerequisites
 
 - Node.js 18 or higher
