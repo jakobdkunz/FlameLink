@@ -1,5 +1,5 @@
 import { v } from "convex/values";
-import { query, mutation } from "../_generated/server";
+import { query, mutation, internalMutation, type MutationCtx } from "../_generated/server";
 import type { Id } from "../_generated/dataModel";
 import { requireTeacher } from "./_auth";
 import { getEasternStartOfDay } from "./_tz";
@@ -175,61 +175,74 @@ export const generateDemoData = mutation({
   },
 });
 
-/**
- * Reset all demo data. Only works in demo mode.
- * Deletes all data and reseeds with fresh demo data.
- */
+/** Delete visitor changes and seed fresh dates in one transaction. */
+async function resetDemoDataHandler(ctx: MutationCtx): Promise<number> {
+  // Delete child records before their parents. An error rolls back the reset.
+  const tablesToClear = [
+    "activeAttendanceCodes",
+    "attendanceCountShards",
+    "studentSectionAttendanceSummaries",
+    "sectionInstructors",
+    "identityLinks",
+    "biblePassageSessions",
+    "pollAnswers",
+    "pollSessions",
+    "wordCloudAnswers",
+    "wordCloudSessions",
+    "manualStatusChanges",
+    "attendanceRecords",
+    "classDays",
+    "enrollments",
+    "sections",
+    "rateLimits",
+    "users",
+  ] as const;
+
+  // Leave migration archives intact. An oversized demo fails atomically;
+  // the failed cron run appears in Convex logs for an administrator to fix.
+  let remaining = 4_000;
+  for (const tableName of tablesToClear) {
+    const allRecords = await ctx.db.query(tableName).take(remaining + 1);
+    if (allRecords.length > remaining) {
+      throw new Error("Demo reset is too large: more than 4,000 records. No data was changed; reset it in batches.");
+    }
+    remaining -= allRecords.length;
+    for (const record of allRecords) {
+      await ctx.db.delete(record._id);
+    }
+  }
+
+  const removedRecords = 4_000 - remaining;
+  await seedDemoDataHandler(ctx);
+
+  return removedRecords;
+}
+
+/** Reset all demo data from the instructor or student demo controls. */
 export const resetDemoData = mutation({
   args: { demoUserEmail: v.optional(v.string()) },
   returns: v.object({ message: v.string() }),
   handler: async (ctx, args) => {
-    // Only allow in demo mode
     if (process.env.DEMO_MODE !== "true") {
       throw new Error("Reset is only available in demo mode");
     }
     await requireTeacher(ctx, args.demoUserEmail);
-
-    // Delete all data from all tables
-    // We'll delete in reverse dependency order to avoid foreign key issues
-    
-    // Delete all child records first
-    const tablesToClear = [
-      "activeAttendanceCodes",
-      "attendanceCountShards",
-      "studentSectionAttendanceSummaries",
-      "sectionInstructors",
-      "identityLinks",
-      "biblePassageSessions",
-      "pollAnswers",
-      "pollSessions",
-      "wordCloudAnswers",
-      "wordCloudSessions",
-      "manualStatusChanges",
-      "attendanceRecords",
-      "classDays",
-      "enrollments",
-      "sections",
-      "rateLimits",
-      "users",
-    ] as const;
-
-    // Leave migration archives intact. Bound the destructive work so oversized
-    // demos fail atomically instead of exhausting the transaction during seeding.
-    let remaining = 4_000;
-    for (const tableName of tablesToClear) {
-      const allRecords = await ctx.db.query(tableName).take(remaining + 1);
-      if (allRecords.length > remaining) {
-        throw new Error("This demo has grown too large for the reset button. Ask an administrator to reset it in batches.");
-      }
-      remaining -= allRecords.length;
-      for (const record of allRecords) {
-        await ctx.db.delete(record._id);
-      }
-    }
-
-    // Now reseed with demo data
-    await seedDemoDataHandler(ctx);
+    await resetDemoDataHandler(ctx);
 
     return { message: "Demo data reset successfully" };
+  },
+});
+
+/** The cron runs on every deployment, but only the public demo is enabled. */
+export const resetDemoDataNightly = internalMutation({
+  args: {},
+  returns: v.object({ status: v.union(v.literal("skipped"), v.literal("reset")), removedRecords: v.number() }),
+  handler: async (ctx) => {
+    if (process.env.DEMO_MODE !== "true" || process.env.DEMO_NIGHTLY_RESET_ENABLED !== "true") {
+      return { status: "skipped" as const, removedRecords: 0 };
+    }
+    const removedRecords = await resetDemoDataHandler(ctx);
+    console.log(`Nightly demo reset completed: removed ${removedRecords} records and seeded fresh data.`);
+    return { status: "reset" as const, removedRecords };
   },
 });

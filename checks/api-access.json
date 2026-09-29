@@ -783,6 +783,16 @@
       "tests/api-access.test.ts"
     ]
   },
+  "functions/demo:resetDemoDataNightly": {
+    "kind": "internalMutation",
+    "access": "internal",
+    "reason": "Server-only scheduled reset; requires demo mode and the production-only nightly reset flag.",
+    "guards": [],
+    "legacyValidators": false,
+    "tests": [
+      "tests/demo-reset.test.ts"
+    ]
+  },
   "functions/enrollments:create": {
     "kind": "mutation",
     "access": "course",
