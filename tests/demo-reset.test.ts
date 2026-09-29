@@ -77,6 +77,29 @@ it('refuses to reset outside demo mode without deleting data', async () => {
   expect(await t.run(ctx => ctx.db.get(id))).not.toBeNull();
 });
 
+it('runs the nightly reset only when both demo and nightly reset are enabled', async () => {
+  const t = convexTest(schema, modules);
+  const visitor = await t.run(ctx => ctx.db.insert('users', { firstName: 'Visitor', lastName: 'Change', email: 'visitor@example.com', role: 'STUDENT' }));
+
+  vi.stubEnv('DEMO_NIGHTLY_RESET_ENABLED', 'false');
+  await expect(t.mutation(internal.functions.demo.resetDemoDataNightly, {})).resolves.toEqual({ status: 'skipped', removedRecords: 0 });
+  expect(await t.run(ctx => ctx.db.get(visitor))).not.toBeNull();
+
+  vi.stubEnv('DEMO_NIGHTLY_RESET_ENABLED', 'true');
+  vi.stubEnv('DEMO_MODE', 'false');
+  await expect(t.mutation(internal.functions.demo.resetDemoDataNightly, {})).resolves.toEqual({ status: 'skipped', removedRecords: 0 });
+  expect(await t.run(ctx => ctx.db.get(visitor))).not.toBeNull();
+
+  vi.stubEnv('DEMO_MODE', 'true');
+  await expect(t.mutation(internal.functions.demo.resetDemoDataNightly, {})).resolves.toEqual({ status: 'reset', removedRecords: 1 });
+  await t.run(async ctx => {
+    expect(await ctx.db.get(visitor)).toBeNull();
+    expect(await ctx.db.query('sections').collect()).toHaveLength(8);
+    const days = await ctx.db.query('classDays').collect();
+    expect(Math.max(...days.map(day => day.date))).toBeGreaterThan(Date.now() - 24 * 60 * 60 * 1000);
+  });
+}, 20_000);
+
 it('rolls back all deletions when the bounded reset is too large', async () => {
   const t = convexTest(schema, modules);
   const id = await t.run(async ctx => {
