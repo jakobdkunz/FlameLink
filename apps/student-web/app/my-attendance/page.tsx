@@ -78,6 +78,7 @@ export default function MyAttendancePage() {
   const [debug, setDebug] = useState<{ container: number; leftCol: number; perCol: number; computed: number; offset: number } | null>(null);
   const [emailModalOpen, setEmailModalOpen] = useState(false);
   const tooltipTarget = useRef<HTMLElement | null>(null);
+  const pointerFocus = useRef(false);
 
   useEffect(() => {
     if (!tooltip.visible) return;
@@ -107,8 +108,16 @@ export default function MyAttendancePage() {
     return {
       onPointerEnter: (event: React.PointerEvent<HTMLDivElement>) => { if (event.pointerType === 'mouse') open(event.currentTarget); },
       onPointerLeave: (event: React.PointerEvent<HTMLDivElement>) => { if (event.pointerType === 'mouse') hideTooltip(); },
-      onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => { if (event.pointerType !== 'mouse') open(event.currentTarget); },
+      onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
+        if (event.pointerType === 'mouse') pointerFocus.current = true;
+        else open(event.currentTarget);
+      },
       onPointerCancel: hideTooltip,
+      onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
+        if (!pointerFocus.current && event.currentTarget.matches(':focus-visible')) open(event.currentTarget);
+        pointerFocus.current = false;
+      },
+      onBlur: () => { pointerFocus.current = false; hideTooltip(); },
     };
   }
 
@@ -617,7 +626,7 @@ export default function MyAttendancePage() {
                                 return '';
                               })();
                           return (
-                            <td key={d.date} className="pl-1 pr-2 py-2 text-center" style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}>
+                            <td key={d.date} aria-label={isRefreshing ? 'Loading attendance status' : tooltipText || `${formatDateMDY(d.date)}: no attendance status`} className="pl-1 pr-2 py-2 text-center" style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}>
                               <div className="h-6 flex items-center justify-center">{isRefreshing ? (
                                 hasRefreshDelayElapsed ? (
                                   <Skeleton className="h-6 w-8 mx-auto rounded" />
@@ -626,8 +635,10 @@ export default function MyAttendancePage() {
                                 )
                               ) : (
                                 <div 
-                                  className="relative group inline-block"
+                                  className="relative group inline-block rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                                   {...tooltipEvents(tooltipText)}
+                                  tabIndex={tooltipText ? 0 : undefined}
+                                  role={tooltipText ? 'note' : undefined}
                                   aria-label={tooltipText || undefined}
                                 >
                                   {status === 'PRESENT' ? (
@@ -702,6 +713,7 @@ export default function MyAttendancePage() {
                       return (
                         <td 
                           key={d.date} 
+                          aria-label={isRefreshing ? 'Loading attendance status' : tooltipText || `${formatDateMDY(d.date)}: no attendance status`}
                           className="pl-1 pr-2 py-2 text-center"
                           style={{ width: DAY_COL_CONTENT, minWidth: DAY_COL_CONTENT, maxWidth: DAY_COL_CONTENT }}
                         >
@@ -713,8 +725,10 @@ export default function MyAttendancePage() {
                             )
                           ) : (
                             <div 
-                              className="relative group inline-block"
+                              className="relative group inline-block rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                               {...tooltipEvents(tooltipText)}
+                              tabIndex={tooltipText ? 0 : undefined}
+                              role={tooltipText ? 'note' : undefined}
                               aria-label={tooltipText || undefined}
                             >
                               {status === 'PRESENT' ? (
@@ -763,7 +777,7 @@ export default function MyAttendancePage() {
         </Card>
       </div>
 
-      <Modal open={emailModalOpen} onClose={() => setEmailModalOpen(false)}>
+      <Modal open={emailModalOpen} onClose={() => setEmailModalOpen(false)} ariaLabel="Contact your instructors">
         <Card className="p-4 sm:p-6 w-[94vw] sm:w-[92vw] max-w-2xl text-slate-900 dark:text-slate-100">
           <div className="flex items-start justify-between gap-3 mb-2 sm:mb-3">
             <div>

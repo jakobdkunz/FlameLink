@@ -45,6 +45,7 @@ export function RosterRow(props: RosterRowProps) {
         <>
           <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
             <TextInput
+              aria-label={`Email for ${s.firstName} ${s.lastName}`}
               placeholder="Email"
               value={editEmail}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChangeEmail(e.target.value)}
@@ -53,6 +54,7 @@ export function RosterRow(props: RosterRowProps) {
               }}
             />
             <TextInput
+              aria-label={`First name for ${s.email}`}
               placeholder="First name"
               value={editFirstName}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChangeFirst(e.target.value)}
@@ -61,6 +63,7 @@ export function RosterRow(props: RosterRowProps) {
               }}
             />
             <TextInput
+              aria-label={`Last name for ${s.email}`}
               placeholder="Last name"
               value={editLastName}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChangeLast(e.target.value)}
@@ -81,10 +84,10 @@ export function RosterRow(props: RosterRowProps) {
             <div className="text-sm text-slate-500 dark:text-slate-400 truncate">{s.email}</div>
           </div>
           <div className={props.readOnly ? 'hidden' : 'sm:ml-auto w-full sm:w-auto grid grid-cols-2 gap-2'}>
-            <Button variant="ghost" onClick={() => onBeginEdit(s)} className="inline-flex items-center justify-center gap-2">
+            <Button variant="ghost" aria-label={`Edit ${s.firstName} ${s.lastName}`} onClick={() => onBeginEdit(s)} className="inline-flex items-center justify-center gap-2">
               <HiOutlinePencilSquare className="h-5 w-5" /> Edit
             </Button>
-            <Button variant="ghost" onClick={onRemove} className="inline-flex items-center justify-center gap-2" disabled={deleting}>
+            <Button variant="ghost" aria-label={`Remove ${s.firstName} ${s.lastName}`} onClick={onRemove} className="inline-flex items-center justify-center gap-2" disabled={deleting}>
               <HiOutlineTrash className="h-5 w-5" /> {deleting ? 'Removing…' : 'Remove'}
             </Button>
           </div>
@@ -93,4 +96,3 @@ export function RosterRow(props: RosterRowProps) {
     </div>
   );
 }
-

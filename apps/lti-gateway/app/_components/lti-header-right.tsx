@@ -12,6 +12,7 @@ export function LtiHeaderRight({ name }: LtiHeaderRightProps) {
   const [open, setOpen] = useState(false);
   const [isClient, setIsClient] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   type ThemePref = 'light' | 'dark' | 'device';
   const setTheme = (pref: ThemePref) => {
@@ -30,7 +31,7 @@ export function LtiHeaderRight({ name }: LtiHeaderRightProps) {
       }
     }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
     }
     if (open) {
       document.addEventListener('mousedown', handleClickOutside);
@@ -44,22 +45,26 @@ export function LtiHeaderRight({ name }: LtiHeaderRightProps) {
 
   if (!isClient) {
     return (
-      <div className="opacity-0 pointer-events-none select-none">
-        <button className="text-sm">Profile</button>
+      <div aria-hidden="true" className="opacity-0 pointer-events-none select-none">
+        <button tabIndex={-1} className="text-sm">Profile</button>
       </div>
     );
   }
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative" ref={dropdownRef} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
       <button
+        ref={triggerRef}
         onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
         className="text-sm text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition inline-flex items-center gap-2"
       >
         <HiOutlineUserCircle className="h-5 w-5" />
         {name || 'Profile'}
       </button>
       <div
+        ref={(element) => { if (element) element.inert = !open; }}
+        aria-hidden={!open}
         className={`absolute right-0 mt-2 w-56 rounded-lg border bg-white dark:bg-neutral-900 dark:border-neutral-800 shadow-md origin-top-right transition-all duration-150 z-[60] ${
           open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
         }`}

@@ -1,19 +1,25 @@
 'use client';
 import * as React from 'react';
 import { createPortal } from 'react-dom';
+import { useDialogFocus } from './useDialogFocus';
 
 export type ModalProps = {
   open: boolean;
   onClose: () => void;
   children: React.ReactNode;
+  ariaLabel: string;
+  returnFocusId?: string;
 };
 
-export const Modal: React.FC<ModalProps> = ({ open, onClose, children }) => {
+export const Modal: React.FC<ModalProps> = ({ open, onClose, children, ariaLabel, returnFocusId }) => {
   const [mounted, setMounted] = React.useState(false);
   const [visible, setVisible] = React.useState(false);
   const [portalEl, setPortalEl] = React.useState<HTMLElement | null>(null);
   const containerRef = React.useRef<HTMLDivElement | null>(null);
   const contentRef = React.useRef<HTMLDivElement | null>(null);
+  const returnFocusRef = React.useRef<HTMLElement | null>(null);
+
+  useDialogFocus(mounted && Boolean(portalEl), containerRef, onClose, returnFocusRef);
 
   React.useEffect(() => {
     setPortalEl(document.body);
@@ -24,6 +30,7 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, children }) => {
     let raf2 = 0;
     let exitTimeoutId = 0 as unknown as number;
     if (open) {
+      if (!containerRef.current) returnFocusRef.current = (returnFocusId ? document.getElementById(returnFocusId) : null) ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
       setMounted(true);
       if (!portalEl) {
         // Wait until the portal target exists before starting the enter animation.
@@ -44,15 +51,7 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, children }) => {
     return () => {
       if (exitTimeoutId) window.clearTimeout(exitTimeoutId);
     };
-  }, [open, portalEl]);
-
-  React.useEffect(() => {
-    function onEsc(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
-    }
-    if (open) document.addEventListener('keydown', onEsc);
-    return () => document.removeEventListener('keydown', onEsc);
-  }, [open, onClose]);
+  }, [open, portalEl, returnFocusId]);
 
   if (!mounted || !portalEl) return null;
 
@@ -63,6 +62,8 @@ export const Modal: React.FC<ModalProps> = ({ open, onClose, children }) => {
       onClick={onClose}
       role="dialog"
       aria-modal="true"
+      aria-label={ariaLabel}
+      tabIndex={-1}
       style={{ willChange: 'opacity', paddingBottom: 'env(safe-area-inset-bottom)', paddingTop: 'env(safe-area-inset-top)' }}
     >
       {/* Oversized overlay to cover iOS toolbars */}

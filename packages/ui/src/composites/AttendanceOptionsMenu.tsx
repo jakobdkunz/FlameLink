@@ -40,6 +40,7 @@ export function AttendanceOptionsMenu({
   const [resetting, setResetting] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -48,7 +49,7 @@ export function AttendanceOptionsMenu({
       if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
     }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
     }
 
     document.addEventListener('mousedown', closeOnOutsideClick);
@@ -73,11 +74,11 @@ export function AttendanceOptionsMenu({
   }
 
   return (
-    <div className="relative" ref={menuRef}>
+    <div className="relative" ref={menuRef} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
       <button
+        ref={triggerRef}
         type="button"
         aria-expanded={open}
-        aria-haspopup="menu"
         className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/70 bg-white/70 px-4 py-2 font-medium text-slate-900 shadow-lg shadow-slate-950/15 backdrop-blur-xl transition-colors hover:bg-white/85 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2 focus:ring-offset-white disabled:cursor-not-allowed disabled:opacity-50 dark:border-white/15 dark:bg-neutral-900/70 dark:text-slate-100 dark:hover:bg-neutral-900/85 dark:focus:ring-slate-100 dark:focus:ring-offset-slate-900"
         disabled={disabled}
         onClick={() => setOpen((current) => !current)}
@@ -87,14 +88,14 @@ export function AttendanceOptionsMenu({
       </button>
 
       <div
-        role="menu"
+        ref={(element) => { if (element) element.inert = !open; }}
+        aria-hidden={!open}
         className={`absolute bottom-full right-0 z-50 mb-3 w-72 origin-bottom-right overflow-hidden rounded-2xl border border-white/80 bg-white/90 p-1.5 text-left shadow-[0_20px_60px_rgba(15,23,42,0.24)] backdrop-blur-2xl transition duration-150 dark:border-white/15 dark:bg-neutral-900/90 ${
           open ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
         }`}
       >
         <button
           type="button"
-          role="menuitem"
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100/80 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-100 dark:hover:bg-white/10"
           disabled={generating}
           onClick={() => {
@@ -110,7 +111,6 @@ export function AttendanceOptionsMenu({
 
         <button
           type="button"
-          role="menuitem"
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-100/80 dark:text-slate-100 dark:hover:bg-white/10"
           onClick={() => {
             setOpen(false);
@@ -125,7 +125,6 @@ export function AttendanceOptionsMenu({
 
         <button
           type="button"
-          role="menuitem"
           disabled
           className="flex w-full cursor-not-allowed items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 dark:text-slate-500"
         >
@@ -142,7 +141,6 @@ export function AttendanceOptionsMenu({
 
         <button
           type="button"
-          role="menuitem"
           className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-red-700 transition-colors hover:bg-red-50 dark:text-red-300 dark:hover:bg-red-950/40"
           onClick={() => {
             setOpen(false);
@@ -159,6 +157,7 @@ export function AttendanceOptionsMenu({
 
       <Modal
         open={resetConfirmOpen}
+        ariaLabel="Reset today's attendance"
         onClose={() => {
           if (!resetting) {
             setResetConfirmOpen(false);

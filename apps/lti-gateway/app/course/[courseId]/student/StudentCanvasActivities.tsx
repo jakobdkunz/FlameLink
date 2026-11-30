@@ -133,7 +133,7 @@ export function StudentCanvasActivities() {
               <div className="text-center text-sm text-slate-600 dark:text-slate-300">Response submitted.</div>
             ) : (
               <>
-                <TextInput value={word} maxLength={25} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setWord(event.target.value)} placeholder="Type your word..." />
+                <TextInput aria-label="Word cloud response" value={word} maxLength={25} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setWord(event.target.value)} placeholder="Type your word..." />
                 <Button className="w-full" disabled={submitting || !word.trim()} onClick={() => submit({ action: 'submit', kind: 'wordcloud', sessionId: activity.sessionId, text: word })}>
                   {submitting ? 'Submitting...' : 'Submit'}
                 </Button>

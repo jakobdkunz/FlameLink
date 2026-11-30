@@ -249,7 +249,7 @@ function CanvasBibleEditModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose}>
+    <Modal open={open} onClose={onClose} ariaLabel="Bible passage">
       <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 w-[90vw] max-w-md mx-4">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-lg font-semibold">Bible Passage</h2>
@@ -257,8 +257,9 @@ function CanvasBibleEditModal({
         </div>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Book</label>
+            <label htmlFor="canvas-live-bible-book" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Book</label>
             <TextInput
+              id="canvas-live-bible-book"
               value={selectedBook || bookQuery}
               onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
                 setSelectedBook('');
@@ -285,12 +286,13 @@ function CanvasBibleEditModal({
             ) : null}
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Verse or range</label>
-            <TextInput value={verseRange} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setVerseRange(event.target.value)} placeholder="e.g. 3:16-18" />
+            <label htmlFor="canvas-live-bible-verse-range" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Verse or range</label>
+            <TextInput id="canvas-live-bible-verse-range" value={verseRange} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setVerseRange(event.target.value)} placeholder="e.g. 3:16-18" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Translation</label>
+            <label htmlFor="canvas-live-bible-translation" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">Translation</label>
             <select
+              id="canvas-live-bible-translation"
               value={translation}
               onChange={(event) => setTranslation(event.target.value)}
               className="w-full rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm px-2 py-1.5 text-neutral-900 dark:text-neutral-100"

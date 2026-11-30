@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@workos-inc/authkit-nextjs/components';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, Card, TextInput, Modal, Skeleton, FlameLinkErrorScreen, hasSavedScrollPosition, saveScrollPosition, useRestoreScrollPosition } from '@flamelink/ui';
+import { Button, Card, TextInput, Modal, Skeleton, FlameLinkErrorScreen, FocusHelpTooltip, hasSavedScrollPosition, saveScrollPosition, useRestoreScrollPosition } from '@flamelink/ui';
 import { HiOutlineCog6Tooth, HiOutlineUserGroup, HiOutlineDocumentChartBar, HiOutlinePlus, HiOutlineSparkles, HiOutlineArchiveBox, HiOutlineChevronDown } from 'react-icons/hi2';
 import { api } from '@flamelink/convex-client';
 import { useQuery, useMutation, useConvexAuth } from 'convex/react';
@@ -339,7 +339,8 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                   {/* Pencil icon that appears on hover */}
                   <button
                     onClick={() => setCustomizeModal({ open: true, section: s })}
-                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-white/20 hover:bg-white/30 rounded-full p-1 text-white text-sm"
+                    aria-label={`Edit ${s.title}`}
+                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 transition-opacity bg-white/20 hover:bg-white/30 rounded-full p-1 text-white text-sm"
                       title="Edit Section"
                     >
                       <HiOutlineCog6Tooth className="h-5 w-5" />
@@ -348,21 +349,32 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                   <div className="font-medium mb-2 text-slate-900 dark:text-slate-100 truncate">{s.title}</div>
                   <div className="mt-auto space-y-2">
                     <div className="flex gap-2">
-                      <Button variant="ghost" className="flex-1 inline-flex items-center justify-center gap-2" onClick={() => router.push(`/modify/${s._id}`)}>
+                      <Button variant="ghost" className="flex-1 inline-flex items-center justify-center gap-2" onClick={() => router.push(`/modify/${s._id}`)} aria-label={`Roster for ${s.title}`}>
                         <HiOutlineUserGroup className="h-5 w-5" /> Roster
                       </Button>
-                      <Button variant="ghost" className="flex-1 inline-flex items-center justify-center gap-2" onClick={() => router.push(`/history/${s._id}`)}>
+                      <Button variant="ghost" className="flex-1 inline-flex items-center justify-center gap-2" onClick={() => router.push(`/history/${s._id}`)} aria-label={`View report for ${s.title}`}>
                         <HiOutlineDocumentChartBar className="h-5 w-5" /> View Report
                       </Button>
                     </div>
-                    <div className="flex gap-2 items-stretch flex-wrap relative">
+                    <div
+                      className="flex gap-2 items-stretch flex-wrap relative"
+                      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenuFor(null); }}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Escape' && openMenuFor === s._id) {
+                          event.stopPropagation();
+                          setOpenMenuFor(null);
+                          event.currentTarget.querySelector<HTMLElement>('[data-activities-trigger]')?.focus();
+                        }
+                      }}
+                    >
                       <Button
+                        id={`activities-${s._id}`}
                         variant="ghost"
                         className="flex-1 inline-flex items-center justify-center gap-2"
                         onMouseDown={(e) => { e.stopPropagation(); }}
                         onClick={() => setOpenMenuFor(openMenuFor===s._id ? null : s._id)}
+                        aria-label={`Activities for ${s.title}`}
                         aria-expanded={openMenuFor===s._id}
-                        aria-haspopup="menu"
                         data-activities-trigger="true"
                       >
                         <HiOutlineSparkles className="h-5 w-5" /> Activities
@@ -389,6 +401,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                       {/* Attendance button with responsive label */}
                       <Button
                         className="flex-1 truncate"
+                        aria-label={`Take attendance for ${s.title}`}
                         onClick={() => {
                           saveScrollPosition('teacher-dashboard');
                           router.push(`/attendance/${s._id}?gradient=${encodeURIComponent(s.gradient || 'gradient-1')}`);
@@ -412,7 +425,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
       {canCreateManualSection && <Button variant="primary" className="fixed right-6 rounded-full px-5 py-3 shadow-soft z-50 inline-flex items-center gap-2" style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 1.5rem)' }} onClick={() => setCreateModalOpen(true)}><HiOutlinePlus className="h-5 w-5" /> Create New Section</Button>}
 
       {/* Edit Section Modal */}
-      <Modal open={!!customizeModal.open && !!customizeModal.section} onClose={handleCloseCustomize}>
+      <Modal open={!!customizeModal.open && !!customizeModal.section} onClose={handleCloseCustomize} ariaLabel="Edit section">
         {customizeModal.section && (
           <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 max-w-xl w-[92vw] mx-4">
             <div className="flex justify-between items-center mb-4">
@@ -434,7 +447,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
       </Modal>
 
       {/* Create New Section Modal */}
-      <Modal open={createModalOpen} onClose={() => setCreateModalOpen(false)}>
+      <Modal open={createModalOpen} onClose={() => setCreateModalOpen(false)} ariaLabel="New section">
         <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 max-w-xl w-[92vw] mx-4">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold">New Section</h2>
@@ -442,7 +455,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
           </div>
           <div className="space-y-6">
             {/* Title */}
-            <TextInput className="text-lg leading-tight font-bold" value={createTitle} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setCreateTitle(e.target.value); if (createError) setCreateError(null); }} placeholder="Enter section title" onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && createTitle.trim()) { e.preventDefault(); (document.getElementById('create-section-submit') as HTMLButtonElement | null)?.click(); } }} />
+            <TextInput aria-label="Section title" className="text-lg leading-tight font-bold" value={createTitle} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setCreateTitle(e.target.value); if (createError) setCreateError(null); }} placeholder="Enter section title" onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && createTitle.trim()) { e.preventDefault(); (document.getElementById('create-section-submit') as HTMLButtonElement | null)?.click(); } }} />
             {createError && (
               <div className="mt-2 text-sm text-rose-800 dark:text-rose-300 bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 rounded p-2">{createError}</div>
             )}
@@ -452,7 +465,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
               <div className="flex items-center justify-between mb-2">
                 <div className="inline-flex items-center gap-2">
                   <span className="text-sm font-medium text-neutral-700 dark:text-neutral-300">Elective Absence limit</span>
-                  <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-600 dark:text-neutral-300" title="Track Elective Absences used by each student, and monitor whether students use more than the permitted number.">?</span>
+                  <FocusHelpTooltip text="Track Elective Absences used by each student, and monitor whether students use more than the permitted number." className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-600 dark:text-neutral-300" />
                 </div>
                 <button onClick={() => setCreateAbsencesEnabled(v => !v)} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${createAbsencesEnabled ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`} aria-pressed={createAbsencesEnabled} aria-label="Toggle elective absence tracking">
                   <span className={`inline-block h-5 w-5 transform rounded-full bg-white dark:bg-neutral-200 transition ${createAbsencesEnabled ? 'translate-x-5' : 'translate-x-1'}`} />
@@ -486,7 +499,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                   <div className="flex flex-wrap items-center gap-3">
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-neutral-600 dark:text-neutral-400">Meets</span>
-                      <select className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={createAbsences.timesPerWeek} onChange={(e) => setCreateAbsences((p) => ({ ...p, timesPerWeek: Number(e.target.value) as 1|2|3 }))}>
+                      <select aria-label="Meetings per week" className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={createAbsences.timesPerWeek} onChange={(e) => setCreateAbsences((p) => ({ ...p, timesPerWeek: Number(e.target.value) as 1|2|3 }))}>
                         <option value={1}>1x/week</option>
                         <option value={2}>2x/week</option>
                         <option value={3}>3x/week</option>
@@ -494,7 +507,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-sm text-neutral-600 dark:text-neutral-400">Course length</span>
-                      <select className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={createAbsences.duration} onChange={(e) => setCreateAbsences((p) => ({ ...p, duration: e.target.value as 'semester' | '8week' }))}>
+                      <select aria-label="Course length" className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={createAbsences.duration} onChange={(e) => setCreateAbsences((p) => ({ ...p, duration: e.target.value as 'semester' | '8week' }))}>
                         <option value="semester">Semester-long</option>
                         <option value="8week">8-week</option>
                       </select>
@@ -512,7 +525,7 @@ function DashboardPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: 
                 {createAbsences.mode === 'custom' && (
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-neutral-600 dark:text-neutral-400">Number</span>
-                    <TextInput value={createAbsences.custom || ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCreateAbsences((p) => ({ ...p, custom: e.target.value }))} placeholder="e.g., 3" />
+                    <TextInput aria-label="Permitted elective absences" value={createAbsences.custom || ''} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCreateAbsences((p) => ({ ...p, custom: e.target.value }))} placeholder="e.g., 3" />
                   </div>
                 )}
               </div>
@@ -650,6 +663,7 @@ function CustomizeModal({
     <div className="space-y-6">
       <div>
         <TextInput
+          aria-label="Section title"
           className="text-lg leading-tight font-bold"
           value={title}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setTitle(e.target.value)}
@@ -658,8 +672,8 @@ function CustomizeModal({
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Color</label>
+      <div role="group" aria-labelledby="standalone-section-color-label">
+        <div id="standalone-section-color-label" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Color</div>
         <div className="grid grid-cols-4 gap-2">
           {gradients.map((g, idx) => (
             <button
@@ -706,7 +720,7 @@ function CustomizeModal({
         <div className="flex items-center justify-between mb-1">
           <div className="inline-flex items-center gap-2">
             <span className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Elective Absence limit</span>
-            <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-700 dark:text-neutral-300" title="Track Elective Absences used by each student, and monitor whether students use more than the permitted number.">?</span>
+            <FocusHelpTooltip text="Track Elective Absences used by each student, and monitor whether students use more than the permitted number." className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-700 dark:text-neutral-300" />
           </div>
           <button onClick={() => setAbsencesEnabled(v => !v)} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${absencesEnabled ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`} aria-pressed={absencesEnabled} aria-label="Toggle elective absence tracking">
             <span className={`inline-block h-5 w-5 transform rounded-full bg-white dark:bg-neutral-200 transition ${absencesEnabled ? 'translate-x-5' : 'translate-x-1'}`} />
@@ -716,6 +730,7 @@ function CustomizeModal({
         <div className="space-y-2 pl-3 border-l border-neutral-200 dark:border-neutral-800">
           <div className="flex gap-2 flex-wrap">
             <button
+              aria-pressed={permMode === 'policy'}
               className={`px-3 py-1.5 rounded border transition-colors ${
                 permMode === 'policy'
                   ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:text-white dark:border-blue-500 dark:hover:bg-blue-500'
@@ -726,6 +741,7 @@ function CustomizeModal({
               University Policy
             </button>
             <button
+              aria-pressed={permMode === 'custom'}
               className={`px-3 py-1.5 rounded border transition-colors ${
                 permMode === 'custom'
                   ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:text-white dark:border-blue-500 dark:hover:bg-blue-500'
@@ -740,7 +756,7 @@ function CustomizeModal({
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-2">
                 <span className="text-sm text-neutral-600 dark:text-neutral-400">Meets</span>
-                <select className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={timesPerWeek} onChange={(e) => setTimesPerWeek(Number(e.target.value) as 1|2|3)}>
+                <select aria-label="Meetings per week" className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={timesPerWeek} onChange={(e) => setTimesPerWeek(Number(e.target.value) as 1|2|3)}>
                   <option value={1}>1x/week</option>
                   <option value={2}>2x/week</option>
                   <option value={3}>3x/week</option>
@@ -748,7 +764,7 @@ function CustomizeModal({
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-sm text-neutral-600 dark:text-neutral-400">Course length</span>
-                <select className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={duration} onChange={(e) => setDuration(e.target.value as 'semester' | '8week')}>
+                <select aria-label="Course length" className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={duration} onChange={(e) => setDuration(e.target.value as 'semester' | '8week')}>
                   <option value="semester">Semester-long</option>
                   <option value="8week">8-week</option>
                 </select>
@@ -766,7 +782,7 @@ function CustomizeModal({
           {permMode === 'custom' && (
             <div className="flex items-center gap-2">
               <span className="text-sm text-neutral-600 dark:text-neutral-400">Number</span>
-              <TextInput value={customAbsences} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCustomAbsences(e.target.value)} placeholder="e.g., 3" />
+              <TextInput aria-label="Permitted elective absences" value={customAbsences} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setCustomAbsences(e.target.value)} placeholder="e.g., 3" />
             </div>
           )}
         </div>

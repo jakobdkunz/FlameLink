@@ -122,8 +122,12 @@ export function StudentCanvasAttendanceHistory() {
                     const status = record?.byDate?.[day.date];
                     const showManualIndicator = Boolean(status?.isManual && status.status !== status.originalStatus);
                     return (
-                      <td key={day.date} className="px-2 py-3 text-center">
-                        {status ? <AttendanceStatusBadge status={status.status} isManual={showManualIndicator} /> : <span className="text-slate-400">-</span>}
+                      <td
+                        key={day.date}
+                        className="px-2 py-3 text-center"
+                        aria-label={`${formatDateMDY(day.date)}: ${status ? status.status.toLowerCase().replace('_', ' ') : 'no attendance status'}${showManualIndicator ? ', changed by instructor' : ''}`}
+                      >
+                        <span aria-hidden="true">{status ? <AttendanceStatusBadge status={status.status} isManual={showManualIndicator} /> : <span className="text-slate-400">-</span>}</span>
                       </td>
                     );
                   })}

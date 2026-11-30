@@ -56,8 +56,18 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
     setMappingStep,
   } = props;
 
+  const closeDropdownOrModal = () => {
+    if (openDropdownIdx === null) {
+      onClose();
+      return;
+    }
+    const trigger = document.querySelector<HTMLElement>(`[data-csv-column-index="${openDropdownIdx}"]`);
+    setOpenDropdownIdx(null);
+    trigger?.focus();
+  };
+
   return (
-    <Modal open={open} onClose={onClose}>
+    <Modal open={open} onClose={closeDropdownOrModal} ariaLabel="Import students from CSV" returnFocusId="import-csv-trigger">
       <div className="w-[min(92vw,900px)] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-xl shadow-xl p-4 sm:p-6 transition-all duration-200 ease-out">
         {mappingStep === 'promptKind' && promptColumnIdx != null && (
           <div>
@@ -132,7 +142,7 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
             <div className="text-lg font-semibold">Does everything look right?</div>
             <div className="text-sm text-slate-600 dark:text-slate-300 mt-1 mb-4">Adjust each column as needed before importing.</div>
             {openDropdownIdx != null && (
-              <div key={dropdownBackdropKey} className="fixed inset-0 z-[60]" onClick={() => setOpenDropdownIdx(null)} />
+              <div key={dropdownBackdropKey} aria-hidden="true" className="fixed inset-0 z-[60]" onClick={() => setOpenDropdownIdx(null)} />
             )}
             <div className="overflow-visible border rounded relative border-slate-200 dark:border-slate-700">
               <table className="min-w-full text-xs text-slate-900 dark:text-slate-100">
@@ -141,8 +151,17 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
                     {csvColumns.map((c, i) => (
                       <th key={i} className="text-left px-2 py-2 border-b border-slate-200 dark:border-slate-700 whitespace-nowrap align-bottom">
                         <div className="mb-2 text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400">{c || `Column ${i + 1}`}</div>
-                        <div className="relative inline-block">
+                        <div
+                          className="relative inline-block"
+                          onBlur={(event) => {
+                            if (!event.currentTarget.contains(event.relatedTarget)) setOpenDropdownIdx(null);
+                          }}
+                        >
                           <button
+                            type="button"
+                            data-csv-column-index={i}
+                            aria-label={`CSV column ${c || i + 1}: ${columnRoles[i] === 'email' ? 'Emails' : columnRoles[i] === 'first' ? 'First names' : columnRoles[i] === 'last' ? 'Last names' : columnRoles[i] === 'full' ? 'Full names' : 'Other'}`}
+                            aria-expanded={openDropdownIdx === i}
                             className="rounded-md border pl-2 pr-6 py-1 bg-white dark:bg-slate-900 text-[11px] hover:bg-slate-50 dark:hover:bg-slate-800 relative border-slate-200 dark:border-slate-700"
                             onClick={() => { setOpenDropdownIdx(openDropdownIdx === i ? null : i); setReviewError(null); setDropdownBackdropKey(dropdownBackdropKey + 1); }}
                           >
@@ -152,9 +171,10 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
                           {openDropdownIdx === i && (
                             <div className="absolute z-[70] mt-1 w-44 rounded-md border bg-white dark:bg-slate-900 shadow-lg border-slate-200 dark:border-slate-700">
                               {(['first','last','full','email','other'] as ColumnRole[]).map((opt) => (
-                                <div
+                                <button
+                                  type="button"
                                   key={opt}
-                                  className={`px-3 py-1.5 text-[11px] cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800`}
+                                  className="block w-full px-3 py-1.5 text-left text-[11px] hover:bg-slate-50 dark:hover:bg-slate-800"
                                   onClick={() => {
                                     const roles = [...columnRoles];
                                     if (opt === 'full' && !isFullNameColumnValid(i)) {
@@ -171,7 +191,7 @@ export function ImportCsvModal(props: ImportCsvModalProps) {
                                   }}
                                 >
                                   {opt === 'first' ? 'First names' : opt === 'last' ? 'Last names' : opt === 'full' ? 'Full names' : opt === 'email' ? 'Emails' : 'Other'}
-                                </div>
+                                </button>
                               ))}
                             </div>
                           )}

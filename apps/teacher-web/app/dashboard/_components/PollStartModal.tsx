@@ -22,24 +22,25 @@ export default function PollStartModal({ open, onClose, sectionId, demoUserEmail
   }
   const visible = open && !!sectionId;
   return (
-    <Modal open={visible} onClose={onClose}>
+    <Modal open={visible} onClose={onClose} ariaLabel="Start poll" returnFocusId={sectionId ? `activities-${sectionId}` : undefined}>
       <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 w-[90vw] max-w-md mx-4">
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-lg font-semibold">Start Poll</h2>
-          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300">✕</button>
+          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300" aria-label="Close">✕</button>
         </div>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
-            <TextInput value={prompt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPrompt(e.target.value)} placeholder="Type your prompt here..." />
+            <label htmlFor="poll-modal-prompt" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
+            <TextInput id="poll-modal-prompt" value={prompt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPrompt(e.target.value)} placeholder="Type your prompt here..." />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Options</label>
+          <div role="group" aria-labelledby="poll-modal-options-label">
+            <div id="poll-modal-options-label" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Options</div>
             <div className="space-y-2">
               {options.map((opt, i) => (
-                <TextInput key={i} value={opt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOptionAt(i, e.target.value)} placeholder={`Option ${i + 1}`} />
+                <TextInput key={i} aria-label={`Option ${i + 1}`} value={opt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setOptionAt(i, e.target.value)} placeholder={`Option ${i + 1}`} />
               ))}
               <TextInput
+                aria-label="Add another option"
                 value={''}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                   const val = e.target.value;

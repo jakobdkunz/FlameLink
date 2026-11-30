@@ -523,20 +523,12 @@ export function TeacherCanvasHistory({
     let selectElement: HTMLSelectElement | null = null;
     return (
       <div
-        className="relative group cursor-pointer select-none flex items-center justify-center"
+        className="attendance-status-control relative group cursor-pointer select-none flex items-center justify-center"
         onMouseEnter={(event) => showTooltip(tooltipText, event.currentTarget.getBoundingClientRect())}
         onMouseLeave={hideTooltip}
         onTouchStart={(event) => showTooltip(tooltipText, event.currentTarget.getBoundingClientRect())}
         onTouchEnd={hideTooltip}
         onClick={() => selectElement?.click()}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            selectElement?.click();
-          }
-        }}
-        tabIndex={0}
-        aria-label={tooltipText}
       >
         <select
           ref={(element) => { selectElement = element; }}
@@ -544,7 +536,7 @@ export function TeacherCanvasHistory({
           disabled={updatingCell === key}
           onChange={(event) => void updateStatus(record.classDayId, record.studentId, event.target.value as Status)}
           className="absolute inset-0 z-20 opacity-[0.01] bg-transparent border-none cursor-pointer pointer-events-auto w-full h-full p-0 focus:outline-none focus:ring-2 focus:ring-primary rounded disabled:cursor-wait"
-          aria-label="Change attendance status"
+          aria-label={`Change attendance for ${studentName} on ${formatDateMDY(date)}`}
         >
           {statusOptions.map((option) => (
             <option key={option.value} value={option.value} disabled={option.disabled}>{option.label}</option>

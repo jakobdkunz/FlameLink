@@ -142,6 +142,15 @@ async function main() {
     waitForPort(3000, 'Canvas'),
     waitForPort(3005, 'LTI gateway'),
   ]);
+  const theme = spawnSync('node', [path.join(root, 'scripts/apply-local-canvas-theme.mjs')], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  if (theme.error) throw theme.error;
+  if (theme.status !== 0) {
+    throw new Error(theme.stderr.trim() || 'Could not apply local Canvas theme');
+  }
+  process.stdout.write(theme.stdout);
   process.stdout.write('\nCanvas:      https://localhost:3000\n');
   process.stdout.write('LTI gateway: https://localhost:3005\n');
   process.stdout.write('Press Ctrl-C to stop Canvas, Convex, and the LTI gateway.\n');

@@ -338,8 +338,8 @@ function AttendancePageCore({ authReady, demoUserEmail }: { authReady: boolean; 
               <div className="flex items-end gap-3 flex-wrap">
                 <div className="text-sm text-slate-600">Developer day picker</div>
                 <div className="flex items-center gap-2">
-                  <label className="text-sm text-slate-700">Day</label>
-                  <TextInput type="date" value={selectedDate} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSelectedDate(e.target.value)} />
+                  <label htmlFor="attendance-dev-day" className="text-sm text-slate-700">Day</label>
+                  <TextInput id="attendance-dev-day" type="date" value={selectedDate} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSelectedDate(e.target.value)} />
                 </div>
                 <Button onClick={start} disabled={isStarting}>
                   {isStarting ? 'Generating…' : 'Start/Rotate code for day'}

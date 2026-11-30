@@ -487,6 +487,7 @@ function SectionsPageCore({
           {digits.map((d, i) => (
             <input
               key={i}
+              aria-label={`Attendance code digit ${i + 1} of ${digits.length}`}
               ref={inputRefs[i]}
               className={`w-12 h-12 text-center text-xl rounded-xl border shadow-sm focus:outline-none focus:ring-2 focus:ring-primary placeholder:text-neutral-400 dark:placeholder:text-neutral-500 ${ ((blockedUntil !== null && blockedUntil > Date.now()) || checking) ? 'bg-neutral-100 text-neutral-500 border-neutral-200 dark:bg-neutral-900 dark:text-neutral-500 dark:border-neutral-700' : 'bg-white text-neutral-900 border-neutral-300 dark:bg-neutral-900 dark:text-neutral-100 dark:border-neutral-700' }`}
               inputMode="numeric"
@@ -570,6 +571,7 @@ function SectionsPageCore({
             ) : (
               <div className="flex gap-2 items-center">
                 <TextInput
+                  aria-label="Word cloud response"
                   value={answer}
                   maxLength={25}
                   onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAnswer(e.target.value)}
@@ -720,7 +722,7 @@ function JoinCodeModal({ open, onClose, onSubmit, error, value, setValue }: { op
     if (raw.length === 6) onSubmit(raw);
   };
   return (
-    <Modal open={open} onClose={onClose}>
+    <Modal open={open} onClose={onClose} ariaLabel="Enter join code">
       <Card className="p-5 w-[92vw] max-w-sm text-neutral-900 dark:text-neutral-100">
         <div className="text-center mb-3">
           <div className="font-medium">Enter Join Code</div>
@@ -729,6 +731,7 @@ function JoinCodeModal({ open, onClose, onSubmit, error, value, setValue }: { op
         <div className="flex items-center justify-center gap-2 mb-3">
           <TextInput
             ref={inputRef}
+            aria-label="Six-digit course join code"
             inputMode="numeric"
             pattern="\\d*"
             placeholder="000000"
@@ -878,7 +881,7 @@ function BibleStudentWidget({
         </div>
       </div>
 
-      <Modal open={showFull} onClose={() => setShowFull(false)}>
+      <Modal open={showFull} onClose={() => setShowFull(false)} ariaLabel="Course details">
         <div className="relative w-[min(92vw,48rem)] max-h-[80vh] rounded-2xl overflow-hidden">
           {gradientClass && (
             <>

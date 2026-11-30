@@ -1,0 +1,683 @@
+/* Local Canvas theme based on Liberty's responsive layout and colors.
+   The Liberty logo and university header are intentionally omitted. */
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;800&display=swap');
+
+:root {
+  --ic-brand-global-nav-bgd: #02274c;
+  --ic-brand-global-nav-logo-bgd: #02274c;
+  --ic-brand-font-color-dark: #222;
+  --ic-link-color: #2773cb;
+  --font-stack1: Roboto, Arial, sans-serif;
+}
+
+body:has(#header) {
+  background: #f8fafb;
+  color: #222;
+  font-family: Roboto, Arial, sans-serif;
+}
+
+#local-canvas-utility {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  height: 44px;
+  padding-left: 32px;
+  background: #222;
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#local-canvas-utility a {
+  color: #fff;
+  text-decoration: none;
+}
+
+#local-canvas-utility a:hover,
+#local-canvas-utility a:focus-visible {
+  text-decoration: underline;
+}
+
+.local-canvas-utility__brand {
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.local-canvas-utility__sites,
+.local-canvas-utility__actions {
+  display: flex;
+  align-items: center;
+  gap: 27px;
+  height: 100%;
+}
+
+.local-canvas-utility__actions {
+  gap: 24px;
+  margin-left: auto;
+}
+
+#local-canvas-utility .local-canvas-utility__sign-in {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-width: 88px;
+  background: #3d76c2;
+}
+
+.local-canvas-sign-in {
+  box-sizing: border-box;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  z-index: 2;
+  width: 79px;
+  height: 44px;
+  background: #3d76c2;
+  color: #fff !important;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.local-canvas-sign-in:hover,
+.local-canvas-sign-in:focus-visible {
+  background: #4e86cf;
+  text-decoration: underline;
+}
+
+@media (max-width: 1199px) {
+  .local-canvas-utility__sites a:nth-child(n + 4),
+  .local-canvas-utility__actions a:nth-child(1),
+  .local-canvas-utility__actions a:nth-child(3) {
+    display: none;
+  }
+}
+
+@media (max-width: 991px) {
+  #local-canvas-utility {
+    display: none;
+  }
+}
+
+@media (min-width: 768px) {
+  #header {
+    position: relative !important;
+    top: auto !important;
+    left: auto !important;
+    z-index: 1000;
+    box-sizing: border-box;
+    width: 100% !important;
+    height: 80px !important;
+    flex-direction: row;
+    background: #02274c !important;
+    box-shadow: 0 2px 0 #dadada;
+  }
+
+  #header .ic-app-header__main-navigation {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    height: 80px !important;
+  }
+
+  #header .ic-app-header__logomark-container {
+    box-sizing: border-box;
+    flex: 0 0 352px;
+    width: 352px;
+    height: 80px;
+    padding: 16px 32px;
+    background: #02274c;
+  }
+
+  #header .ic-app-header__logomark {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 100% !important;
+    margin: 0;
+    padding-left: 52px;
+    background-position: left center !important;
+    background-size: 36px auto !important;
+  }
+
+  #header .ic-app-header__logomark::after {
+    content: 'CANVAS';
+    color: #fff;
+    font-size: 24px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+  }
+
+  #header .ic-app-header__menu-list {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    width: auto;
+    height: 80px;
+    margin: 0 16px 0 auto;
+    padding: 0;
+  }
+
+  #header .ic-app-header__menu-list-item {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    width: auto;
+    height: 80px;
+    margin: 0;
+    border: 0;
+  }
+
+  #header .ic-app-header__menu-list-link,
+  #header .ic-app-header__menu-list-link:not(.ic-app-header__menu-list-link--nav-toggle) {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-width: 78px;
+    width: auto;
+    height: 80px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 0;
+    background: transparent;
+    color: #e1e8f1;
+    text-align: center;
+  }
+
+  #header .ic-app-header__menu-list-link:hover,
+  #header .ic-app-header__menu-list-link:focus-visible {
+    background: #15395f;
+    color: #fff;
+  }
+
+  #header .ic-app-header__menu-list-link .menu-item-icon-container {
+    width: 32px;
+    height: 32px;
+    margin: 0 0 7px;
+    color: #b9c7d8;
+  }
+
+  #header .ic-app-header__menu-list-link .ic-icon-svg {
+    width: 30px;
+    height: 30px;
+    fill: currentColor;
+  }
+
+  #header .ic-app-header__menu-list-link .menu-item__text {
+    padding: 0;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  #header .ic-app-header__menu-list-item--active {
+    border-bottom: 4px solid #fff;
+  }
+
+  #header .ic-app-header__menu-list-item--active .ic-app-header__menu-list-link {
+    background: transparent !important;
+    color: #fff;
+    font-weight: 700;
+  }
+
+  #header .ic-app-header__secondary-navigation {
+    display: none;
+  }
+
+  #nav-tray-portal > span[data-cid='Tray'] > span[data-cid='Transition'] {
+    top: 124px !important;
+    height: calc(100vh - 124px) !important;
+  }
+
+  #nav-tray-portal .tray-with-space-for-global-nav {
+    margin-left: 0 !important;
+  }
+
+  body.primary-nav-expanded #wrapper,
+  #wrapper.ic-Layout-wrapper {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-height: calc(100vh - 124px);
+    margin-left: 0 !important;
+    padding: 22px 32px 32px;
+  }
+
+  #wrapper #content {
+    padding: 0;
+  }
+
+  body.home.course-menu-expanded #content > h1.screenreader-only {
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 0 18px !important;
+    clip: auto !important;
+    clip-path: none !important;
+    white-space: normal !important;
+    color: #222;
+    font-size: 28px;
+    font-weight: 500;
+  }
+
+  #wrapper .ic-app-nav-toggle-and-crumbs {
+    margin: 0;
+    padding-bottom: 22px;
+  }
+
+  body.course-menu-expanded #main {
+    margin-left: 292px;
+  }
+
+  #left-side.ic-app-course-menu {
+    left: -292px;
+    width: 240px;
+  }
+
+  #left-side #sticky-container {
+    background: #fff;
+    box-shadow: 0 2px 5px #0003;
+  }
+
+  #left-side #section-tabs a {
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 10px 20px;
+    color: #545e68;
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  #left-side #section-tabs a:hover,
+  #left-side #section-tabs a:focus-visible {
+    background: #edf2f8;
+    color: #205a9b;
+  }
+
+  #left-side #section-tabs a.active {
+    border-right: 5px solid #397ac4;
+    border-left: 0;
+    background: #eaf0f7;
+    color: #285993;
+  }
+
+  #right-side-wrapper.ic-app-main-content__secondary {
+    margin-left: 64px;
+    padding: 0;
+  }
+
+  #right-side .events_list,
+  #right-side .todo-list,
+  #right-side .recent_feedback,
+  #right-side #course_show_secondary {
+    margin-bottom: 28px;
+    background: #fff;
+    box-shadow: 0 2px 5px #0002;
+  }
+
+  #right-side .events_list > .h2,
+  #right-side .todo-list > .h2,
+  #right-side #course_show_secondary > #course_status > h3,
+  #right-side .recent_feedback > h2 {
+    box-sizing: border-box;
+    min-height: 36px;
+    margin: 0;
+    padding: 10px 14px;
+    background: #10244b;
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  #right-side .events_list > .h2 h2,
+  #right-side .todo-list > .h2 h2 {
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+
+  #right-side .events_list > .h2 a,
+  #right-side .todo-list > .h2 a {
+    color: #dceaff;
+  }
+
+  #right-side .right-side-list {
+    margin: 0;
+    padding: 14px;
+  }
+
+  #dashboard {
+    margin: 0;
+  }
+
+  #dashboard_header_container {
+    margin-bottom: 22px;
+    background: transparent;
+  }
+
+  #dashboard_header_container .ic-Dashboard-header__layout {
+    min-height: auto;
+    border-bottom: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__box {
+    padding: 0;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__box__header {
+    background: transparent;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__box:first-child > .ic-DashboardCard__box__header,
+  #DashboardCard_Container .ic-DashboardCard__box:not(:has(.ic-DashboardCard)) {
+    display: none;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__box__container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 34px 24px;
+    width: 100%;
+    margin: 0;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-height: 294px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: 0 2px 5px #0003;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__header_hero {
+    height: 106px;
+    background-image: linear-gradient(125deg, #153a5e88, #0b1f4188),
+      radial-gradient(circle at 25% 35%, #92a9bf 0 2px, transparent 3px),
+      linear-gradient(130deg, #264865, #081d38);
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__header_content {
+    padding: 16px 20px 4px;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__header-title {
+    overflow: visible;
+    white-space: normal;
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__header-term,
+  #DashboardCard_Container .ic-DashboardCard__header-subtitle {
+    color: #222;
+    font-size: 14px;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__action-container {
+    align-self: end;
+    margin-top: auto;
+    padding: 10px 16px;
+  }
+}
+
+/* Canvas switches to its mobile header below 768px. Liberty keeps the
+   dashboard spacing and course cards at this size. */
+@media (max-width: 767px) {
+  #mobile-header .local-canvas-sign-in--mobile {
+    display: flex;
+    top: 6px;
+    right: 8px;
+    width: 72px;
+    height: 43px;
+  }
+
+  #mobile-header {
+    height: 61px;
+    background: #10244b;
+  }
+
+  #dashboard {
+    margin: 0;
+  }
+
+  #wrapper.ic-Layout-wrapper {
+    box-sizing: border-box;
+    width: 100%;
+    margin-left: 0 !important;
+    padding: 22px 32px 32px;
+  }
+
+  #wrapper #content {
+    padding: 0;
+  }
+
+  body.home.course-menu-expanded #content > h1.screenreader-only {
+    position: static !important;
+    overflow: visible !important;
+    width: auto !important;
+    height: auto !important;
+    margin: 0 0 18px !important;
+    clip: auto !important;
+    clip-path: none !important;
+    white-space: normal !important;
+    color: #222;
+    font-size: 28px;
+    font-weight: 500;
+  }
+
+  #dashboard_header_container,
+  #dashboard_header_container .ic-Dashboard-header__layout,
+  #DashboardCard_Container .ic-DashboardCard__box__header {
+    background: transparent;
+  }
+
+  #dashboard_header_container .ic-Dashboard-header__layout {
+    min-height: auto;
+    border-bottom: 0;
+  }
+
+  #dashboard_header_container .ic-Dashboard-header__layout,
+  #DashboardCard_Container .ic-DashboardCard__box {
+    padding: 0;
+  }
+
+  #dashboard_header_container {
+    margin-bottom: 22px;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__box:first-child > .ic-DashboardCard__box__header,
+  #DashboardCard_Container .ic-DashboardCard__box:not(:has(.ic-DashboardCard)) {
+    display: none;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__box__container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 34px;
+    width: 100%;
+    margin: 0;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    min-height: 288px;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background: #fff;
+    box-shadow: 0 2px 5px #0003;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__header_hero {
+    height: 106px;
+    background-image: linear-gradient(125deg, #153a5e88, #0b1f4188),
+      radial-gradient(circle at 25% 35%, #92a9bf 0 2px, transparent 3px),
+      linear-gradient(130deg, #264865, #081d38);
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__header_content {
+    padding: 16px 20px 4px;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__header-title {
+    overflow: visible;
+    white-space: normal;
+    font-size: 16px;
+    font-weight: 500;
+  }
+
+  #DashboardCard_Container .ic-DashboardCard__action-container {
+    align-self: end;
+    margin-top: auto;
+    padding: 10px 16px;
+  }
+
+  #right-side-wrapper.ic-app-main-content__secondary {
+    margin-left: 0;
+    padding: 0;
+  }
+}
+
+#dashboard_header_container .hidden-phone {
+  font-size: 36px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+@media (max-width: 767px) {
+  #dashboard_header_container .hidden-phone {
+    display: inline !important;
+  }
+}
+
+/* Liberty moves the global navigation under the wordmark from 768–991px. */
+@media (min-width: 768px) and (max-width: 991px) {
+  #header .local-canvas-sign-in--tablet {
+    display: flex;
+    top: 11px;
+    right: 28px;
+  }
+
+  #header {
+    height: 133px !important;
+  }
+
+  #header .ic-app-header__main-navigation {
+    flex-direction: column;
+    align-items: stretch;
+    height: 133px !important;
+  }
+
+  #header .ic-app-header__logomark-container {
+    flex: 0 0 61px;
+    width: 352px;
+    height: 61px;
+    padding: 16px 32px;
+  }
+
+  #header .ic-app-header__logomark {
+    height: 29px !important;
+  }
+
+  #header .ic-app-header__menu-list {
+    flex: 0 0 72px;
+    justify-content: space-evenly;
+    width: 100%;
+    height: 72px;
+    margin: 0;
+  }
+
+  #header .ic-app-header__menu-list-item {
+    height: 72px;
+  }
+
+  #header .ic-app-header__menu-list-link,
+  #header .ic-app-header__menu-list-link:not(.ic-app-header__menu-list-link--nav-toggle) {
+    height: 72px;
+    min-width: 78px;
+    padding: 5px 12px;
+  }
+
+  #header .ic-app-header__menu-list-link .menu-item-icon-container {
+    margin-bottom: 5px;
+  }
+
+  #nav-tray-portal > span[data-cid='Tray'] > span[data-cid='Transition'] {
+    top: 133px !important;
+    height: calc(100vh - 133px) !important;
+  }
+
+  body.primary-nav-expanded #wrapper,
+  #wrapper.ic-Layout-wrapper {
+    min-height: calc(100vh - 133px);
+  }
+
+  #right-side-wrapper.ic-app-main-content__secondary {
+    margin-left: 0;
+  }
+}
+
+@media (min-width: 992px) {
+  #header .ic-app-header__menu-list-link,
+  #header .ic-app-header__menu-list-link:not(.ic-app-header__menu-list-link--nav-toggle) {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+}
+
+/* Public navigation icon assets from Liberty’s Canvas theme; no university mark. */
+:root {
+  --account-nav-icon: url("data:image/svg+xml;utf8,%3C?xml%20version=%271.0%27%20encoding=%27UTF-8%27?%3E%3Csvg%20id=%27Account%27%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2020%2020%27%3E%3Cdefs%3E%3Cstyle%3E.cls-1%20{fill:%20%23fff;fill-rule:%20evenodd;}%3C/style%3E%3C/defs%3E%3Cg%20id=%27Account-2%27%20data-name=%27Account%27%3E%3Cpath%20id=%27Fill-67%27%20class=%27cls-1%27%20d=%27M17.89,20H2.11c-.93,0-1.7-.76-2-1.99-.24-.97-.13-2.2,.64-2.67,.51-.46,1.84-1.06,3.78-1.92,.95-.42,2.26-1,2.47-1.18,.15-.15,.05-1.27-1.1-2.97-1.32-1.37-1.06-2.56-.65-3.14,0-.11-.02-.24-.03-.39-.07-.75-.18-1.89,.06-2.73C5.86,.94,8.14,0,10,0s4.14,.94,4.72,3.01c.24,.84,.13,1.98,.06,2.73-.01,.15-.03,.28-.03,.39,.41,.58,.67,1.77-.65,3.14-1.15,1.71-1.26,2.82-1.1,2.98,.21,.18,1.51,.76,2.47,1.18,1.93,.85,3.26,1.46,3.77,1.92,.77,.47,.88,1.7,.64,2.67-.3,1.23-1.07,1.99-2,1.99ZM10,1.05c-1.24,0-3.24,.6-3.71,2.24-.18,.65-.09,1.67-.03,2.35,.03,.28,.05,.51,.05,.66,0,.14-.06,.28-.16,.38-.06,.06-.61,.72,.53,1.88,.02,.02,.04,.05,.06,.07,1.05,1.53,1.86,3.48,1,4.35-.28,.28-1.02,.62-2.79,1.4-1.33,.59-3.15,1.39-3.51,1.75-.05,.04-.08,.06-.13,.1-.2,.11-.37,.74-.18,1.52,.13,.55,.47,1.19,.97,1.19h15.78c.5,0,.84-.64,.98-1.19,.19-.79,.03-1.42-.18-1.52-.05-.04-.09-.06-.13-.1-.36-.36-2.18-1.17-3.51-1.75-1.77-.78-2.51-1.12-2.79-1.4-.86-.86-.05-2.81,1-4.35,.02-.03,.04-.05,.06-.07,1.19-1.21,.54-1.88,.53-1.88-.1-.1-.16-.23-.16-.38,0-.15,.02-.38,.05-.66,.06-.68,.16-1.7-.03-2.35-.47-1.65-2.47-2.24-3.71-2.24h0Z%27/%3E%3Cpath%20id=%27Rectangle%27%20class=%27cls-1%27%20d=%27M1.05,16.47H18.91c.15,.21,.11,.61,.04,1.18-.07,.57-.31,1.03-.73,1.39-3.38,.2-6.08,.3-8.09,.3s-4.9-.08-8.4-.28c-.47-.58-.6-1.06-.69-1.41s-.08-.74,0-1.18Z%27/%3E%3C/g%3E%3C/svg%3E");
+  --admin-nav-icon: url("data:image/svg+xml;utf8,%3C?xml%20version=%271.0%27%20encoding=%27UTF-8%27?%3E%3Csvg%20id=%27Admin%27%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2020%2020%27%3E%3Cdefs%3E%3Cstyle%3E.cls-1%20{fill:%20%23fff;fill-rule:%20evenodd;}%3C/style%3E%3C/defs%3E%3Cg%20id=%27Admin-2%27%20data-name=%27Admin%27%3E%3Cpath%20id=%27Fill-60%27%20class=%27cls-1%27%20d=%27M8.56,9.12L2.25,15.96c-.2,.21-.18,.55,.03,.74,.1,.09,.23,.14,.36,.14,.14,0,.28-.06,.39-.17l6.32-6.84c.2-.21,.18-.55-.03-.74-.21-.2-.55-.18-.74,.03%27/%3E%3Cpath%20id=%27Fill-61%27%20class=%27cls-1%27%20d=%27M14.21,4.21c-.87,0-1.58,.71-1.58,1.58s.71,1.58,1.58,1.58,1.58-.71,1.58-1.58-.71-1.58-1.58-1.58Zm0,2.11c-.29,0-.53-.24-.53-.53s.24-.53,.53-.53,.53,.24,.53,.53-.24,.53-.53,.53h0Z%27/%3E%3Cpath%20id=%27Fill-62%27%20class=%27cls-1%27%20d=%27M18.27,3.32l-1.58-1.58C15.57,.62,14.14,0,12.65,0,11.31,0,10.11,.51,9.26,1.43c-1.42,1.54-2.94,3.82-2.94,5.15v1.64L.14,14.91C.05,15,0,15.13,0,15.26v3.16C0,19.29,.71,20,1.58,20h3.16c.14,0,.27-.06,.37-.15l1.05-1.05c.1-.1,.15-.23,.15-.37v-1.05h1.05c.29,0,.53-.24,.53-.53v-1.05h1.05c.29,0,.53-.24,.53-.53v-1.05h1.05c.14,0,.27-.06,.37-.15l.9-.9h1.62c1.32,0,3.58-1.38,5.11-2.65,.88-.74,1.4-1.81,1.45-3.03,.07-1.48-.56-2.99-1.72-4.15Zm-.41,6.38c-1.81,1.51-3.68,2.41-4.44,2.41h-1.84c-.14,0-.27,.06-.37,.15l-.9,.9h-1.36c-.29,0-.53,.24-.53,.53v1.05h-1.05c-.29,0-.53,.24-.53,.53v1.05h-1.05c-.29,0-.53,.24-.53,.53v1.36l-.74,.74H1.58c-.29,0-.53-.24-.53-.53v-2.95l6.18-6.69c.09-.1,.14-.22,.14-.36v-1.84c0-.76,1-2.62,2.67-4.44,.64-.7,1.57-1.09,2.61-1.09,1.2,0,2.38,.51,3.3,1.43l1.58,1.58c.95,.95,1.47,2.18,1.41,3.36-.04,.92-.42,1.73-1.08,2.27h0Z%27/%3E%3C/g%3E%3C/svg%3E");
+  --dashboard-nav-icon: url("data:image/svg+xml;utf8,%3C?xml%20version=%271.0%27%20encoding=%27UTF-8%27?%3E%3Csvg%20id=%27Dashboard%27%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2020%2020%27%3E%3Cdefs%3E%3Cstyle%3E.cls-1,%20.cls-2%20{fill:%20%23fff;}.cls-2%20{fill-rule:%20evenodd;}.cls-3%20{fill:%20none;stroke:%20%23fff;stroke-linecap:%20square;stroke-width:%20.98px;}%3C/style%3E%3C/defs%3E%3Cg%20id=%27Dashboard-2%27%20data-name=%27Dashboard%27%3E%3Cline%20id=%27Line-Copy%27%20class=%27cls-3%27%20x1=%271%27%20y1=%279.5%27%20x2=%2719%27%20y2=%279.5%27/%3E%3Cpath%20id=%27Fill-33%27%20class=%27cls-2%27%20d=%27M18.5,20H1.5c-.83,0-1.5-.67-1.5-1.5V4.5c0-.83,.67-1.5,1.5-1.5H18.5c.83,0,1.5,.67,1.5,1.5v14c0,.83-.67,1.5-1.5,1.5ZM1.5,4c-.28,0-.5,.22-.5,.5v14c0,.28,.22,.5,.5,.5H18.5c.28,0,.5-.22,.5-.5V4.5c0-.28-.22-.5-.5-.5H1.5Z%27/%3E%3Crect%20id=%27Rectangle%27%20class=%27cls-1%27%20x=%271%27%20y=%2716%27%20width=%2718%27%20height=%273%27/%3E%3Cline%20id=%27Line%27%20class=%27cls-3%27%20x1=%277%27%20y1=%279.5%27%20x2=%277%27%20y2=%2719%27/%3E%3C/g%3E%3C/svg%3E");
+  --courses-nav-icon: url("data:image/svg+xml;utf8,%3C?xml%20version=%271.0%27%20encoding=%27UTF-8%27?%3E%3Csvg%20id=%27Courses%27%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2020%2020%27%3E%3Cdefs%3E%3Cstyle%3E.cls-1%20{fill:%20%23fff;fill-rule:%20evenodd;}%3C/style%3E%3C/defs%3E%3Cg%20id=%27Courses-2%27%20data-name=%27Courses%27%3E%3Cpolygon%20id=%27Rectangle-Copy-3%27%20class=%27cls-1%27%20points=%27.72%2015.79%2010.53%2015.79%2010.53%2018.95%20.72%2018.95%20.72%2015.79%27/%3E%3Cpath%20id=%27Rectangle-Copy-4%27%20class=%27cls-1%27%20d=%27M13.43,16.1l5.06-1.45,.87,3.04c-.52,.49-1.12,.84-1.8,1.03s-1.77,.33-3.26,.42l-.87-3.04Z%27/%3E%3Cpath%20id=%27Fill-59%27%20class=%27cls-1%27%20d=%27M3.09,6.96h-.06c-1.88,0-3.03-.18-3.03-1.02,0-.28,.23-.51,.51-.51,.21,0,.39,.13,.47,.31,.15,.06,.63,.19,2.05,.2,1.43,0,1.93-.14,2.07-.2,.08-.18,.26-.31,.47-.31,.28,0,.51,.23,.51,.51,0,.19-.08,.37-.22,.51-.24,.24-.76,.51-2.76,.51%27/%3E%3Cpath%20id=%27Fill-60%27%20class=%27cls-1%27%20d=%27M3.09,12.59h-.06c-1.88,0-3.03-.18-3.03-1.02,0-.28,.23-.51,.51-.51,.21,0,.39,.13,.47,.31,.15,.06,.63,.19,2.05,.2,1.43,0,1.93-.14,2.07-.2,.08-.18,.26-.31,.47-.31,.28,0,.51,.23,.51,.51,0,.19-.08,.37-.22,.51-.24,.24-.76,.51-2.76,.51%27/%3E%3Cpath%20id=%27Fill-61%27%20class=%27cls-1%27%20d=%27M4.55,19.74H1.52c-.84,0-1.52-.69-1.52-1.53V3.9c0-.85,.68-1.53,1.52-1.53h3.03c.84,0,1.52,.69,1.52,1.53v14.31c0,.85-.68,1.53-1.52,1.53ZM1.52,3.39c-.28,0-.51,.23-.51,.51v14.31c0,.28,.23,.51,.51,.51h3.03c.28,0,.51-.23,.51-.51V3.9c0-.28-.23-.51-.51-.51H1.52Z%27/%3E%3Cpath%20id=%27Fill-62%27%20class=%27cls-1%27%20d=%27M8.14,6.96h-.06c-1.88,0-3.03-.18-3.03-1.02,0-.28,.23-.51,.51-.51,.21,0,.39,.13,.47,.31,.15,.06,.63,.19,2.05,.2,1.43,0,1.93-.14,2.07-.2,.08-.18,.26-.31,.47-.31,.28,0,.51,.23,.51,.51,0,.19-.08,.37-.22,.51-.24,.24-.76,.51-2.76,.51%27/%3E%3Cpath%20id=%27Fill-63%27%20class=%27cls-1%27%20d=%27M8.14,17.19h-.06c-1.88,0-3.03-.18-3.03-1.02,0-.28,.23-.51,.51-.51,.21,0,.39,.13,.47,.31,.15,.06,.63,.19,2.05,.2,1.43,0,1.93-.14,2.07-.2,.08-.18,.26-.31,.47-.31,.28,0,.51,.23,.51,.51,0,.19-.08,.37-.22,.51-.24,.24-.76,.51-2.76,.51%27/%3E%3Cpath%20id=%27Fill-64%27%20class=%27cls-1%27%20d=%27M8.14,10.54h-.06c-1.88,0-3.03-.18-3.03-1.02,0-.28,.23-.51,.51-.51,.21,0,.39,.13,.47,.31,.15,.06,.63,.19,2.05,.2,1.43,0,1.93-.14,2.07-.2,.08-.18,.26-.31,.47-.31,.28,0,.51,.23,.51,.51,0,.19-.08,.37-.22,.51-.24,.24-.76,.51-2.76,.51%27/%3E%3Cpath%20id=%27Fill-65%27%20class=%27cls-1%27%20d=%27M9.6,19.74h-3.03c-.84,0-1.52-.69-1.52-1.53V3.9c0-.85,.68-1.53,1.52-1.53h3.03c.84,0,1.52,.69,1.52,1.53v14.31c0,.85-.68,1.53-1.52,1.53ZM6.57,3.39c-.28,0-.51,.23-.51,.51v14.31c0,.28,.23,.51,.51,.51h3.03c.28,0,.51-.23,.51-.51V3.9c0-.28-.23-.51-.51-.51h-3.03Z%27/%3E%3Cpath%20id=%27Fill-66%27%20class=%27cls-1%27%20d=%27M12.71,10.27s-.09,0-.13,0l-.5-.05,.1-1.02,.5,.05c.57,.06,3.42-.78,3.86-1.14l.39-.32,.63,.8-.39,.32c-.63,.51-3.47,1.37-4.47,1.37%27/%3E%3Cpath%20id=%27Fill-67%27%20class=%27cls-1%27%20d=%27M15.34,20c-.67,0-1.26-.46-1.43-1.12l-3.54-13.86c-.21-.81,.27-1.66,1.06-1.9l3.12-.95c.14-.04,.28-.06,.43-.06,.67,0,1.26,.46,1.43,1.12l3.54,13.86c.21,.81-.27,1.66-1.06,1.9l-3.12,.95c-.14,.04-.28,.06-.43,.06Zm-.36-16.87s-.09,0-.14,.02l-3.12,.95c-.27,.08-.44,.39-.37,.67l3.54,13.86c.07,.26,.33,.41,.59,.33l3.12-.95c.27-.08,.44-.39,.37-.67L15.43,3.48c-.05-.21-.23-.36-.45-.36h0Z%27/%3E%3C/g%3E%3C/svg%3E");
+  --calendar-nav-icon: url("data:image/svg+xml;utf8,%3C?xml%20version=%271.0%27%20encoding=%27UTF-8%27?%3E%3Csvg%20id=%27Calendar%27%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2020%2020%27%3E%3Cdefs%3E%3Cstyle%3E.cls-1%20{fill:%20%23fff;fill-rule:%20evenodd;}%3C/style%3E%3C/defs%3E%3Cg%20id=%27Calendar-2%27%20data-name=%27Calendar%27%3E%3Cpath%20id=%27Rectangle-Copy-5%27%20class=%27cls-1%27%20d=%27M0,16.47H20v2.29c0,.68-.55,1.24-1.24,1.24H1.24c-.68,0-1.24-.55-1.24-1.24v-2.29H0Z%27/%3E%3Cpath%20id=%27Fill-36%27%20class=%27cls-1%27%20d=%27M19.47,7.89H.53c-.29,0-.53-.24-.53-.53s.24-.53,.53-.53H19.47c.29,0,.53,.24,.53,.53s-.24,.53-.53,.53%27/%3E%3Cpath%20id=%27Fill-37%27%20class=%27cls-1%27%20d=%27M5.28,5.26c-.87,0-1.58-.71-1.58-1.58V1.58c0-.87,.71-1.58,1.58-1.58s1.58,.71,1.58,1.58V3.68c0,.87-.71,1.58-1.58,1.58Zm0-4.21c-.29,0-.53,.24-.53,.53V3.68c0,.29,.24,.53,.53,.53s.53-.24,.53-.53V1.58c0-.14-.05-.27-.15-.37-.1-.1-.23-.15-.37-.15h0Z%27/%3E%3Cpolygon%20id=%27Fill-38%27%20class=%27cls-1%27%20points=%276.33%203.16%2013.7%203.16%2013.7%202.11%206.33%202.11%206.33%203.16%27/%3E%3Cpath%20id=%27Fill-39%27%20class=%27cls-1%27%20d=%27M18.42,2.11h-2.62v1.05h2.62c.29,0,.53,.24,.53,.53v14.74c0,.29-.24,.53-.53,.53H1.58c-.29,0-.53-.24-.53-.53V3.68c0-.29,.24-.53,.53-.53h2.64v-1.05H1.58c-.87,0-1.58,.71-1.58,1.58v14.74c0,.87,.71,1.58,1.58,1.58H18.42c.87,0,1.58-.71,1.58-1.58V3.68c0-.87-.71-1.58-1.58-1.58%27/%3E%3Cpath%20id=%27Fill-40%27%20class=%27cls-1%27%20d=%27M14.75,5.26c-.87,0-1.58-.71-1.58-1.58V1.58c0-.87,.71-1.58,1.58-1.58s1.58,.71,1.58,1.58V3.68c0,.87-.71,1.58-1.58,1.58Zm0-4.21c-.29,0-.53,.24-.53,.53V3.68c0,.29,.24,.53,.53,.53s.53-.24,.53-.53V1.58c0-.14-.05-.27-.15-.37-.1-.1-.23-.15-.37-.15h0Z%27/%3E%3Cpath%20id=%27Fill-41%27%20class=%27cls-1%27%20d=%27M4.21,11.58c0,.29-.24,.53-.53,.53s-.53-.24-.53-.53,.24-.53,.53-.53,.53,.24,.53,.53%27/%3E%3Cpath%20id=%27Fill-42%27%20class=%27cls-1%27%20d=%27M8.42,11.58c0,.29-.24,.53-.53,.53s-.53-.24-.53-.53,.24-.53,.53-.53,.53,.24,.53,.53%27/%3E%3Cpath%20id=%27Fill-43%27%20class=%27cls-1%27%20d=%27M12.63,11.58c0,.29-.24,.53-.53,.53s-.53-.24-.53-.53,.24-.53,.53-.53,.53,.24,.53,.53%27/%3E%3Cpath%20id=%27Fill-44%27%20class=%27cls-1%27%20d=%27M16.84,11.58c0,.29-.24,.53-.53,.53s-.53-.24-.53-.53,.24-.53,.53-.53,.53,.24,.53,.53%27/%3E%3Cpath%20id=%27Fill-45%27%20class=%27cls-1%27%20d=%27M16.84,15.26c0,.29-.24,.53-.53,.53s-.53-.24-.53-.53,.24-.53,.53-.53,.53,.24,.53,.53%27/%3E%3Cpath%20id=%27Fill-46%27%20class=%27cls-1%27%20d=%27M12.63,15.26c0,.29-.24,.53-.53,.53s-.53-.24-.53-.53,.24-.53,.53-.53,.53,.24,.53,.53%27/%3E%3Cpath%20id=%27Fill-47%27%20class=%27cls-1%27%20d=%27M8.42,15.26c0,.29-.24,.53-.53,.53s-.53-.24-.53-.53,.24-.53,.53-.53,.53,.24,.53,.53%27/%3E%3Cpath%20id=%27Fill-48%27%20class=%27cls-1%27%20d=%27M4.21,15.26c0,.29-.24,.53-.53,.53s-.53-.24-.53-.53,.24-.53,.53-.53,.53,.24,.53,.53%27/%3E%3C/g%3E%3C/svg%3E");
+  --inbox-nav-icon: url("data:image/svg+xml;utf8,%3C?xml%20version=%271.0%27%20encoding=%27UTF-8%27?%3E%3Csvg%20id=%27Inbox%27%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2020%2020%27%3E%3Cdefs%3E%3Cstyle%3E.cls-1%20{fill:%20%23fff;fill-rule:%20evenodd;}%3C/style%3E%3C/defs%3E%3Cg%20id=%27Inbox-2%27%20data-name=%27Inbox%27%3E%3Cpath%20id=%27Rectangle-Copy-6%27%20class=%27cls-1%27%20d=%27M0,17H20v2c0,.55-.45,1-1,1H1c-.55,0-1-.45-1-1v-2H0Z%27/%3E%3Cpath%20id=%27Fill-80%27%20class=%27cls-1%27%20d=%27M19.99,12.46s0-.06-.02-.09c0-.03-.02-.06-.03-.09,0-.01,0-.02-.01-.03l-2.38-3.75c-.09-.14-.24-.22-.4-.22h-1.9c-.26,0-.48,.21-.48,.47s.21,.47,.48,.47h1.64l1.79,2.81h-5.33c-.23,0-.42,.16-.47,.38-.23,1.12-1.46,1.97-2.87,1.97s-2.64-.85-2.87-1.97c-.04-.22-.24-.38-.47-.38H1.34l1.79-2.81h1.64c.26,0,.48-.21,.48-.47s-.21-.47-.48-.47h-1.9c-.16,0-.32,.08-.4,.22L.07,12.25s0,.02-.01,.03c-.02,.03-.03,.06-.03,.09,0,.03-.02,.06-.02,.09,0,.01,0,.02,0,.04v7.03c0,.26,.21,.47,.48,.47H19.52c.26,0,.48-.21,.48-.47v-7.03s0-.02,0-.04Zm-.94,6.6H.95v-6.09H6.3c.48,1.38,1.97,2.34,3.7,2.34s3.22-.97,3.7-2.34h5.35v6.09h0Z%27/%3E%3Cpath%20id=%27Fill-81%27%20class=%27cls-1%27%20d=%27M15.24,6.88h-.48v-1.41c0-.26-.21-.47-.48-.47H5.71c-.26,0-.48,.21-.48,.47v1.41h-.48c-.26,0-.48,.21-.48,.47v5.16c0,.26,.95,.26,.95,0V7.81H14.76v4.69c0,.26,.95,.26,.95,0V7.34c0-.26-.21-.47-.48-.47Zm-9.05,0h7.62v-.94H6.19v.94Z%27/%3E%3C/g%3E%3C/svg%3E");
+  --resources-nav-icon: url("data:image/svg+xml;utf8,%3C?xml%20version=%271.0%27%20encoding=%27UTF-8%27?%3E%3Csvg%20id=%27Resources%27%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2020%2020%27%3E%3Cdefs%3E%3Cstyle%3E.cls-1%20{fill:%20%23fff;fill-rule:%20evenodd;}%3C/style%3E%3C/defs%3E%3Cg%20id=%27Resources-2%27%20data-name=%27Resources%27%3E%3Cpath%20id=%27Rectangle-Copy-8%27%20class=%27cls-1%27%20d=%27M2.11,16.84h15.79v2.11c0,.58-.47,1.05-1.05,1.05H3.16c-.58,0-1.05-.47-1.05-1.05v-2.11h0Z%27/%3E%3Cpath%20id=%27Fill-69%27%20class=%27cls-1%27%20d=%27M10.53,6.32H6.32c-.29,0-.53-.24-.53-.53s.24-.53,.53-.53h4.21c.29,0,.53,.24,.53,.53s-.24,.53-.53,.53%27/%3E%3Cpath%20id=%27Fill-70%27%20class=%27cls-1%27%20d=%27M13.68,9.47H6.32c-.29,0-.53-.24-.53-.53s.24-.53,.53-.53h7.37c.29,0,.53,.24,.53,.53s-.24,.53-.53,.53%27/%3E%3Cpath%20id=%27Fill-71%27%20class=%27cls-1%27%20d=%27M13.68,12.63H6.32c-.29,0-.53-.24-.53-.53s.24-.53,.53-.53h7.37c.29,0,.53,.24,.53,.53s-.24,.53-.53,.53%27/%3E%3Cpath%20id=%27Fill-72%27%20class=%27cls-1%27%20d=%27M13.68,15.79H6.32c-.29,0-.53-.24-.53-.53s.24-.53,.53-.53h7.37c.29,0,.53,.24,.53,.53s-.24,.53-.53,.53%27/%3E%3Cpath%20id=%27Fill-73%27%20class=%27cls-1%27%20d=%27M2.11,1.58V18.42c0,.87,.71,1.58,1.58,1.58h12.63c.87,0,1.58-.71,1.58-1.58V3.68c0-.07-.01-.14-.04-.2-.03-.06-.07-.12-.11-.17L14.58,.15s-.11-.09-.17-.11c-.06-.03-.13-.04-.2-.04,0,0,0,0,0,0H3.68c-.87,0-1.58,.71-1.58,1.58Zm14.52,2.11h-2.42V1.27l2.42,2.41ZM3.16,1.58c0-.29,.24-.53,.53-.53H13.16v3.16c0,.29,.24,.53,.53,.53h3.16v13.68c0,.29-.24,.53-.53,.53H3.68c-.29,0-.53-.24-.53-.53V1.58h0Z%27/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media (min-width: 768px) {
+  #header .ic-app-header__menu-list-link .menu-item-icon-container {
+    position: relative;
+  }
+
+  #header .ic-app-header__menu-list-link .menu-item-icon-container .ic-icon-svg,
+  #header .ic-app-header__menu-list-link .menu-item-icon-container .ic-avatar {
+    display: none;
+  }
+
+  #header .ic-app-header__menu-list-link .menu-item-icon-container::before {
+    position: absolute;
+    inset: 0;
+    opacity: 0.6;
+  }
+
+  #header .ic-app-header__menu-list-item--active .menu-item-icon-container::before,
+  #header .ic-app-header__menu-list-link:hover .menu-item-icon-container::before,
+  #header .ic-app-header__menu-list-link:focus-visible .menu-item-icon-container::before {
+    opacity: 1;
+  }
+
+  #global_nav_profile_link .menu-item-icon-container::before { content: var(--account-nav-icon); }
+  #global_nav_accounts_link .menu-item-icon-container::before { content: var(--admin-nav-icon); }
+  #global_nav_dashboard_link .menu-item-icon-container::before { content: var(--dashboard-nav-icon); }
+  #global_nav_courses_link .menu-item-icon-container::before { content: var(--courses-nav-icon); }
+  #global_nav_calendar_link .menu-item-icon-container::before { content: var(--calendar-nav-icon); }
+  #global_nav_conversations_link .menu-item-icon-container::before { content: var(--inbox-nav-icon); }
+  #global_nav_help_link .menu-item-icon-container::before { content: var(--resources-nav-icon); }
+}

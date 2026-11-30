@@ -106,3 +106,9 @@ html, body {
   .dark .gradient-8 { background: linear-gradient(135deg, #38bdf8 0%, #3b82f6 100%); filter: brightness(0.85); }
   .dark .gradient-9 { background: linear-gradient(135deg, #fde68a 0%, #fb923c 100%); filter: brightness(0.85); }
 }
+/* Show keyboard focus on the visible attendance badge, not the transparent select. */
+.attendance-status-control:has(select:focus-visible) {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+  border-radius: 0.375rem;
+}

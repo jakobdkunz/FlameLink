@@ -728,15 +728,12 @@ function HistoryPageCore({
     let selectEl: HTMLSelectElement | null = null;
     return (
       <div
-        className="relative group cursor-pointer select-none flex items-center justify-center"
+        className="attendance-status-control relative group cursor-pointer select-none flex items-center justify-center"
         onMouseEnter={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
         onMouseLeave={hideTooltip}
         onTouchStart={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
         onTouchEnd={hideTooltip}
         onClick={() => { try { selectEl?.click(); } catch (error) { console.warn('Unable to open status options', error); } }}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); try { selectEl?.click(); } catch (error) { console.warn('Unable to open status options', error); } } }}
-        tabIndex={0}
-        aria-label={tooltipText || undefined}
       >
         <select
           disabled={section?.archivedAt !== undefined}
@@ -744,7 +741,7 @@ function HistoryPageCore({
           value={status}
           onChange={(e) => updateStatus(record.classDayId, record.studentId, e.target.value as Status)}
           className="absolute inset-0 z-50 opacity-[0.01] bg-transparent border-none cursor-pointer pointer-events-auto w-full h-full p-0 focus:outline-none focus:ring-2 focus:ring-primary rounded"
-          aria-label="Change attendance status"
+          aria-label={`Change attendance for ${studentName} on ${formatDateMDYFromString(date)}`}
           onMouseEnter={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
           onMouseLeave={hideTooltip}
           onTouchStart={(e) => { if (tooltipText) showTooltip(tooltipText, (e.currentTarget as HTMLElement).getBoundingClientRect()); }}
@@ -1006,7 +1003,7 @@ function HistoryPageCore({
       )}
       <TooltipOverlay visible={tooltip.visible} text={tooltip.text} anchorX={tooltip.anchorX} anchorY={tooltip.anchorY} />
       {/* Export modal */}
-      <Modal open={exportOpen} onClose={() => (exporting ? null : setExportOpen(false))}>
+      <Modal open={exportOpen} onClose={() => (exporting ? null : setExportOpen(false))} ariaLabel="Export attendance">
         <Card className="p-6 w-[90vw] max-w-md space-y-4 text-slate-900 dark:text-slate-100">
           <div className="text-lg font-semibold">Export Attendance</div>
           {exportError ? (

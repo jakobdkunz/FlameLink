@@ -43,11 +43,11 @@ export default function StartWordCloudPage({ params }: { params: { sectionId: st
   }
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)}>
+    <Modal open={open} onClose={() => setOpen(false)} ariaLabel="Start word cloud">
       <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 w-[90vw] max-w-md mx-4 border border-slate-200 dark:border-slate-700">
         <div className="flex items-center justify-between mb-4">
           <div className="inline-flex items-center gap-2 text-lg font-semibold"><HiOutlineCloud className="h-6 w-6" /> Start Word Cloud</div>
-          <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300">✕</button>
+          <button onClick={() => setOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-300" aria-label="Close">✕</button>
         </div>
         <div className="space-y-4">
           {errorMessage && (
@@ -56,8 +56,8 @@ export default function StartWordCloudPage({ params }: { params: { sectionId: st
             </div>
           )}
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
-            <TextInput value={prompt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPrompt(e.target.value)} placeholder="Enter prompt" />
+            <label htmlFor="wordcloud-page-prompt" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
+            <TextInput id="wordcloud-page-prompt" value={prompt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPrompt(e.target.value)} placeholder="Enter prompt" />
           </div>
           <label className="flex items-center gap-2 cursor-pointer select-none">
             <input

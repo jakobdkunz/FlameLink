@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, TextInput } from '@flamelink/ui';
+import { Button, FocusHelpTooltip, TextInput } from '@flamelink/ui';
 import type { CanvasCourseSnapshot } from '../../../../_lib/course-data';
 
 const gradients = [
@@ -90,6 +90,7 @@ export function CanvasSectionSettingsForm({
 
       <div>
         <TextInput
+          aria-label="Course title"
           className="text-lg leading-tight font-bold"
           value={title}
           onChange={(event) => setTitle(event.target.value)}
@@ -97,8 +98,8 @@ export function CanvasSectionSettingsForm({
         />
       </div>
 
-      <div>
-        <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Color</label>
+      <div role="group" aria-labelledby="canvas-course-color-label">
+        <div id="canvas-course-color-label" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-2">Color</div>
         <div className="grid grid-cols-4 gap-2">
           {gradients.map((item) => (
             <button
@@ -123,7 +124,7 @@ export function CanvasSectionSettingsForm({
         <div className="flex items-center justify-between mb-1">
           <div className="inline-flex items-center gap-2">
             <span className="text-sm font-medium text-neutral-900 dark:text-neutral-100">Elective Absence limit</span>
-            <span className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-700 dark:text-neutral-300" title="Track Elective Absences used by each student, and monitor whether students use more than the permitted number.">?</span>
+            <FocusHelpTooltip text="Track Elective Absences used by each student, and monitor whether students use more than the permitted number." className="inline-flex items-center justify-center h-5 w-5 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs text-neutral-700 dark:text-neutral-300" />
           </div>
           <button onClick={() => setAbsencesEnabled((value) => !value)} className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${absencesEnabled ? 'bg-blue-600' : 'bg-neutral-300 dark:bg-neutral-700'}`} aria-pressed={absencesEnabled} aria-label="Toggle elective absence tracking">
             <span className={`inline-block h-5 w-5 transform rounded-full bg-white dark:bg-neutral-200 transition ${absencesEnabled ? 'translate-x-5' : 'translate-x-1'}`} />
@@ -132,19 +133,19 @@ export function CanvasSectionSettingsForm({
         {absencesEnabled ? (
           <div className="space-y-2 pl-3 border-l border-neutral-200 dark:border-neutral-800">
             <div className="flex gap-2 flex-wrap">
-              <button className={`px-3 py-1.5 rounded border transition-colors ${permMode === 'policy' ? 'bg-blue-600 text-white border-blue-600' : 'border-neutral-300 text-neutral-700 hover:bg-blue-50 dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-blue-900/40'}`} onClick={() => setPermMode('policy')}>University Policy</button>
-              <button className={`px-3 py-1.5 rounded border transition-colors ${permMode === 'custom' ? 'bg-blue-600 text-white border-blue-600' : 'border-neutral-300 text-neutral-700 hover:bg-blue-50 dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-blue-900/40'}`} onClick={() => setPermMode('custom')}>Custom</button>
+              <button aria-pressed={permMode === 'policy'} className={`px-3 py-1.5 rounded border transition-colors ${permMode === 'policy' ? 'bg-blue-600 text-white border-blue-600' : 'border-neutral-300 text-neutral-700 hover:bg-blue-50 dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-blue-900/40'}`} onClick={() => setPermMode('policy')}>University Policy</button>
+              <button aria-pressed={permMode === 'custom'} className={`px-3 py-1.5 rounded border transition-colors ${permMode === 'custom' ? 'bg-blue-600 text-white border-blue-600' : 'border-neutral-300 text-neutral-700 hover:bg-blue-50 dark:bg-neutral-800 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-blue-900/40'}`} onClick={() => setPermMode('custom')}>Custom</button>
             </div>
             {permMode === 'policy' ? (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="text-sm text-neutral-600 dark:text-neutral-400">Meets</span>
-                <select className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={timesPerWeek} onChange={(event) => setTimesPerWeek(Number(event.target.value) as 1 | 2 | 3)}>
+                <select aria-label="Meetings per week" className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={timesPerWeek} onChange={(event) => setTimesPerWeek(Number(event.target.value) as 1 | 2 | 3)}>
                   <option value={1}>1x/week</option>
                   <option value={2}>2x/week</option>
                   <option value={3}>3x/week</option>
                 </select>
                 <span className="text-sm text-neutral-600 dark:text-neutral-400">Course length</span>
-                <select className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={duration} onChange={(event) => setDuration(event.target.value as 'semester' | '8week')}>
+                <select aria-label="Course length" className="border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded px-2 py-1 text-sm" value={duration} onChange={(event) => setDuration(event.target.value as 'semester' | '8week')}>
                   <option value="semester">Semester-long</option>
                   <option value="8week">8-week</option>
                 </select>
@@ -153,7 +154,7 @@ export function CanvasSectionSettingsForm({
             ) : (
               <div className="flex items-center gap-2">
                 <span className="text-sm text-neutral-600 dark:text-neutral-400">Number</span>
-                <TextInput value={customAbsences} onChange={(event) => setCustomAbsences(event.target.value)} placeholder="e.g., 3" />
+                <TextInput aria-label="Permitted elective absences" value={customAbsences} onChange={(event) => setCustomAbsences(event.target.value)} placeholder="e.g., 3" />
               </div>
             )}
           </div>

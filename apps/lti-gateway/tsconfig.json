@@ -16,7 +16,8 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next-*/types/**/*.ts",
-    ".next-lti-gateway-3005/types/**/*.ts"
+    ".next-lti-gateway-3005/types/**/*.ts",
+    ".next-devdock-lti-gateway-3005/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

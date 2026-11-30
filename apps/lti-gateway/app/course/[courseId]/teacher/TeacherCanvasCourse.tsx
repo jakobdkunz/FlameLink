@@ -199,14 +199,24 @@ export function TeacherCanvasCourse({
               </Button>
             </div>
 
-            <div className="relative flex min-h-20 flex-1">
+            <div
+              className="relative flex min-h-20 flex-1"
+              onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenMenu(false); }}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape' && openMenu) {
+                  event.stopPropagation();
+                  setOpenMenu(false);
+                  event.currentTarget.querySelector<HTMLElement>('[data-activities-trigger]')?.focus();
+                }
+              }}
+            >
               <Button
+                id="canvas-activities-trigger"
                 variant="ghost"
                 className="h-auto w-full !rounded-none !border-0 !bg-transparent px-0 py-4 text-left !shadow-none hover:!bg-transparent hover:text-blue-700 dark:hover:!bg-transparent dark:hover:text-blue-200"
                 onMouseDown={(event) => { event.stopPropagation(); }}
                 onClick={() => setOpenMenu((value) => !value)}
                 aria-expanded={openMenu}
-                aria-haspopup="menu"
                 data-activities-trigger="true"
               >
                 <HiOutlineSparkles className="mr-4 h-6 w-6 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
@@ -228,7 +238,7 @@ export function TeacherCanvasCourse({
         </Card>
       </div>
 
-      <Modal open={customizeOpen} onClose={() => setCustomizeOpen(false)}>
+      <Modal open={customizeOpen} onClose={() => setCustomizeOpen(false)} ariaLabel="Edit section">
         <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 max-w-xl w-[92vw] mx-4">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-lg font-semibold">Edit Section</h2>

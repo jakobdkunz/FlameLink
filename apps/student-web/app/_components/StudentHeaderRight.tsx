@@ -22,6 +22,7 @@ function StudentHeaderRightDemo() {
   };
   const [isClient, setIsClient] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const { demoUserEmail, isHydrated } = useDemoUser();
   const resetDemo = useMutation(api.functions.demo.resetDemoData);
@@ -40,7 +41,7 @@ function StudentHeaderRightDemo() {
       }
     }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
     }
     if (open) {
       document.addEventListener('mousedown', handleClickOutside);
@@ -69,22 +70,26 @@ function StudentHeaderRightDemo() {
   // Don't render anything until client-side hydration is complete
   if (!isClient || !isHydrated) {
     return (
-      <div className="opacity-0 pointer-events-none select-none">
-        <button className="text-sm">Options</button>
+      <div aria-hidden="true" className="opacity-0 pointer-events-none select-none">
+        <button tabIndex={-1} className="text-sm">Options</button>
       </div>
     );
   }
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative" ref={dropdownRef} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
       <button
+        ref={triggerRef}
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="text-sm text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition inline-flex items-center gap-2"
       >
         <HiOutlineCog6Tooth className="h-5 w-5" />
         Options
       </button>
       <div
+        ref={(element) => { if (element) element.inert = !open; }}
+        aria-hidden={!open}
         className={`absolute right-0 mt-2 w-56 rounded-lg border bg-white dark:bg-neutral-950/95 dark:border-neutral-800 shadow-md origin-top-right transition-all duration-150 z-[60] ${
           open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
         }`}
@@ -133,7 +138,7 @@ function StudentHeaderRightDemo() {
           {resetting ? 'Resetting...' : 'Reset Demo Data'}
         </button>
       </div>
-      <Modal open={resetConfirmOpen} onClose={() => { if (!resetting) { setResetConfirmOpen(false); setResetError(null); } }}>
+      <Modal open={resetConfirmOpen} onClose={() => { if (!resetting) { setResetConfirmOpen(false); setResetError(null); } }} ariaLabel="Reset demo data">
         <Card className="p-6 w-[90vw] max-w-md space-y-4 text-neutral-900 dark:text-neutral-100">
           <div className="text-lg font-semibold">Reset demo data?</div>
           <div className="text-sm text-neutral-600 dark:text-neutral-400">
@@ -170,6 +175,7 @@ function StudentHeaderRightWorkOS() {
   const [devMsg, setDevMsg] = useState<string | null>(null);
   const [devBusy, setDevBusy] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // Convex hooks
   const currentUser = useQuery(api.functions.auth.getCurrentUser, {});
@@ -194,7 +200,7 @@ function StudentHeaderRightWorkOS() {
       }
     }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') { setOpen(false); setProfileOpen(false); }
+      if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
     }
     function handleFocus() {}
     function handleStorage() {}
@@ -226,8 +232,8 @@ function StudentHeaderRightWorkOS() {
   // Don't render anything until client-side hydration is complete
   if (!isClient) {
     return (
-      <div className="opacity-0 pointer-events-none select-none">
-        <button className="text-sm">Profile</button>
+      <div aria-hidden="true" className="opacity-0 pointer-events-none select-none">
+        <button tabIndex={-1} className="text-sm">Profile</button>
       </div>
     );
   }
@@ -243,19 +249,19 @@ function StudentHeaderRightWorkOS() {
 
   if (!studentId) {
     return (
-      <div className="opacity-0 pointer-events-none select-none">
-        <button className="text-sm">Profile</button>
+      <div aria-hidden="true" className="opacity-0 pointer-events-none select-none">
+        <button tabIndex={-1} className="text-sm">Profile</button>
       </div>
     );
   }
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      <button onClick={() => setOpen((v) => !v)} className="text-sm text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition inline-flex items-center gap-2">
+    <div className="relative" ref={dropdownRef} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+      <button ref={triggerRef} onClick={() => setOpen((v) => !v)} aria-expanded={open} className="text-sm text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-slate-100 transition inline-flex items-center gap-2">
         <HiOutlineUserCircle className="h-5 w-5" />
         {currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : 'Profile'}
       </button>
-      <div className={`absolute right-0 mt-2 w-56 rounded-lg border bg-white dark:bg-neutral-950/95 dark:border-neutral-800 shadow-md origin-top-right transition-all duration-150 z-[60] ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
+      <div ref={(element) => { if (element) element.inert = !open; }} aria-hidden={!open} className={`absolute right-0 mt-2 w-56 rounded-lg border bg-white dark:bg-neutral-950/95 dark:border-neutral-800 shadow-md origin-top-right transition-all duration-150 z-[60] ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
         <button className="block w-full text-left px-3 py-2 text-sm rounded-md hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-2" onClick={() => { setOpen(false); setProfileOpen(true); }}>
           <HiOutlineUserCircle className="h-4 w-4" /> My Profile
         </button>
@@ -278,21 +284,21 @@ function StudentHeaderRightWorkOS() {
         </button>
       </div>
 
-      <Modal open={profileOpen} onClose={() => setProfileOpen(false)}>
+      <Modal open={profileOpen} onClose={() => setProfileOpen(false)} ariaLabel="Your profile">
         <Card className="p-6 w-[90vw] max-w-md space-y-4 text-neutral-900 dark:text-neutral-100">
           <div className="text-lg font-semibold">Your Profile</div>
           <div className="text-sm text-neutral-600 dark:text-neutral-400">These settings are managed by your organization.</div>
           <div className="space-y-2 text-left">
-            <label className="text-sm text-neutral-600 dark:text-neutral-400">First name</label>
-            <TextInput value={firstName} disabled />
+            <label htmlFor="student-header-profile-first-name" className="text-sm text-neutral-600 dark:text-neutral-400">First name</label>
+            <TextInput id="student-header-profile-first-name" value={firstName} disabled />
           </div>
           <div className="space-y-2 text-left">
-            <label className="text-sm text-neutral-600 dark:text-neutral-400">Last name</label>
-            <TextInput value={lastName} disabled />
+            <label htmlFor="student-header-profile-last-name" className="text-sm text-neutral-600 dark:text-neutral-400">Last name</label>
+            <TextInput id="student-header-profile-last-name" value={lastName} disabled />
           </div>
           <div className="space-y-2 text-left">
-            <label className="text-sm text-neutral-600 dark:text-neutral-400">Email</label>
-            <TextInput value={currentUser?.email || ''} disabled className="text-neutral-700 dark:text-neutral-300" />
+            <label htmlFor="student-header-profile-email" className="text-sm text-neutral-600 dark:text-neutral-400">Email</label>
+            <TextInput id="student-header-profile-email" value={currentUser?.email || ''} disabled className="text-neutral-700 dark:text-neutral-300" />
           </div>
           {studentId && (
             <div className="text-xs text-neutral-600 dark:text-neutral-400">User ID: {studentId}</div>

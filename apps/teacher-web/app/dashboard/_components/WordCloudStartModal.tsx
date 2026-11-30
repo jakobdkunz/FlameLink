@@ -23,16 +23,16 @@ export default function WordCloudStartModal({ open, onClose, sectionId, demoUser
   }
 
   return (
-    <Modal open={visible} onClose={onClose}>
+    <Modal open={visible} onClose={onClose} ariaLabel="Start word cloud" returnFocusId={sectionId ? `activities-${sectionId}` : undefined}>
       <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 w-[90vw] max-w-md mx-4">
         <div className="flex items-center justify-between mb-4">
           <div className="inline-flex items-center gap-2 text-lg font-semibold">Start Word Cloud</div>
-          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300">✕</button>
+          <button onClick={onClose} className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-300" aria-label="Close">✕</button>
         </div>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
-            <TextInput value={prompt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPrompt(e.target.value)} placeholder="Enter prompt" />
+            <label htmlFor="wordcloud-modal-prompt" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
+            <TextInput id="wordcloud-modal-prompt" value={prompt} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPrompt(e.target.value)} placeholder="Enter prompt" />
           </div>
           <div className="flex items-center justify-between">
             <span>Show prompt on student devices</span>

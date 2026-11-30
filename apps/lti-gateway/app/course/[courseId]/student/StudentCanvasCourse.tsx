@@ -162,6 +162,7 @@ export function StudentCanvasCourse({
           {digits.map((digit, index) => (
             <input
               key={index}
+              aria-label={`Attendance code digit ${index + 1} of ${digits.length}`}
               ref={inputRefs[index]}
               className={`w-12 h-12 text-center text-xl rounded-xl border shadow-sm focus:outline-none focus:ring-2 focus:ring-primary placeholder:text-neutral-400 dark:placeholder:text-neutral-500 ${checking || blocked ? 'bg-neutral-100 text-neutral-500 border-neutral-200 dark:bg-neutral-900 dark:text-neutral-500 dark:border-neutral-700' : 'bg-white text-neutral-900 border-neutral-300 dark:bg-neutral-900 dark:text-neutral-100 dark:border-neutral-700'}`}
               inputMode="numeric"

@@ -468,7 +468,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
           </div>
           {canManageRoster && section?.archivedAt === undefined && <div className="flex items-center gap-2">
             <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={onImportCsv} disabled={importing || importWorking} />
-            <Button variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={importing || importWorking} className="inline-flex items-center gap-2">
+            <Button id="import-csv-trigger" variant="ghost" onClick={() => fileInputRef.current?.click()} disabled={importing || importWorking} className="inline-flex items-center gap-2">
               <HiOutlineArrowUpTray className="h-5 w-5" /> {importWorking ? 'Importing…' : 'Import CSV'}
             </Button>
             {students.length > 0 && (
@@ -539,7 +539,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
         </div>
         {canManageRoster && section?.archivedAt === undefined && <div className="mt-6 space-y-3">
           <div className="font-medium">Add Student</div>
-          <TextInput placeholder="Email" value={newEmail} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setNewEmail(e.target.value); setNeedNames(false); setNewFirstName(''); setNewLastName(''); }} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
+          <TextInput aria-label="New student email" placeholder="Email" value={newEmail} onChange={(e: React.ChangeEvent<HTMLInputElement>) => { setNewEmail(e.target.value); setNeedNames(false); setNewFirstName(''); setNewLastName(''); }} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
           {needNames && (
             <div className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded p-2">
               No existing student found. Please enter their name to continue
@@ -547,8 +547,8 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
           )}
           {needNames && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <TextInput placeholder="First name" value={newFirstName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewFirstName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
-              <TextInput placeholder="Last name" value={newLastName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewLastName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
+              <TextInput aria-label="New student first name" placeholder="First name" value={newFirstName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewFirstName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
+              <TextInput aria-label="New student last name" placeholder="Last name" value={newLastName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setNewLastName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }} />
             </div>
           )}
           <Button className="w-full sm:w-auto" disabled={adding} onClick={handleAdd}>{adding ? 'Adding...' : 'Add Student'}</Button>
@@ -592,7 +592,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
           setMappingStep={setMappingStep}
         />
       )}
-      <Modal open={confirmClearOpen} onClose={() => { if (!confirmWorking) setConfirmClearOpen(false); }}>
+      <Modal open={confirmClearOpen} onClose={() => { if (!confirmWorking) setConfirmClearOpen(false); }} ariaLabel="Remove all students">
           <div className="w-[min(92vw,520px)] bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg shadow-xl p-4 sm:p-6 transition-all duration-200 ease-out">
             <div className="text-lg font-semibold mb-1">Remove all students?</div>
             <div className="text-sm text-neutral-600 dark:text-neutral-300 mb-4">This action cannot be undone.</div>
@@ -658,7 +658,7 @@ function ModifyPageCore({ canUpsert, userInfo, demoUserEmail }: { canUpsert: boo
           </div>
         </div>
       )}
-      <Modal open={!!dialogError} onClose={() => setDialogError(null)}>
+      <Modal open={!!dialogError} onClose={() => setDialogError(null)} ariaLabel="Unable to complete action">
         <div className="w-[min(92vw,520px)] bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg shadow-xl p-4 sm:p-6">
           <div className="text-lg font-semibold mb-2">Unable to complete action</div>
           <div className="text-sm text-neutral-600 dark:text-neutral-300 mb-4">{dialogError}</div>

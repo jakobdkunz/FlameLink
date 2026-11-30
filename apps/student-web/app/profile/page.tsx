@@ -50,16 +50,16 @@ export default function StudentProfilePage() {
       <Card className="p-6 space-y-4">
         <div className="text-lg font-semibold">Your Profile</div>
         <div className="space-y-2">
-          <label className="text-sm text-slate-600">First name</label>
-          <TextInput value={firstName} disabled />
+          <label htmlFor="student-profile-first-name" className="text-sm text-slate-600">First name</label>
+          <TextInput id="student-profile-first-name" value={firstName} disabled />
         </div>
         <div className="space-y-2">
-          <label className="text-sm text-slate-600">Last name</label>
-          <TextInput value={lastName} disabled />
+          <label htmlFor="student-profile-last-name" className="text-sm text-slate-600">Last name</label>
+          <TextInput id="student-profile-last-name" value={lastName} disabled />
         </div>
         <div className="space-y-2">
-          <label className="text-sm text-slate-600">Email</label>
-          <TextInput value={email} disabled />
+          <label htmlFor="student-profile-email" className="text-sm text-slate-600">Email</label>
+          <TextInput id="student-profile-email" value={email} disabled />
         </div>
       </Card>
     </div>

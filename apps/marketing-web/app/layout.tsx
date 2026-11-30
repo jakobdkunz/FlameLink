@@ -1,54 +1,33 @@
 import type { Metadata } from 'next';
-import { Orbitron } from 'next/font/google';
+import { DM_Sans, Barlow_Condensed } from 'next/font/google';
+import { SiteHeader } from './_components/site-header';
+import { SiteFooter } from './_components/site-chrome';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'FlameLink',
-  description: 'Attendance made delightful',
+  title: { default: 'FlameLink — Attendance, right inside Canvas', template: '%s | FlameLink' },
+  description:
+    'Modern attendance for universities that use Canvas. Location-verified check-ins, connected rosters, and live classroom engagement, all inside your LMS.',
 };
 
-const orbitron = Orbitron({
+const sans = DM_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-sans' });
+const display = Barlow_Condensed({
   subsets: ['latin'],
-  weight: ['400', '700', '900'],
+  weight: ['500', '600'],
   display: 'swap',
-  variable: '--font-orbitron',
+  variable: '--font-display',
 });
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={orbitron.variable} suppressHydrationWarning>
-      <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function(){
-                try {
-                  var pref = localStorage.getItem('marketing-theme-preference');
-                  if (pref !== 'light' && pref !== 'dark' && pref !== 'system') {
-                    var legacy = localStorage.getItem('theme');
-                    if (legacy === 'light' || legacy === 'dark') pref = legacy;
-                    else if (legacy === 'device') pref = 'system';
-                    else pref = 'system';
-                  }
-                  var isDark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-                  var root = document.documentElement;
-                  if (isDark) {
-                    root.classList.add('dark');
-                    root.style.colorScheme = 'dark';
-                  } else {
-                    root.classList.remove('dark');
-                    root.style.colorScheme = 'light';
-                  }
-                } catch (e) {}
-              })();
-            `,
-          }}
-        />
-      </head>
+    <html lang="en" className={`${sans.variable} ${display.variable}`}>
       <body>
-        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
-          <main>{children}</main>
-        </div>
+        <a className="skip-link" href="#main">
+          Skip to content
+        </a>
+        <SiteHeader />
+        <main id="main">{children}</main>
+        <SiteFooter />
       </body>
     </html>
   );

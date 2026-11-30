@@ -164,7 +164,7 @@ export default function BiblePassageStartModal({
   }
 
   return (
-    <Modal open={visible} onClose={onClose}>
+    <Modal open={visible} onClose={onClose} ariaLabel="Bible passage" returnFocusId={sectionId ? `activities-${sectionId}` : undefined}>
       <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 w-[90vw] max-w-md mx-4">
         <div className="flex justify-between items-center mb-4">
           <div className="flex flex-col">
@@ -184,10 +184,11 @@ export default function BiblePassageStartModal({
         </div>
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="bible-modal-book" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               Book
             </label>
             <TextInput
+              id="bible-modal-book"
               value={selectedBook || bookQuery}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
                 setSelectedBook('');
@@ -216,10 +217,11 @@ export default function BiblePassageStartModal({
             )}
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="bible-modal-verse-range" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               Verse or range
             </label>
             <TextInput
+              id="bible-modal-verse-range"
               value={verseRange}
               onChange={(e: React.ChangeEvent<HTMLInputElement>) => setVerseRange(e.target.value)}
               placeholder="e.g. 3:16-18"
@@ -229,10 +231,11 @@ export default function BiblePassageStartModal({
             </p>
           </div>
           <div>
-            <label className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
+            <label htmlFor="bible-modal-translation" className="block text-sm font-medium text-neutral-700 dark:text-neutral-300 mb-1">
               Translation
             </label>
             <select
+              id="bible-modal-translation"
               value={translation}
               onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
                 setTranslation(e.target.value)
@@ -264,4 +267,3 @@ export default function BiblePassageStartModal({
     </Modal>
   );
 }
-

@@ -12,7 +12,7 @@ export function ArchivedCourses({ demoUserEmail }: { demoUserEmail?: string }) {
   return <>
     <button className="flex w-full items-center gap-2 rounded px-3 py-2 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800"
       onClick={() => setOpen(true)}><HiOutlineArchiveBox className="h-4 w-4" />Archived Courses</button>
-    <Modal open={open} onClose={() => setOpen(false)}>
+    <Modal open={open} onClose={() => setOpen(false)} ariaLabel="Archived courses">
       {open && <ArchiveList demoUserEmail={demoUserEmail} onClose={() => setOpen(false)} />}
     </Modal>
   </>;

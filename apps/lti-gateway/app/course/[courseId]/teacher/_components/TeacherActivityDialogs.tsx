@@ -99,7 +99,7 @@ export function TeacherActivityDialogs({
   const visible = open !== null;
 
   return (
-    <Modal open={visible} onClose={onClose}>
+    <Modal open={visible} onClose={onClose} ariaLabel={open === 'poll' ? 'Start poll' : open === 'bible' ? 'Bible passage' : 'Start word cloud'} returnFocusId="canvas-activities-trigger">
       <div className="bg-white dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100 rounded-lg p-6 w-[90vw] max-w-md mx-4">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold">
@@ -111,8 +111,8 @@ export function TeacherActivityDialogs({
         {open === 'wordcloud' ? (
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
-              <TextInput value={wordPrompt} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setWordPrompt(event.target.value)} placeholder="Enter prompt" />
+              <label htmlFor="canvas-wordcloud-prompt" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
+              <TextInput id="canvas-wordcloud-prompt" value={wordPrompt} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setWordPrompt(event.target.value)} placeholder="Enter prompt" />
             </div>
             <div className="flex items-center justify-between">
               <span>Show prompt on student devices</span>
@@ -132,21 +132,23 @@ export function TeacherActivityDialogs({
         {open === 'poll' ? (
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
-              <TextInput value={pollPrompt} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPollPrompt(event.target.value)} placeholder="Type your prompt here..." />
+              <label htmlFor="canvas-poll-prompt" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Prompt</label>
+              <TextInput id="canvas-poll-prompt" value={pollPrompt} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPollPrompt(event.target.value)} placeholder="Type your prompt here..." />
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Options</label>
+            <div role="group" aria-labelledby="canvas-poll-options-label">
+              <div id="canvas-poll-options-label" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Options</div>
               <div className="space-y-2">
                 {options.map((option, index) => (
                   <TextInput
                     key={index}
+                    aria-label={`Option ${index + 1}`}
                     value={option}
                     onChange={(event: React.ChangeEvent<HTMLInputElement>) => setOptions((previous) => previous.map((value, optionIndex) => optionIndex === index ? event.target.value : value))}
                     placeholder={`Option ${index + 1}`}
                   />
                 ))}
                 <TextInput
+                  aria-label="Add another option"
                   value=""
                   onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
                     const value = event.target.value;
@@ -163,8 +165,9 @@ export function TeacherActivityDialogs({
         {open === 'bible' ? (
           <div className="space-y-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Book</label>
+              <label htmlFor="canvas-bible-book" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Book</label>
               <TextInput
+                id="canvas-bible-book"
                 value={selectedBook || bookQuery}
                 onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
                   setSelectedBook('');
@@ -191,13 +194,14 @@ export function TeacherActivityDialogs({
               ) : null}
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Verse or range</label>
-              <TextInput value={verseRange} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setVerseRange(event.target.value)} placeholder="e.g. 3:16-18" />
+              <label htmlFor="canvas-bible-verse-range" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Verse or range</label>
+              <TextInput id="canvas-bible-verse-range" value={verseRange} onChange={(event: React.ChangeEvent<HTMLInputElement>) => setVerseRange(event.target.value)} placeholder="e.g. 3:16-18" />
               <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">You can enter a single verse, range, or multiple segments.</p>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Translation</label>
+              <label htmlFor="canvas-bible-translation" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Translation</label>
               <select
+                id="canvas-bible-translation"
                 value={translation}
                 onChange={(event) => setTranslation(event.target.value)}
                 className="w-full rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-sm px-2 py-1.5 text-neutral-900 dark:text-neutral-100"

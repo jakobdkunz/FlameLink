@@ -12,6 +12,7 @@ export { AttendanceBackdropAccents } from './composites/AttendanceBackdropAccent
 export { AttendanceCodeSkeleton } from './composites/AttendanceCodeSkeleton';
 export { AttendanceHistorySkeleton } from './composites/AttendanceHistorySkeleton';
 export { AttendanceOptionsMenu } from './composites/AttendanceOptionsMenu';
+export { FocusHelpTooltip } from './composites/FocusHelpTooltip';
 export { AnimatedWorkspacePanel } from './composites/AnimatedWorkspacePanel';
 export { FullscreenButton } from './composites/FullscreenButton';
 export { FlameLinkErrorScreen } from './composites/FlameLinkErrorScreen';

@@ -12,6 +12,7 @@ function DemoUserDropdown() {
   const [open, setOpen] = useState(false);
   const [showMore, setShowMore] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const currentStudent = getCurrentDemoStudent(demoUserEmail);
   const primaryStudents = DEMO_STUDENTS.filter((student) => student.active);
@@ -24,7 +25,7 @@ function DemoUserDropdown() {
       }
     }
     function handleEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus(); }
     }
     if (open) {
       document.addEventListener('mousedown', handleClickOutside);
@@ -45,12 +46,12 @@ function DemoUserDropdown() {
 
   const displayStudent = isHydrated ? currentStudent : DEMO_STUDENTS[0];
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="relative" ref={dropdownRef} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
       <button
+        ref={triggerRef}
         onClick={() => setOpen(v => !v)}
         className="flex items-center gap-1.5 text-lg font-medium text-neutral-800 dark:text-neutral-300 hover:opacity-80 transition"
         aria-expanded={open}
-        aria-haspopup="listbox"
       >
         <HiOutlineUserCircle className="h-5 w-5" />
         <span>{displayStudent.firstName}</span>
@@ -58,10 +59,12 @@ function DemoUserDropdown() {
       </button>
 
       <div
+        ref={(element) => { if (element) element.inert = !open; }}
+        aria-hidden={!open}
         className={`absolute left-0 mt-2 w-64 rounded-lg border bg-white dark:bg-neutral-950 dark:border-neutral-800 shadow-lg origin-top-left transition-all duration-150 z-[100] ${
           open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'
         }`}
-        role="listbox"
+        role="group"
         aria-label="Select demo student"
       >
         <div className="py-1 max-h-[320px] overflow-y-auto">
@@ -78,8 +81,7 @@ function DemoUserDropdown() {
                     ? 'bg-slate-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100'
                     : 'hover:bg-slate-50 dark:hover:bg-neutral-900 text-neutral-900 dark:text-neutral-100'
                 }`}
-                role="option"
-                aria-selected={isSelected}
+                aria-pressed={isSelected}
               >
                 <span className="font-mono text-xs text-neutral-400 dark:text-neutral-600 w-6 text-right">
                   {number}.
@@ -114,8 +116,7 @@ function DemoUserDropdown() {
                         ? 'bg-slate-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100'
                         : 'hover:bg-slate-50 dark:hover:bg-neutral-900 text-neutral-900 dark:text-neutral-100'
                     }`}
-                    role="option"
-                    aria-selected={isSelected}
+                    aria-pressed={isSelected}
                   >
                     <span className="font-mono text-xs text-neutral-400 dark:text-neutral-600 w-6 text-right">
                       {number}.

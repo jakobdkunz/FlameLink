@@ -124,16 +124,16 @@ export default function TeacherProfilePage() {
       <Card className="p-6 space-y-4">
         <div className="text-lg font-semibold">Your Profile</div>
         <div className="space-y-2">
-          <label className="text-sm text-slate-600">First name</label>
-          <TextInput value={firstName} disabled={!canEditName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && firstName.trim() && lastName.trim() && !saving) { e.preventDefault(); onSave(); } }} />
+          <label htmlFor="teacher-profile-first-name" className="text-sm text-slate-600">First name</label>
+          <TextInput id="teacher-profile-first-name" value={firstName} disabled={!canEditName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setFirstName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && firstName.trim() && lastName.trim() && !saving) { e.preventDefault(); onSave(); } }} />
         </div>
         <div className="space-y-2">
-          <label className="text-sm text-slate-600">Last name</label>
-          <TextInput value={lastName} disabled={!canEditName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && firstName.trim() && lastName.trim() && !saving) { e.preventDefault(); onSave(); } }} />
+          <label htmlFor="teacher-profile-last-name" className="text-sm text-slate-600">Last name</label>
+          <TextInput id="teacher-profile-last-name" value={lastName} disabled={!canEditName} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setLastName(e.target.value)} onKeyDown={(e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter' && firstName.trim() && lastName.trim() && !saving) { e.preventDefault(); onSave(); } }} />
         </div>
         <div className="space-y-2">
-          <label className="text-sm text-slate-600">Email</label>
-          <TextInput value={email} disabled />
+          <label htmlFor="teacher-profile-email" className="text-sm text-slate-600">Email</label>
+          <TextInput id="teacher-profile-email" value={email} disabled />
         </div>
         {!canEditName && <p className="text-sm text-slate-600">Your name comes from Canvas or your sign-in account.</p>}
         {canEditName && <Button onClick={onSave} disabled={saving || !firstName.trim() || !lastName.trim()}>
@@ -151,39 +151,39 @@ export default function TeacherProfilePage() {
             {devOpen && (
               <div className="mt-4 space-y-3">
                 <div className="space-y-1">
-                  <label className="text-sm text-slate-600">Demo section name</label>
-                  <TextInput value={sectionTitle} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSectionTitle(e.target.value)} />
+                  <label htmlFor="teacher-profile-demo-section-name" className="text-sm text-slate-600">Demo section name</label>
+                  <TextInput id="teacher-profile-demo-section-name" value={sectionTitle} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSectionTitle(e.target.value)} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-sm text-slate-600">Students</label>
-                    <TextInput type="number" value={studentCount} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setStudentCount(Number(e.target.value || 0))} />
+                    <label htmlFor="teacher-profile-students" className="text-sm text-slate-600">Students</label>
+                    <TextInput id="teacher-profile-students" type="number" value={studentCount} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setStudentCount(Number(e.target.value || 0))} />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-sm text-slate-600">Days (back from today)</label>
-                    <TextInput type="number" value={daysBack} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDaysBack(Number(e.target.value || 0))} />
+                    <label htmlFor="teacher-profile-days-back-from-today" className="text-sm text-slate-600">Days (back from today)</label>
+                    <TextInput id="teacher-profile-days-back-from-today" type="number" value={daysBack} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setDaysBack(Number(e.target.value || 0))} />
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-sm text-slate-600">% Present</label>
-                    <TextInput type="number" value={pctPresent} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctPresent(Number(e.target.value || 0))} />
+                    <label htmlFor="teacher-profile-percent-present" className="text-sm text-slate-600">% Present</label>
+                    <TextInput id="teacher-profile-percent-present" type="number" value={pctPresent} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctPresent(Number(e.target.value || 0))} />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-sm text-slate-600">% Present (manual)</label>
-                    <TextInput type="number" value={pctPresentManual} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctPresentManual(Number(e.target.value || 0))} />
+                    <label htmlFor="teacher-profile-percent-present-manual" className="text-sm text-slate-600">% Present (manual)</label>
+                    <TextInput id="teacher-profile-percent-present-manual" type="number" value={pctPresentManual} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctPresentManual(Number(e.target.value || 0))} />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-sm text-slate-600">% Absent (manual)</label>
-                    <TextInput type="number" value={pctAbsentManual} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctAbsentManual(Number(e.target.value || 0))} />
+                    <label htmlFor="teacher-profile-percent-absent-manual" className="text-sm text-slate-600">% Absent (manual)</label>
+                    <TextInput id="teacher-profile-percent-absent-manual" type="number" value={pctAbsentManual} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctAbsentManual(Number(e.target.value || 0))} />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-sm text-slate-600">% Blank (never manual)</label>
-                    <TextInput type="number" value={pctBlank} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctBlank(Number(e.target.value || 0))} />
+                    <label htmlFor="teacher-profile-percent-blank-never-manual" className="text-sm text-slate-600">% Blank (never manual)</label>
+                    <TextInput id="teacher-profile-percent-blank-never-manual" type="number" value={pctBlank} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctBlank(Number(e.target.value || 0))} />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-sm text-slate-600">% Not Enrolled (manual)</label>
-                    <TextInput type="number" value={pctNotEnrolledManual} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctNotEnrolledManual(Number(e.target.value || 0))} />
+                    <label htmlFor="teacher-profile-percent-not-enrolled-manual" className="text-sm text-slate-600">% Not Enrolled (manual)</label>
+                    <TextInput id="teacher-profile-percent-not-enrolled-manual" type="number" value={pctNotEnrolledManual} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPctNotEnrolledManual(Number(e.target.value || 0))} />
                   </div>
                 </div>
                 <div className="text-xs text-slate-500">Percentages must add to 100%.</div>

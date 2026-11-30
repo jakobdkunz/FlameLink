@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { HiOutlineArrowLeft } from 'react-icons/hi2';
+import { useDialogFocus } from '../primitives/useDialogFocus';
 
 export type AnimatedWorkspacePanelProps = {
   open: boolean;
@@ -22,8 +23,10 @@ export function AnimatedWorkspacePanel({
   const [portalElement, setPortalElement] = React.useState<HTMLElement | null>(null);
   const [mounted, setMounted] = React.useState(false);
   const [visible, setVisible] = React.useState(false);
-  const closeButtonRef = React.useRef<HTMLButtonElement | null>(null);
-  const previousFocusRef = React.useRef<HTMLElement | null>(null);
+  const dialogRef = React.useRef<HTMLElement | null>(null);
+  const returnFocusRef = React.useRef<HTMLElement | null>(null);
+
+  useDialogFocus(mounted && Boolean(portalElement), dialogRef, onClose, returnFocusRef);
 
   React.useEffect(() => {
     setPortalElement(document.body);
@@ -35,20 +38,18 @@ export function AnimatedWorkspacePanel({
     let timeout = 0;
 
     if (open) {
-      previousFocusRef.current = document.activeElement as HTMLElement | null;
+      if (!dialogRef.current) returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       setMounted(true);
       setVisible(false);
       frame = window.requestAnimationFrame(() => {
         nextFrame = window.requestAnimationFrame(() => {
           setVisible(true);
-          closeButtonRef.current?.focus({ preventScroll: true });
         });
       });
     } else {
       setVisible(false);
       timeout = window.setTimeout(() => {
         setMounted(false);
-        previousFocusRef.current?.focus({ preventScroll: true });
       }, EXIT_DURATION_MS);
     }
 
@@ -69,17 +70,6 @@ export function AnimatedWorkspacePanel({
     };
   }, [mounted]);
 
-  React.useEffect(() => {
-    if (!open) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [onClose, open]);
-
   if (!mounted || !portalElement) return null;
 
   return createPortal(
@@ -94,9 +84,11 @@ export function AnimatedWorkspacePanel({
       }}
     >
       <section
+        ref={dialogRef}
         aria-label={title}
         aria-modal="true"
         role="dialog"
+        tabIndex={-1}
         className={`absolute inset-x-0 bottom-0 top-1 flex flex-col overflow-hidden rounded-t-3xl border border-white/60 bg-slate-50/95 shadow-[0_-24px_80px_rgba(15,23,42,0.24)] backdrop-blur-2xl transition-[transform,opacity] motion-reduce:transition-none sm:inset-x-3 sm:bottom-3 sm:top-3 sm:rounded-3xl dark:border-white/10 dark:bg-neutral-950/95 ${
           visible ? 'translate-y-0 scale-100 opacity-100' : 'translate-y-8 scale-[0.99] opacity-0'
         }`}
@@ -110,7 +102,6 @@ export function AnimatedWorkspacePanel({
       >
         <header className="relative z-10 grid min-h-16 shrink-0 grid-cols-[5rem_minmax(0,1fr)_5rem] items-center border-b border-slate-200/80 bg-white/70 px-3 backdrop-blur-xl sm:grid-cols-[6rem_minmax(0,1fr)_6rem] sm:px-5 dark:border-white/10 dark:bg-neutral-950/70">
           <button
-            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             className="inline-flex min-h-11 w-fit items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-200/70 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:text-slate-200 dark:hover:bg-white/10"
