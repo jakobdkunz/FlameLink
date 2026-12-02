@@ -80,7 +80,7 @@ export async function POST(request: Request) {
       return brandedLtiErrorResponse({
         status: 400,
         title: 'Canvas launch was incomplete',
-        message: 'Canvas did not provide the signed launch information FlameLink requires. Return to the course and open SnapRoll Attendance again.',
+        message: 'Canvas did not provide the signed launch information FlameLink requires. Return to the course and open FlameLink Attendance again.',
         details: 'Invalid LTI launch: missing id_token form field.',
       });
     }
@@ -159,7 +159,7 @@ export async function POST(request: Request) {
     return brandedLtiErrorResponse({
       status: 400,
       title: 'Canvas launch failed',
-      message: 'FlameLink could not verify this Canvas launch. Return to the course and open SnapRoll Attendance again.',
+      message: 'FlameLink could not verify this Canvas launch. Return to the course and open FlameLink Attendance again.',
       details: error instanceof Error ? error.stack || error.message : String(error),
     });
   }
