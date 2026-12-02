@@ -77,7 +77,6 @@ const KEYFRAMES = `
 @keyframes fl-hero-pop { 0% { opacity: 0; transform: scale(0.4); } 60% { opacity: 1; transform: scale(1.12); } 100% { transform: scale(1); } }
 @keyframes fl-hero-ring { 0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.55); } 100% { box-shadow: 0 0 0 10px rgba(37, 99, 235, 0); } }
 @keyframes fl-hero-caret { 0%, 45% { opacity: 1; } 55%, 100% { opacity: 0; } }
-@keyframes fl-hero-live { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes fl-hero-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes fl-hero-check-circle { 0% { opacity: 0; transform: scale(0.5); } 70% { opacity: 1; transform: scale(1.06); } 100% { transform: scale(1); } }
 @keyframes fl-hero-check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
@@ -122,7 +121,7 @@ function BoardView({ state, animated }: { state: SceneState; animated: boolean }
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <span className="text-[15px] font-semibold text-neutral-900 dark:text-neutral-100">Attendance</span>
-            {state.allIn ? (
+            {state.allIn && (
               <span
                 key="all-in"
                 className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
@@ -132,16 +131,6 @@ function BoardView({ state, animated }: { state: SceneState; animated: boolean }
                   <path d="M2.5 6.5l2.2 2L9.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
                 Everyone&apos;s here
-              </span>
-            ) : (
-              <span key="live" className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-red-600 dark:bg-red-500/15 dark:text-red-300">
-                <span className="relative flex h-1.5 w-1.5">
-                  {animated && (
-                    <span className="absolute inset-0 rounded-full bg-red-500" style={{ animation: "fl-hero-live 1.4s ease-out infinite" }} />
-                  )}
-                  <span className="relative h-1.5 w-1.5 rounded-full bg-red-500" />
-                </span>
-                Live
               </span>
             )}
           </div>
@@ -345,7 +334,7 @@ function PhoneView({ state, animated }: { state: SceneState; animated: boolean }
                 BIO 101 · 9:02 AM
               </div>
               <div
-                className="mt-5 w-full rounded-xl border border-emerald-200/80 bg-emerald-50 px-2.5 py-2 text-left dark:border-emerald-500/25 dark:bg-emerald-500/10"
+                className="mt-5 w-full rounded-md border border-emerald-200/80 bg-emerald-50 px-2.5 py-2 text-left dark:border-emerald-500/25 dark:bg-emerald-500/10"
                 style={animated ? { animation: "fl-hero-fade-in 300ms ease-out 420ms both" } : undefined}
               >
                 <div className="text-[9px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Present</div>
