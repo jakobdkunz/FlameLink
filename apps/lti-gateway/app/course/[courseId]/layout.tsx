@@ -17,7 +17,7 @@ export default async function CourseLayout({
     return (
       <FlameLinkErrorScreen
         title="Canvas session missing"
-        message="This screen requires a valid launch from Canvas. Return to the course and open SnapRoll Attendance again."
+        message="This screen requires a valid launch from Canvas. Return to the course and open FlameLink Attendance again."
         details={`No signed FlameLink LTI gateway session was available for Canvas course context ${courseId}.`}
       />
     );

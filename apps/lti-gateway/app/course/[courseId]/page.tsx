@@ -18,7 +18,7 @@ export default async function CourseEntryPage({
     return (
       <FlameLinkErrorScreen
         title="Canvas session missing"
-        message="This screen requires a launch from Canvas. Return to the course and open SnapRoll Attendance again."
+        message="This screen requires a launch from Canvas. Return to the course and open FlameLink Attendance again."
         details="No signed FlameLink LTI gateway session was available for this course entry."
       />
     );
@@ -29,7 +29,7 @@ export default async function CourseEntryPage({
     return (
       <FlameLinkErrorScreen
         title="Canvas course session mismatch"
-        message="The active Canvas launch belongs to a different course. Return to this course and open SnapRoll Attendance again."
+        message="The active Canvas launch belongs to a different course. Return to this course and open FlameLink Attendance again."
         details={`The signed launch session did not match Canvas course context ${courseId}.`}
       />
     );

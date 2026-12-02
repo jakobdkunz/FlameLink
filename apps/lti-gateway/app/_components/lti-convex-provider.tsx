@@ -75,7 +75,7 @@ class LtiRuntimeBoundary extends Component<LtiRuntimeBoundaryProps, LtiRuntimeBo
       return (
         <FlameLinkErrorScreen
           title="Canvas session expired"
-          message="For your security, Canvas launches last 12 hours. Reopen SnapRoll Attendance from this course in Canvas to continue."
+          message="For your security, Canvas launches last 12 hours. Reopen FlameLink Attendance from this course in Canvas to continue."
           details={formatErrorDetails(this.state.error)}
           actions={<Button onClick={() => void this.props.onRetry()}>Check session again</Button>}
         />
@@ -193,8 +193,8 @@ export function LtiConvexProvider({
             <FlameLinkErrorScreen
               title={sessionExpired ? 'Canvas session expired' : 'Unable to open FlameLink'}
               message={sessionExpired
-                ? 'For your security, Canvas launches last 12 hours. Reopen SnapRoll Attendance from this course in Canvas to continue.'
-                : 'FlameLink could not establish a secure Canvas session. Try again, or reopen SnapRoll Attendance from this course in Canvas.'}
+                ? 'For your security, Canvas launches last 12 hours. Reopen FlameLink Attendance from this course in Canvas to continue.'
+                : 'FlameLink could not establish a secure Canvas session. Try again, or reopen FlameLink Attendance from this course in Canvas.'}
               details={error}
               actions={(
                 <Button onClick={() => void retry()} disabled={loading}>
